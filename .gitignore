@@ -1,0 +1,5 @@
+/target/
+.DS_Store
+.idea/
+agency_banking_switch.iml
+/logs/

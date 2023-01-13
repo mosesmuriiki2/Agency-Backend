@@ -1,0 +1,2206 @@
+package com.tl.spotcash.agencybanking.controller.api;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.tl.spotcash.agencybanking.ApiRequestProcessor;
+import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
+import com.tl.spotcash.agencybanking.custommodels.*;
+import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
+import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes;
+import com.tl.spotcash.agencybanking.entity.*;
+import com.tl.spotcash.agencybanking.enums.StoreUser;
+import com.tl.spotcash.agencybanking.pojo.AuthResponse;
+import com.tl.spotcash.agencybanking.pojo.EncryptedData;
+import com.tl.spotcash.agencybanking.service.OtpService;
+import com.tl.spotcash.agencybanking.service.SpotcashCbsService;
+import com.tl.spotcash.agencybanking.service.TransactionService;
+import com.tl.spotcash.agencybanking.service.WorkingHoursService;
+import com.tl.spotcash.agencybanking.utils.AesEncryption;
+import com.tl.spotcash.agencybanking.utils.Crypt;
+import com.tl.spotcash.agencybanking.utils.JwtTokenUtil;
+import com.tl.spotcash.agencybanking.utils.SharedFunctions;
+import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.net.URLEncoder;
+import java.sql.Date;
+import java.util.*;
+
+@RestController
+@RequestMapping("spotcash/mobile")
+public class ApiRequestController {
+    final CrudTransactionController crudTransactions;
+    final TransactionService transactionService;
+    final SpotcashCbsService cbsService;
+    public final OtpService otpService;
+    public final JwtTokenUtil jwtUtil;
+    final Environment environment;
+    final WorkingHoursService workingHoursService;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ApiRequestController.class);
+    SharedFunctions sharedFunctions = new SharedFunctions();
+
+    public ApiRequestController(CrudTransactionController crudTransactions, TransactionService transactionService,
+                                SpotcashCbsService cbsService, OtpService otpService, JwtTokenUtil jwtUtil,
+                                Environment environment, WorkingHoursService workingHoursService) {
+        this.crudTransactions = crudTransactions;
+        this.transactionService = transactionService;
+        this.cbsService = cbsService;
+        this.otpService = otpService;
+        this.jwtUtil = jwtUtil;
+        this.environment = environment;
+        this.workingHoursService = workingHoursService;
+    }
+
+    /**
+     * This endpoint handles all transactions performed by an Agent excluding utility transactions.
+     * Utility transactions are handled by the '/utilities' endpoint.
+     * @param payload
+     * @param request
+     * @return
+     * @throws Exception
+     */
+    @RequestMapping(value = "/service", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> processTransaction(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedData.getTransTemp();
+
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Transaction Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Transaction is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""),  secretKey);
+        LOGGER.info("REQUEST FROM DEVICE " + requestParams);
+        HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
+        String storeId = requestBody.getRequestData().getAgentSid();
+
+        String clientID = requestBody.getHeader().getClientId();
+        String serviceCode = requestBody.getRequestData().getTxnType();
+        String amount = requestBody.getRequestData().getAmount();
+        boolean clientSubscribed = transactionService.checkSubscription(serviceCode,clientID);
+
+        if(clientSubscribed){
+            LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " +serviceCode);
+            //.....do the transaction
+            try {
+                if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
+                    PosResponseMapper isoresponseData = new PosResponseMapper();
+                    isoresponseData.setResponseCode("01");
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                }
+
+                List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
+
+                boolean shouldCheckIfBlacklisted = blacklistExemptedServices
+                        .stream()
+                        .noneMatch(serviceCode::equalsIgnoreCase);
+
+                //checks if Agent is Blacklisted.
+                if(shouldCheckIfBlacklisted) {
+                    if (transactionService.agentIsBlacklisted(requestParams)) {
+                        LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
+                        PosResponseMapper isoresponseData = new PosResponseMapper();
+                        isoresponseData.setResponseCode("02");
+                        Map<String, String> header = new HashMap<String, String>(){{
+                            put("sc", "02");
+                            put("sd", "Agent blacklisted");
+                        }};
+                        isoresponseData.setHeader(header);
+                        Map<String, Object> responseData = new HashMap<String, Object>(){{
+                            put("msm", "Agent blacklisted");
+                            put("message", "Agent blacklisted");
+                        }};
+                        isoresponseData.setResponseData(responseData);
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                        //encryptedResponse.setTransTemp(encryptedRes);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    }
+                    else{
+                        LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
+                    }
+                }
+                else{
+                    LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
+                }
+
+                //checks if customer is Blacklisted.
+                if(shouldCheckIfBlacklisted) {
+                    if (transactionService.customerIsBlacklisted(requestParams)) {
+                        LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
+                        PosResponseMapper isoresponseData = new PosResponseMapper();
+                        isoresponseData.setResponseCode("02");
+                        Map<String, String> header = new HashMap<String, String>(){{
+                            put("sc", "02");
+                            put("sd", "Customer blacklisted");
+                        }};
+                        isoresponseData.setHeader(header);
+                        Map<String, Object> responseData = new HashMap<String, Object>(){{
+                            put("msm", "Customer blacklisted");
+                            put("message", "Customer blacklisted");
+                        }};
+                        isoresponseData.setResponseData(responseData);
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                        //encryptedResponse.setTransTemp(encryptedRes);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    }
+                    else {
+                        LOGGER.info("Customer is not blacklisted, proceeding to process...");
+                    }
+                }
+                else {
+                    LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
+                }
+
+                //checking for a duplicate transaction before invoking the CBS.
+                List<String> doubleTransactionExemptedServices = Arrays.asList("ZRPT", "AGBAL");
+                boolean exemptedServicesStatus = doubleTransactionExemptedServices
+                        .stream()
+                        .noneMatch(serviceCode::equalsIgnoreCase);
+
+                if(exemptedServicesStatus){
+                    LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
+                    if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                        PosResponseMapper isoresponseData = new PosResponseMapper();
+                        isoresponseData.setResponseCode("03");
+                        Map<String, String> header = new HashMap<String, String>(){{
+                            put("sc", "03");
+                            put("sd", "A similar transaction is currently being processed. Please wait as we complete the transaction");
+                        }};
+                        isoresponseData.setHeader(header);
+                        LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    }
+                }
+
+                PosResponseMapper isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
+                LOGGER.info("Archiving request logs...");
+                transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
+
+                LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+            }
+            catch (Exception e) {
+                LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
+                e.printStackTrace();
+                return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+            }
+            //..... end do a transaction
+        }
+        else{
+            LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
+            PosResponseMapper isoresponseData = new PosResponseMapper();
+            isoresponseData.setResponseCode("01");
+            isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+        }
+    }
+
+    /**
+     * This endpoint handles all utility transactions including buyAirtime.
+     * @param payload
+     * @param request
+     * @return String
+     * @throws Exception
+     */
+    @RequestMapping(value = "/utilities", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> processUtilityTransaction(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Transaction Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Transaction is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        PosResponseMapper isoresponseData;
+        EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedData.getTransTemp();
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""), secretKey);
+
+        HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
+
+        //check subscriptions here
+        //validate the device journeys
+        ApiResponse apiResponse = new ApiResponse();
+        LOGGER.info("RECEIVED DATA " + requestParams);
+        int httpStatusCode = 200;
+        String clientID = requestBody.getHeader().getClientId();
+        String serviceCode = requestBody.getRequestData().getTxnType();
+        String amount = requestBody.getRequestData().getAmount();
+        if (serviceCode.equalsIgnoreCase("KP") || serviceCode.equalsIgnoreCase("KT")) serviceCode = "UTIL";
+        boolean clientSubscribed = transactionService.checkSubscription(serviceCode,clientID);
+        JSONObject errorMessageObject = new JSONObject();
+        if(clientSubscribed){
+            LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE -----" + serviceCode + " ");
+            BigDecimal transactionAmt = new BigDecimal(amount);
+            SpServiceSubscriptions spServiceSubscriptions = crudTransactions
+                    .fetchServicesubscriptionData(serviceCode,new BigInteger(clientID));
+            try{
+                errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
+            } catch (JSONException e) {
+                e.printStackTrace();
+            }
+            BigDecimal minAmount = spServiceSubscriptions.getMinAmount();
+            BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount();
+            String maxDaily = String.valueOf(spServiceSubscriptions.getMaxDaily());
+            //check whether there is some float in the service subscription account
+            //using the amount account id for the floats
+            SpAccounts spAccount =  crudTransactions.getAccountDetails(
+                    String.valueOf(spServiceSubscriptions.getAmountAccId()));
+            //validate the amount against min,max,daily in service subscriptions
+            BigDecimal commission;
+            BigDecimal saccoCommission;
+            BigDecimal serviceCharge;
+            //get the commission
+            Map<String, BigDecimal> comissionChargeData = transactionService.getComissionServiceChargeData(
+                    spServiceSubscriptions.getServiceId(),new BigInteger(clientID),transactionAmt);
+            LOGGER.info("COMMISSION MAP RETURNED ## " + comissionChargeData);
+            if (comissionChargeData != null) {
+                //Check using service id type
+                commission = comissionChargeData.get("commission");
+                serviceCharge = comissionChargeData.get("serviceCharge");
+                saccoCommission = comissionChargeData.get("saccoCommission");
+            } else {
+                //Non commission transaction
+                commission = BigDecimal.ZERO;
+                serviceCharge = BigDecimal.ZERO;
+                saccoCommission =BigDecimal.ZERO;
+            }
+            BigDecimal totalCharge = (serviceCharge != null ? serviceCharge : new BigDecimal("0")).add(
+                    (commission != null ? commission : new BigDecimal("0"))).add(
+                            (saccoCommission != null ? saccoCommission : new BigDecimal("0")));
+            BigDecimal  totalAmount = transactionAmt.add(totalCharge);
+            LOGGER.info("amount reserved ..."+totalAmount);
+            LOGGER.info(new ObjectMapper().writeValueAsString(spAccount));
+            BigDecimal availableBalance  = spAccount.getAvailBal() != null?spAccount.getAvailBal():new BigDecimal("0.00");
+            if((totalAmount).compareTo(availableBalance) < 1){
+                if(totalAmount.compareTo(maxAmount) < 1 &&
+                        totalAmount.compareTo(new BigDecimal(maxDaily)) < 1
+                        && totalAmount.compareTo(minAmount) > 0){
+                    transactionService.updateUnclearedBalance(totalAmount, String.valueOf(spAccount.getId()));
+                    LOGGER.info(" ---------------- AGENCY START TRANSACTION ------------------- ");
+                    try {
+                        if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
+                            apiResponse.setMessage("ERROR");
+                            apiResponse.setNarration("Your activity has been flagged. Please try again or contact support");
+                            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(apiResponse), secretKey);
+                            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                        }
+
+                        List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
+
+                        boolean shouldCheckIfBlacklisted = blacklistExemptedServices
+                                .stream()
+                                .noneMatch(serviceCode::equalsIgnoreCase);
+
+                        //checks if Agent is Blacklisted.
+                        if(shouldCheckIfBlacklisted) {
+                            if (transactionService.agentIsBlacklisted(requestParams)) {
+                                LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("02");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "02");
+                                    put("sd", "Agent blacklisted");
+                                }};
+                                isoresponseData.setHeader(header);
+                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                    put("msm", "Agent blacklisted");
+                                    put("message", "Agent blacklisted");
+                                }};
+                                isoresponseData.setResponseData(responseData);
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                            else{
+                                LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
+                            }
+                        }
+                        else{
+                            LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
+                        }
+
+                        //checks if customer is Blacklisted.
+                        if(shouldCheckIfBlacklisted) {
+                            if (transactionService.customerIsBlacklisted(requestParams)) {
+                                LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("02");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "02");
+                                    put("sd", "Customer blacklisted");
+                                }};
+                                isoresponseData.setHeader(header);
+                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                    put("msm", "Customer blacklisted");
+                                    put("message", "Customer blacklisted");
+                                }};
+                                isoresponseData.setResponseData(responseData);
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                            else {
+                                LOGGER.info("Customer is not blacklisted, proceeding to process...");
+                            }
+                        }
+                        else {
+                            LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
+                        }
+
+                        //checking for a duplicate transaction before invoking the CBS.
+                        List<String> doubleTransactionExemptedServices = Arrays.asList("ZRPT", "AGBAL");
+                        boolean exemptedServicesStatus = doubleTransactionExemptedServices
+                                .stream()
+                                .noneMatch(serviceCode::equalsIgnoreCase);
+
+                        if(exemptedServicesStatus){
+                            LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
+                            if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("03");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "03");
+                                    put("sd", "A similar transaction is currently being processed. Please wait as we complete the transaction");
+                                }};
+                                isoresponseData.setHeader(header);
+                                LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                        }
+
+                        isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                        LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
+                        if (isoresponseData.getResponseCode() != null) {
+                            httpStatusCode = Integer.parseInt(isoresponseData.getResponseCode());
+                        }
+                        if (HttpStatus.valueOf(httpStatusCode).is2xxSuccessful()) {
+                            LOGGER.info("Archiving request logs...");
+                            transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
+                        }
+                        LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                    }
+                    catch (Exception e) {
+                        LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
+                        e.printStackTrace();
+                        apiResponse.setMessage("ERROR");
+                        apiResponse.setNarration(e.getMessage());
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(apiResponse), secretKey);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    }
+
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.valueOf(httpStatusCode));
+                }
+                else {
+                    LOGGER.info("error : transaction out of the limits set in service subscription");
+                    isoresponseData = new PosResponseMapper();
+                    isoresponseData.setResponseCode("01");
+                    try{
+                        isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("limits")));
+                    }catch (Exception xx){
+                        isoresponseData.setResponseData(Collections.singletonMap("message", "Transaction amount out of the set limits"));
+                    }
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                }
+            }
+            else{
+                isoresponseData = new PosResponseMapper();
+                isoresponseData.setResponseCode("01");
+                try{
+                    isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("balance")));
+                }catch (Exception xx){
+                    isoresponseData.setResponseData(Collections.singletonMap("message", "Float account does not have sufficient funds"));
+                }
+                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+            }
+        }
+        else{
+            LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
+            isoresponseData = new PosResponseMapper();
+            isoresponseData.setResponseCode("01");
+            isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+        }
+    }
+
+    @PostMapping("/checksubscription")
+    public ResponseEntity<?> getserrvicesubscription(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        Map<String,Object> response = new HashMap<>();
+        response.put("message", "You are not subscribed to this service.");
+        response.put("code", "01");
+
+        try{
+            //deal with the status
+            SpServiceSubscriptions spServiceSubscriptions = crudTransactions.fetchServicesubscriptionData1(requestMap.get("serviceID"),
+                    new BigInteger(requestMap.get("clientID")));
+            System.out.println(new ObjectMapper().writeValueAsString(spServiceSubscriptions));
+            JSONObject errorMessageObject = new JSONObject();
+            if(spServiceSubscriptions != null) {
+                //check the subscription status
+                try{
+                    errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                if(spServiceSubscriptions.getStatus().equalsIgnoreCase("1")){
+                    response.put("message", "subscription found");
+                    response.put("code", "00");
+                    response.put("entity", spServiceSubscriptions);
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                }
+                else{
+                    try{
+                        response.put("message",errorMessageObject.getString("subscription"));
+                    }catch (Exception ex){
+                        response.put("message","You are not subscribed to this service.");
+                    }
+                    //response.put("code","01");
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                }
+            }
+            else {
+                //response.put("message","You are not subscribed to this service..");
+                //response.put("code","01");
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+            }
+        }catch (Exception e){
+            response.put("message", "You are not subscribed to this service...");
+            response.put("code", "01");
+            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+        }
+    }
+
+    /**
+     * Get customer data for local authentication endpoint
+     */
+    @RequestMapping(value = "/customer", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getSpCustomerData(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        ApiResponse error = new ApiResponse();
+        error.setMessage("Not found");
+        error.setNarration("Customer Details Not Found");
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> customer = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        LOGGER.info("customer ...................................................");
+        LOGGER.info("CUSTOMER :: {}", customer.toString());
+
+        SpCustomers spCustomer = null;
+        try {
+            //List<String> fetchMemberImages = switchConfig.fetchImage();
+            int clientId = 0;
+            int cbsAuth = 0;
+            if (customer.containsKey("client_id")) {
+                clientId = Integer.parseInt(customer.get("client_id"));
+            }
+            if (customer.containsKey("cbs_auth")) {
+                cbsAuth = Integer.parseInt(customer.get("cbs_auth"));
+            }
+            LOGGER.info("cbs_auth ::: "+cbsAuth);
+            if (cbsAuth == 1) {//CBS Auth - Yes
+                Optional<FetchImageResponseMapper> optionalCbsMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(customer.get("value"), Integer.toString(clientId)));
+//                LOGGER.info(" ---------------- Ccbs_auth :::BS VERIFICATION Response:::: ---------------- " + optionalCbsMemberDetails.get());
+//                LOGGER.info(" ---------------- CBS VERIFICATION Response:::: ---------------- " + new ObjectMapper().writeValueAsString(optionalCbsMemberDetails.get()));
+                if (optionalCbsMemberDetails.isPresent()) {
+                    spCustomer = new SpCustomers();
+                    FetchImageResponseMapper cbsMemberResponseMapper = optionalCbsMemberDetails.get();
+                    if (cbsMemberResponseMapper.getResponseCode() == null) {
+                        LOGGER.info(" ---------------- Error on Authenticate Customer ---------------- ");
+                        error.setMessage("Error Occurred while trying to authenticate Customer");
+                        error.setNarration("Invalid Response from CBS");
+                        return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(error),
+                                secretKey), HttpStatus.EXPECTATION_FAILED);
+                    }
+                    if (cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode()) || cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+                        Member cbsMemberDetails = cbsMemberResponseMapper.getMemberDetails().getMember();
+                        if ((!cbsMemberDetails.getMemberNo().equals("")) && (!cbsMemberDetails.getNationalId().equals(""))
+                                && (!cbsMemberDetails.getPhoneNo().equals(""))) {
+                            if (!cbsMemberDetails.getMemberImage().equals("")) {
+                                spCustomer.setPotrait(cbsMemberDetails.getMemberImage());
+                            }
+                            if (!cbsMemberDetails.getName().equals("")) {
+                                spCustomer.setCustomerName(cbsMemberDetails.getName());
+                            }
+                            spCustomer.setSpCustId(cbsMemberDetails.getMemberNo());
+                            spCustomer.setNationalId(cbsMemberDetails.getNationalId());
+                            spCustomer.setMsisdn(cbsMemberDetails.getPhoneNo());
+                            spCustomer.setClientId(new BigInteger(customer.get("client_id")));
+                            spCustomer.setSubscriptionStatus(new BigInteger("1"));//todo  subject to confirmation from the cbs.. or verify whether its only active accounts that are returned
+                            LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+//                            LOGGER.info("the customer now "+spCustomer);
+                            return new ResponseEntity<>(Crypt.encrypt(
+                                    new ObjectMapper().writeValueAsString(spCustomer),
+                                    secretKey), HttpStatus.OK);
+                        } else {
+                            LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ----------------3 ");
+                            error.setMessage("Details Missing");
+                            error.setNarration("Required Registration Details Are Missing");
+                            return new ResponseEntity<>(Crypt.encrypt(
+                                    new ObjectMapper().writeValueAsString(error),
+                                    secretKey), HttpStatus.NOT_FOUND);
+                        }
+                    }
+                    else {
+                        LOGGER.error(" CBS CLIENT VERIFICATION Error:  " + cbsMemberResponseMapper.getErrorString());
+                        error.setMessage(cbsMemberResponseMapper.getErrorString());
+                        error.setNarration("Invalid Response from CBS");
+                        return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(error),
+                                secretKey), HttpStatus.EXPECTATION_FAILED);
+                    }
+                } else {
+                    LOGGER.error(" ---------------- CBS CLIENT VERIFICATION FAILED ---------------- ");
+                    error.setMessage("No Response");
+                    error.setNarration("Invalid Response from CBS");
+                    return new ResponseEntity<>(Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(error),
+                            secretKey), HttpStatus.EXPECTATION_FAILED);
+                }
+            }
+            else {
+                //cbs auth =0
+                Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData(customer.get("identifier"), customer.get("value")));
+                if (optionalSpCustomer.isPresent()) {
+                    LOGGER.info("getting the data from the primary connection......");
+                    spCustomer = optionalSpCustomer.get();
+                    String fetchMemberImage = "0";
+                    Optional<SpAgents> optionAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(customer.get("client_id"))));
+                    if (optionAgent.isPresent()) {
+                        SpAgents spAgent = optionAgent.get();
+                        if (spAgent.getMemberImage() != null) {
+                            fetchMemberImage = spAgent.getMemberImage().toString();
+                        }
+                    }
+                    if (Integer.parseInt(fetchMemberImage) == 1) {//Fetch Member Image - Yes
+                        LOGGER.info("FETCH CUSTOMER IMAGE ==>" + spCustomer.getClientId().toString());
+                        Optional<FetchImageResponseMapper> optionalMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(spCustomer.getNationalId(), spCustomer.getClientId().toString()));
+                        if (optionalMemberDetails.isPresent()) {
+                            FetchImageResponseMapper memberResponseMapper = optionalMemberDetails.get();
+                            Member memberDetails = memberResponseMapper.getMemberDetails().getMember();
+                            if (!memberDetails.getMemberImage().equals("")) {
+                                spCustomer.setPotrait(memberDetails.getMemberImage());
+                            }
+                        } else {
+                            if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
+                                LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                                return new ResponseEntity<>(Crypt.encrypt(
+                                        new ObjectMapper().writeValueAsString(spCustomer),
+                                        secretKey), HttpStatus.OK);
+                            }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
+                                LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                                return new ResponseEntity<>(Crypt.encrypt(
+                                        new ObjectMapper().writeValueAsString(spCustomer),
+                                        secretKey), HttpStatus.OK);
+                            } else {
+                                LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ---------------- 4");
+                                error.setMessage("Inactive");
+                                error.setNarration("Customer is Inactive in Spotcash");
+                                return new ResponseEntity<>(Crypt.encrypt(
+                                        new ObjectMapper().writeValueAsString(error),
+                                        secretKey), HttpStatus.NOT_FOUND);
+                            }
+                        }
+                    } else {
+                        LOGGER.info("NO NEED TO FETCH CUSTOMER IMAGE ");
+                    }
+                } else {
+                    //get the data from the secondary database
+                    LOGGER.info("getting the data from the secondary connection......");
+                    optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerDataNewCon(customer.get("identifier"), customer.get("value")));
+                    if(optionalSpCustomer.isPresent()){
+                        spCustomer = optionalSpCustomer.get();
+                        LOGGER.info("customer details new conn ...... "+ spCustomer.getCustomerName() + " "+spCustomer.getAccountNumber() + " "+spCustomer.getNationalId());
+
+                        String fetchMemberImage = "0";
+                        Optional<SpAgents> optionAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(customer.get("client_id"))));
+                        if (optionAgent.isPresent()) {
+                            SpAgents spAgent = optionAgent.get();
+                            if (spAgent.getMemberImage() != null) {
+                                fetchMemberImage = spAgent.getMemberImage().toString();
+                            }
+                        }
+                        if (Integer.parseInt(fetchMemberImage) == 1) {//Fetch Member Image - Yes
+                            LOGGER.info("FETCH CUSTOMER IMAGE ==>" + spCustomer.getClientId().toString());
+                            Optional<FetchImageResponseMapper> optionalMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(spCustomer.getNationalId(), spCustomer.getClientId().toString()));
+                            if (optionalMemberDetails.isPresent()) {
+                                FetchImageResponseMapper memberResponseMapper = optionalMemberDetails.get();
+                                Member memberDetails = memberResponseMapper.getMemberDetails().getMember();
+                                if (!memberDetails.getMemberImage().equals("")) {
+                                    spCustomer.setPotrait(memberDetails.getMemberImage());
+                                }
+                            } else {
+                                if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
+                                    LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                                    return new ResponseEntity<>(Crypt.encrypt(
+                                            new ObjectMapper().writeValueAsString(spCustomer),
+                                            secretKey), HttpStatus.OK);
+                                }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
+                                    LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                                    return new ResponseEntity<>(Crypt.encrypt(
+                                            new ObjectMapper().writeValueAsString(spCustomer),
+                                            secretKey), HttpStatus.OK);
+                                } else {
+                                    LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ----------------1 ");
+                                    error.setMessage("Inactive");
+                                    error.setNarration("Customer is Inactive in Spotcash");
+                                    return new ResponseEntity<>(Crypt.encrypt(
+                                            new ObjectMapper().writeValueAsString(error),
+                                            secretKey), HttpStatus.NOT_FOUND);
+                                }
+                            }
+                        } else {
+                            LOGGER.info("NO NEED TO FETCH CUSTOMER IMAGE ");
+                        }
+                    }else{
+                        error.setMessage("Missing");
+                        error.setNarration("Customer with the Id Number was not found in Spotcash");
+                        return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(error),
+                                secretKey), HttpStatus.BAD_REQUEST);
+                    }
+                }
+                LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION ---------------- ");
+                if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
+                    LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                    return new ResponseEntity<>(Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(spCustomer),
+                            secretKey), HttpStatus.OK);
+                }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
+                    LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
+                    return new ResponseEntity<>(Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(spCustomer),
+                            secretKey), HttpStatus.OK);
+                }else{
+
+                }
+            }
+            LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ----------------2 ");
+        } catch (Exception e) {
+            LOGGER.error("FETCHING CUSTOMER EXCEPTION CAUGHT " + e.getMessage());
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(
+                new ObjectMapper().writeValueAsString(error),
+                secretKey), HttpStatus.NOT_FOUND);
+    }
+
+    /**
+     * This is endpoint is used for initiating OTP Authentication before a transaction is processed.
+     * @param payload
+     * @param request
+     * @return
+     * @throws Exception
+     */
+    @RequestMapping(value = "/initiateOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> initiateOtp(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Transaction is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> otpRequest = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        String msisdn = otpRequest.get("msisdn");
+        String id = otpRequest.get("id");
+        String cbs_auth = otpRequest.get("cbs_auth");
+        String client_id = otpRequest.get("clientId");
+        String agentStoreId  = otpRequest.get("agentStoreId");
+
+        LOGGER.info("initiateOtp/{id}/{msisdn}/{cbs_auth}/{client_id}/{store_user_id}");
+        String smsUrl = environment.getRequiredProperty("datasource.spotcash.smsSendingUrl");
+        String otpMessage = "OTP NOT SENT";
+
+        Map<String, String> response = new HashMap<>();
+        response.put("message", otpMessage);
+
+        try {
+            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(client_id)));
+            Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(agentStoreId));
+            if (optionalAgent.isPresent()) {
+                SpAgents spAgent = optionalAgent.get();
+                if (spAgent.getSmsUrl() != null) {
+                    if (!spAgent.getSmsUrl().equals("")) {
+                        smsUrl = spAgent.getSmsUrl();
+                    }
+                }
+            }
+            //checks if either the agent or customer is blacklisted
+            Boolean agentBlacklisted = transactionService.agentIsBlacklisted(agentStoreId, client_id);
+            Boolean customerBlacklisted = transactionService.customerIsBlacklisted(msisdn, client_id);
+
+            if(agentBlacklisted || customerBlacklisted){
+                otpMessage = agentBlacklisted ? "Agent Blacklisted" : "Customer Blacklisted";
+                LOGGER.warn(otpMessage.toUpperCase() + " : NO NEED FOR SENDING AN OTP.");
+                response.put("message", otpMessage);
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        secretKey), HttpStatus.OK);
+            } else {
+                // Generate the OTP
+                if (Integer.parseInt(cbs_auth) == 1) {//CBS Auth - Yes
+                    if(optionalStoreUser.isPresent()){
+                        SpStoreUsers storeUser = optionalStoreUser.get();
+                        int otp = otpService.generateOTP(id, client_id);
+                        crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
+                        if (sharedFunctions.validPhoneNumber(msisdn)) {
+                            String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+
+                            LOGGER.info(msg);
+                            if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+                                LOGGER.info("SMS Successfully");
+                            } else {
+                                LOGGER.info("SMS Sending Failed");
+                            }
+                            otpMessage = "OTP SENT";
+                            //return otpMessage;
+                            response.put("message", otpMessage);
+                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);
+                        } else {
+                            LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
+                            //return otpMessage;
+                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);
+                        }
+                    } else{
+                        LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                        //return otpMessage;
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                secretKey), HttpStatus.OK);
+                    }
+                } else {
+                    Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData("nationalId", id));
+                    if (optionalSpCustomer.isPresent()) {
+                        SpCustomers spCustomer = optionalSpCustomer.get();
+                        if (spCustomer != null) {
+                            if(spCustomer.getSubscriptionStatus().toString().trim().equals("1")){
+                                if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
+                                    if(optionalStoreUser.isPresent()){
+                                        SpStoreUsers storeUser = optionalStoreUser.get();
+                                        int otp = otpService.generateOTP(id);
+                                        crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
+                                        String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                                        LOGGER.info(msg);
+                                        if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+                                            LOGGER.info("SMS Successfully");
+                                        } else {
+                                            LOGGER.info("SMS Sending Failed");
+                                        }
+                                        otpMessage = "OTP SENT";
+                                        //return otpMessage;
+                                        response.put("message", otpMessage);
+                                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                                secretKey), HttpStatus.OK);
+                                    } else {
+                                        LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                                        //return otpMessage;
+                                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                                secretKey), HttpStatus.OK);
+                                    }
+                                } else {
+                                    LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
+                                    //return otpMessage;
+                                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                            secretKey), HttpStatus.OK);
+                                }
+                            }else{
+                                otpMessage = "Customer Locked";
+                                //return otpMessage;
+                                response.put("message", otpMessage);
+                                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                        secretKey), HttpStatus.OK);
+                            }
+                        } else {
+                            LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
+                            //return otpMessage;
+                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);
+                        }
+                    } else {
+                        otpMessage = "Customer with the id was not found";
+                        //return otpMessage;
+                        response.put("message", otpMessage);
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                secretKey), HttpStatus.OK);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.error("GENERATE OTP EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        LOGGER.info(otpMessage);
+        //return otpMessage;
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                secretKey), HttpStatus.OK);
+    }
+
+    /**
+     * This endpoint handles OTP verification for transactions.
+     * @param payload
+     * @param servletRequest
+     * @return
+     * @throws Exception
+     */
+    @RequestMapping(value = "/confirmOtp", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> confirmOtp(@RequestBody String payload, HttpServletRequest servletRequest) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = servletRequest.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Transaction is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> otpRequest = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        String otpString = otpRequest.get("otp");
+        String idNumber = otpRequest.get("customerId");
+        String agentStoreId = otpRequest.get("agentStoreId");
+
+        Map<String, String> response = new HashMap<>();
+
+        try {
+            int otp = Integer.parseInt(otpString);
+            String clientIdString = otpService.getClientId(idNumber);
+            Long clientId = StringUtils.hasText(clientIdString) ? Long.valueOf(clientIdString) : null;
+            if (otp > 0) {
+                int serverOtp = otpService.getOtp(idNumber);
+                if (serverOtp > 0) {
+                    if (otp == serverOtp) {
+                        otpService.clearOTP(idNumber);
+                        otpService.clearKeyClientMap(idNumber);
+                        LOGGER.info("Resetting OTP retries for customer... nationalId :: {}, clientId :: {}", idNumber, clientId);
+                        //SHould be replaced by an independent that blacklists phones
+//                        try{
+//                            SpCustomers customers = crudTransactions
+//                                    .fetchCustomerByClientIdAndNationalId(clientId, id);
+//                            crudTransactions.resetOtpRetries(customers.getId());
+//                        }catch (Exception e){
+//                            LOGGER.error("id may not be registered in sp "+e.getMessage());
+//                        }
+
+                        crudTransactions.resetOtpLog(idNumber);
+
+                        response.put("message", "VALID");
+                    }
+                    else {
+                        HashMap<String, Integer> otpResult = otpService.updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
+                                SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+
+                        response.put("message", "INVALID");
+                        response.put("otpRetryCount", String.valueOf(otpResult.get("otpRetryCount")));
+                        response.put("customerOtpRetries", String.valueOf(otpResult.get("customerOtpRetries")));
+                        response.put("otpRetriesLeft", String.valueOf(otpResult.get("otpRetriesLeft")));
+                        LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
+                    }
+
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                            secretKey), HttpStatus.OK);
+                }
+                else {
+//                    int otpRetriesLeft = updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
+//                            SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+
+                    LOGGER.error("ERROR >>>> OTP SERVICE HAS FETCHED AN INVALID OTP: {} <<<<", serverOtp);
+                    response.put("message", "OTP SERVICE ERROR");
+                    // Note: The narration is the message that is displayed to the user, thus,
+                    // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
+                    response.put("narration",
+                            "Sorry, OTP Authentication failed. Please Try again later");
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                            secretKey), HttpStatus.OK);
+                }
+            } else {
+                HashMap<String, Integer> otpResult = otpService.updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
+                        SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+
+                response.put("message", "INVALID");
+                response.put("otpRetryCount", String.valueOf(otpResult.get("otpRetryCount")));
+                response.put("customerOtpRetries", String.valueOf(otpResult.get("customerOtpRetries")));
+                response.put("otpRetriesLeft", String.valueOf(otpResult.get("otpRetriesLeft")));
+                LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
+
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        secretKey), HttpStatus.OK);
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("CONFIRMING OTP EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+            response.put("message", "OTP SERVICE ERROR");
+            // Note: The narration is the message that is displayed to the user, thus,
+            // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
+            response.put("narration",
+                    "Sorry, OTP Authentication Service failed. Please Try again later");
+            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    secretKey), HttpStatus.OK);
+        }
+    }
+
+    /**
+     * Lock customer's accounts as a security measure
+     */
+    @RequestMapping(value = "/lockaccount", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> lockAccount(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        ApiResponse error = new ApiResponse();
+        error.setMessage("Error");
+        error.setNarration("Invalid Response from CBS During Lock Account");
+        CbsResponseMapper cbsResponseMapper;
+        String accountNumber = requestMap.get("accountNumber");
+        String idNumber = requestMap.get("idNumber");
+
+        try {
+            Optional<CbsResponseMapper> optionalResponseDetails = Optional.ofNullable(cbsService.lockCustomerAccount(accountNumber,idNumber, requestMap.get("clientId")));
+            if (optionalResponseDetails.isPresent()) {
+                cbsResponseMapper = optionalResponseDetails.get();
+            }
+            else {
+                LOGGER.info(" ---------------- Error on Lock Account ---------------- ");
+                error.setMessage("Lock Account Failed");
+                error.setNarration("Error Occurred while trying to Lock Account");
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.EXPECTATION_FAILED);
+            }
+
+            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(cbsResponseMapper), secretKey), HttpStatus.OK);
+        } catch (Exception e) {
+            LOGGER.error("LOCK ACCOUNT EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.EXPECTATION_FAILED);
+    }
+
+    /**
+     * trying to authenticate the agent using their phone number and pin
+     */
+    @RequestMapping(value = "/pinauthenticationnew", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> authenticateWithPhoneAndPinNew(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        String msisdn = requestMap.get("msisdn");
+        String pin = requestMap.get("pin");
+
+        ApiResponse error = new ApiResponse();
+        error.setMessage("Agent does not Exist!");
+        error.setNarration("Invalid Agent Phone Number or Pin.");
+        error.setSuccessStatus("01");
+        SpAgentStores spAgentStore;
+        ConfigurationResponseMapper configurationResponseMapper = new ConfigurationResponseMapper();
+        try {
+            SpStoreUsers agentStoreUser = crudTransactions.fetchAgentStoreUserDataWithMsiSdnAndPin(msisdn.trim(), pin.trim());
+            if (agentStoreUser == null) {
+                LOGGER.error(" ---------------- SPOTCASH AGENT USER VERIFICATION FAILED ---------------- ");
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+            else {
+                configurationResponseMapper.setAgentStoreUsers(agentStoreUser);
+                Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
+                        crudTransactions.fetchAgentWithStoreId(agentStoreUser.getAgentStoreId()));
+                if (optionalAgentStore.isPresent()) {
+                    spAgentStore = optionalAgentStore.get();
+                    if (crudTransactions.fetchforceUpdateStatus(spAgentStore.getClientId()).equals("1")) {
+                        crudTransactions.sendSmswithLink(spAgentStore.getClientId(), agentStoreUser.getContactMsisdn());
+                        LOGGER.error(" ---------------- AGENT STORE APP VERSION DEPRECATED ---------------- ");
+                        error.setMessage("Agent app version deprecated");
+                        error.setSuccessStatus("01");
+                        error.setNarration("Agent app you're using is of a lower version,Kindly check Sms with link to download the new app!");
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                    }
+                    else {
+                        LOGGER.info(" ---------------- AGENT STORE SUCCESSFUL LOGIN ---------------- ");
+                        spAgentStore.setContactMsisdn(agentStoreUser.getContactMsisdn());
+                        spAgentStore.setContactName(agentStoreUser.getContactName());
+                            configurationResponseMapper.setAgentStores(spAgentStore);
+                        return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(configurationResponseMapper),
+                                secretKey), HttpStatus.OK);
+                    }
+                } else {
+                    LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
+                    error.setMessage("Agent Store Details for Logged In User does not Exist!");
+                    error.setNarration("Invalid Agent.");
+                    error.setSuccessStatus("01");
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                }
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("PIN AUTHENTICATION EXCEPTION CAUGHT " + e.getMessage());
+            e.printStackTrace();
+            error.setNarration("An error occurred during authentication");
+            error.setSuccessStatus("01");
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+    }
+
+    /**
+     * @return Validating the customer's pin before processing any transaction.
+     */
+    @RequestMapping(value = "/isPinCorrect", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> isPinCorrect(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        String pin = requestMap.get("pin");
+        String nationalId = requestMap.get("nationalId");
+        String clientid = requestMap.get("clientid");
+        LOGGER.info("validating the pin............");
+        ApiResponse response = new ApiResponse();
+        response.setNarration("WRONG PIN");
+        response.setSuccessStatus("01");
+
+        if(clientid != null){
+            try {
+                Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerByPin(pin, nationalId,clientid));
+                if (optionalSpCustomer.isPresent()) {
+                    LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
+                    response.setSuccessStatus("00");
+                    //response.setMessage("PIN CORRECT");
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                }
+                else {
+                    LOGGER.info("getting pin from secondary connection");
+                    optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerByPinNewConn(pin, nationalId, clientid));
+                    if (optionalSpCustomer.isPresent()) {
+                        LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
+                        response.setSuccessStatus("00");
+                        //response.setMessage("PIN CORRECT");
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    }
+                    else{
+                        LOGGER.info("...............CUSTOMER ENTERED THE WRONG PIN NUMBER...............");
+                        response.setSuccessStatus("01");
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.error("CONFIRM PIN EXCEPTION CAUGHT {}", e.getMessage(), e);
+                e.printStackTrace();
+            }
+        }
+        else{
+            try {
+                Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerByPinNoClient(pin, nationalId));
+                if (optionalSpCustomer.isPresent()) {
+                    LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
+                    //response.setMessage("PIN CORRIspinCorrectECT");
+                    response.setSuccessStatus("00");
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                }
+                else {
+                    LOGGER.info("getting pin from secondary connection");
+                    optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerByPinNewConnNoClient(pin, nationalId));
+                    if (optionalSpCustomer.isPresent()) {
+                        LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
+                        //response.setMessage("PIN CORRECT");
+                        response.setSuccessStatus("00");
+                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    }
+                    else{
+                        LOGGER.info("...............CUSTOMER ENTERED THE WRONG PIN NUMBER...............");
+                        response.setSuccessStatus("01");
+                        return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.error("CONFIRM PIN EXCEPTION CAUGHT {}", e.getMessage(), e);
+                e.printStackTrace();
+            }
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+    }
+
+    /**
+     * Fetching the customer's accounts from the Core Banking System.
+     */
+    @RequestMapping(value = "/accounts", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getSpCustomerAccounts(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        LOGGER.info("fetching customer accounts...");
+        LOGGER.info(requestMap.toString());
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Invalid Response from CBS");
+        String clientId = requestMap.get("clientId");
+        String idNumber = requestMap.get("idNumber");
+
+        try {
+            CbsAccountsResponseMapper accountsResponseMapper;
+            Optional<CbsAccountsResponseMapper> optionalCustomerAccounts = Optional.ofNullable(
+                    cbsService.fetchCustomerAccounts(idNumber, clientId));
+            if (optionalCustomerAccounts.isPresent()) {
+                accountsResponseMapper = optionalCustomerAccounts.get();
+            }else {
+                return new ResponseEntity<>(Crypt.encrypt
+                        (new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+
+            LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
+            LOGGER.info("accountsResponseMapper " + accountsResponseMapper);
+            LOGGER.info("accountsResponseMapper " + new ObjectMapper().writeValueAsString(accountsResponseMapper));
+
+            if (!accountsResponseMapper.getResponseCode().trim().matches(
+                    com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode())
+                    && !accountsResponseMapper.getResponseCode().trim().matches(
+                            com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+                LOGGER.info(" ---------------- CBS RESPONSE FAIL ---------------- ");
+                error.setSuccessStatus("01");
+                error.setNarration(accountsResponseMapper.getErrorString());
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
+        } catch (Exception e) {
+            LOGGER.error("FETCHING ACCOUNTS EXCEPTION CAUGHT " + e.getMessage());
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+    }
+
+
+    /**
+     * Fetching the customer's accounts for local verification
+     */
+    @RequestMapping(value = "/verifyaccount", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> verifyAccountDetails(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Invalid Response from CBS");
+
+        ValidateAccountResponseMapper accountsResponseMapper;
+        try {
+            Optional<ValidateAccountResponseMapper> optionalAccountDetails = Optional.ofNullable(
+                    cbsService.validateCustomerAccounts(requestMap.get("accountNumber"), requestMap.get("clientId")));
+            if (optionalAccountDetails.isPresent()) {
+                accountsResponseMapper = optionalAccountDetails.get();
+                if (accountsResponseMapper.getResponseCode() == null) {
+                    LOGGER.info(" ---------------- Error on Validate Account ---------------- ");
+                    return new ResponseEntity<>(Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                }
+            }
+            else {
+                return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+
+            return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
+        } catch (Exception e) {
+            LOGGER.error("VERIFY ACCOUNT EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+    }
+
+    /**
+     * Fetching the agent's transactions Z-Report from the Core Banking System.
+     */
+    @RequestMapping(value = "/transactions", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getTransactions(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
+        try {
+            Gson gson = new Gson();
+            String locality = requestMap.get("locality").split(",")[0];
+            HashMap<String, String> latLong = new LinkedHashMap<>();
+            latLong.put("Longitude", requestMap.get("longitude"));
+            latLong.put("Latitude", requestMap.get("latitude"));
+
+            HashMap<String, String> location = new HashMap<>();
+            location.put(locality, gson.toJson(latLong));
+            String ipAddress = SharedFunctions.getRemoteIpAddress(request, environment);
+            SpLocationLog spLocationLog = new SpLocationLog();
+            spLocationLog.setRequestTime(new Date(System.currentTimeMillis()));
+            spLocationLog.setClientId(new BigInteger(requestMap.get("clientId")));
+            spLocationLog.setLocation((new ObjectMapper().writeValueAsString(latLong)));
+            spLocationLog.setAgentId(new BigDecimal(jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue())));
+            spLocationLog.setAgentStoreId(new BigInteger(jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue())));
+            spLocationLog.setStoreUserId(new BigInteger(jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue())));
+            spLocationLog.setIpAddress(ipAddress);
+            spLocationLog.setTransactionType("Z-Report");
+            crudTransactions.updateLocationLog(spLocationLog);
+        }catch (Exception ex){
+            ex.printStackTrace();
+            LOGGER.error("Error saving Location record: {}", ex.getMessage());
+        }
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Invalid Response from CBS");
+        CbsTransactionsResponseMapper transactionsResponseMapper;
+        try {
+            Optional<CbsTransactionsResponseMapper> optionalTransactions
+                    = Optional.ofNullable(
+                    cbsService.fetchTransactions(
+                            requestMap.get("clientId"), requestMap.get("agentPhoneNo"),
+                            requestMap.get("startDate"), requestMap.get("endDate"),
+                            requestMap.get("startTime"), requestMap.get("endTime")
+                    )
+
+            );
+            if (optionalTransactions.isPresent()) {
+                transactionsResponseMapper = optionalTransactions.get();
+            } else {
+                return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+            LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
+            LOGGER.info("transactionsResponseMapper " + transactionsResponseMapper);
+            return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(transactionsResponseMapper), secretKey), HttpStatus.OK);
+        } catch (Exception e) {
+            LOGGER.error("FETCH Z-REPORT EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(
+                new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+    }
+
+    /**
+     * Registering a new member
+     */
+    @RequestMapping(value = "/register", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> registerNewMember(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Customer registration Failed");
+        try {
+            NewMember member = cbsService.insertNewMember(requestMap);
+            LOGGER.info("member :: {}", new ObjectMapper().writeValueAsString(member));
+            if (member == null) {
+                LOGGER.error(" ---------------- Error on registration ---------------- ");
+                error.setNarration("Invalid response from CBS");
+                return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            }
+            return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(member), secretKey), HttpStatus.OK);
+        } catch (Exception ex) {
+            LOGGER.error("Error occurred during registration {}", ex.getMessage(), ex);
+            ex.printStackTrace();
+            return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+        }
+    }
+
+    /**
+     * Resetting Pin Feature
+     * @return String
+     */
+    @PostMapping(value = "/resetPin", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> resetPin(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        ApiResponse response = new ApiResponse();
+        response.setSuccessStatus("01");
+        response.setNarration("Pin reset Failed");
+
+        try {
+            String resetPin = crudTransactions.resetAgentStorePin(requestMap.get("msisdn").trim());
+            LOGGER.info("Reset Pin Result: " + resetPin);
+            if (resetPin == null) {
+                LOGGER.error(" ---------------- SPOTCASH AGENT RESET PIN FAILED---------------- ");
+                String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+            }
+
+            response.setSuccessStatus("00");
+            response.setNarration("Pin reset is successful");
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+
+            return ResponseEntity.status(200).body(encryptedResponse);
+        } catch (Exception e) {
+            LOGGER.error("RESET PIN EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+            response.setSuccessStatus("01");
+            response.setNarration("Pin reset Failed");
+        }
+
+        String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+        return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+    }
+
+    /**
+     * Fetching the non_member_transactions accounts from the Core Banking
+     * System.
+     * @Co-author Polycarp
+     */
+    @RequestMapping(value = "/nmAccounts", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getNonMemberAccounts(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Invalid Response from CBS");
+        CbsNonMemberAccountsResponseMapper nmaccountsResponseMapper;
+        try {
+            Optional<CbsNonMemberAccountsResponseMapper> optionalnonMemberAccounts =
+                    Optional.ofNullable(cbsService.fetchNonMemberAccounts(requestMap.get("clientId")));
+            if (optionalnonMemberAccounts.isPresent()) {
+                nmaccountsResponseMapper = optionalnonMemberAccounts.get();
+                Gson gson = new Gson();
+                String jsonAccounts = gson.toJson(nmaccountsResponseMapper.getAccountDetails());
+                String secret = AesEncryption.encodeKey(this.environment.getRequiredProperty("secret.key"));
+                nmaccountsResponseMapper.setEncryptedAccounts(AesEncryption.encrypt(jsonAccounts, secret));
+            }
+            else {
+                String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
+                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+            }
+            LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
+            LOGGER.info("nm accounts ResponseMapper " + nmaccountsResponseMapper);
+
+            if (!nmaccountsResponseMapper.getResponseCode().trim().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode())
+                    && !nmaccountsResponseMapper.getResponseCode().trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+                LOGGER.info(" ---------------- CBS RESPONSE FAIL ---------------- ");
+                error.setSuccessStatus("01");
+                error.setNarration(nmaccountsResponseMapper.getErrorString());
+                String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
+                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+            }
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(nmaccountsResponseMapper), secretKey);
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+        } catch (Exception e) {
+            LOGGER.error("NON MEMBER ACCOUNTS EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+            error.setSuccessStatus("01");
+            error.setNarration("Error Fetching accounts");
+        }
+        String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
+        return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+    }
+
+    /**
+     * Agent Pin change request
+     */
+    @PostMapping(value = "/pinChange", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> agentPinChangeRequest(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        LOGGER.info("Change Pin Transaction");
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        String msisdn = requestMap.get("msisdn");
+        String pin = requestMap.get("newPin");
+
+        //ArrayList<Map<String, Object>> myList = new ArrayList<>();
+        //myList.add(transactionService.failedSpTransaction(900));
+        HashMap<String, Object> response = transactionService.failedSpTransaction(900);
+        String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+        try {
+            ArrayList<Map<String, Object>> respResult = crudTransactions.updateAgentStorePin(msisdn.trim(), pin.trim());
+            if (respResult.size() == 0) {
+                LOGGER.error(" ---------------- SPOTCASH AGENT STORE PIN CHANGE FAILED ---------------- ");
+                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+            }
+
+            String encryptedResult = Crypt.encrypt(new ObjectMapper().writeValueAsString(respResult.get(0)), secretKey);
+            return ResponseEntity.status(200).body(encryptedResult);
+        } catch (Exception e) {
+            LOGGER.error("PIN CHANGE EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    //Todo: below is duplicate code
+    @PostMapping(value = "/utility", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> utilityTransaction(@RequestBody String payload, HttpServletRequest request) throws Exception {
+        EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedData.getTransTemp();
+
+        // Fetch dataKey from the DB using the received token
+        String token = request.getHeader("WatchDog").split(" ")[1];
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
+            secretKey = tokenKey.getDataKey();
+        }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey"));
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)) {
+            // Transaction is outside working hours.
+            LOGGER.error("Transaction Request is outside working hours!");
+            AuthResponse response = new AuthResponse("01",
+                    "Transaction is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        PosResponseMapper isoresponseData;
+
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""), secretKey);
+        LOGGER.info("REQUEST FROM DEVICE " + requestParams);
+        HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
+
+        String clientID = requestBody.getHeader().getClientId();
+        String serviceCode = requestBody.getRequestData().getTxnType();
+        String amount = requestBody.getRequestData().getAmount();
+        if (serviceCode.equalsIgnoreCase("KP") || serviceCode.equalsIgnoreCase("KT")) serviceCode = "UTIL";
+        boolean clientSubscribed = transactionService.checkSubscription(serviceCode, clientID);
+        JSONObject errorMessageObject = new JSONObject();
+        if (clientSubscribed) {
+            LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE -----" + serviceCode + " ");
+            //check service subscription, tariff, commissions,
+            BigDecimal transactionAmt = new BigDecimal(amount);//amount
+            SpServiceSubscriptions spServiceSubscriptions = crudTransactions
+                    .fetchServicesubscriptionData(serviceCode,new BigInteger(clientID));
+            try{
+                errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
+            } catch (JSONException e) {
+                e.printStackTrace();
+            }
+            BigDecimal minAmount = spServiceSubscriptions.getMinAmount();
+            BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount();
+            String maxDaily = String.valueOf(spServiceSubscriptions.getMaxDaily());
+            //check whether there is some float in the service subscription account
+            //using the amount account id for the floats
+            SpAccounts spAccount =  crudTransactions.getAccountDetails(
+                    String.valueOf(spServiceSubscriptions.getAmountAccId()));
+            //validate the amount against min,max,daily in service subscriptions
+            BigDecimal commission;
+            BigDecimal saccoCommission;
+            BigDecimal serviceCharge;
+            //get the commission
+            Map<String, BigDecimal> comissionChargeData = transactionService.getComissionServiceChargeData(
+                    spServiceSubscriptions.getServiceId(),new BigInteger(clientID),transactionAmt);
+            LOGGER.info("COMMISSION MAP RETURNED ## " + comissionChargeData);
+            if (comissionChargeData != null) { //Check using service id type
+                commission = comissionChargeData.get("commission");
+                serviceCharge = comissionChargeData.get("serviceCharge");
+                saccoCommission = comissionChargeData.get("saccoCommission");
+            } else { //Non commissionalbe transaction
+                commission = BigDecimal.ZERO;
+                serviceCharge = BigDecimal.ZERO;
+                saccoCommission =BigDecimal.ZERO;
+            }
+            BigDecimal totalCharge = (serviceCharge != null ? serviceCharge : new BigDecimal("0")).add(
+                    (commission != null ? commission : new BigDecimal("0"))).add((
+                            saccoCommission != null ? saccoCommission : new BigDecimal("0")));
+            BigDecimal  totalAmount = transactionAmt.add(totalCharge);
+            LOGGER.info(new ObjectMapper().writeValueAsString(spAccount));
+            System.out.println("reserving "+totalAmount);
+            BigDecimal availableBalance  = spAccount.getAvailBal() != null?spAccount.getAvailBal():new BigDecimal("0.00");
+            if((totalAmount).compareTo(availableBalance) < 1) {
+                //LOGGER.info("there is enough balance in the account. Proceed with the transaction");
+                //check where the transaction amount is within the bounds set in service subscription
+                if (totalAmount.compareTo(maxAmount) < 1 && totalAmount.compareTo(new BigDecimal(maxDaily)) < 1 &&
+                        totalAmount.compareTo(minAmount) > 0) {
+                    //.....do the transaction
+                    transactionService.updateUnclearedBalance(totalAmount, String.valueOf(spAccount.getId()));
+                    try {
+                        if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
+                            isoresponseData = new PosResponseMapper();
+                            isoresponseData.setResponseCode("01");
+                            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                        }
+
+                        List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
+
+                        boolean shouldCheckIfBlacklisted = blacklistExemptedServices
+                                .stream()
+                                .noneMatch(serviceCode::equalsIgnoreCase);
+
+                        //checks if Agent is Blacklisted.
+                        if(shouldCheckIfBlacklisted) {
+                            if (transactionService.agentIsBlacklisted(requestParams)) {
+                                LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("02");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "02");
+                                    put("sd", "Agent blacklisted");
+                                }};
+                                isoresponseData.setHeader(header);
+                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                    put("msm", "Agent blacklisted");
+                                    put("message", "Agent blacklisted");
+                                }};
+                                isoresponseData.setResponseData(responseData);
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                            else{
+                                LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
+                            }
+                        }
+                        else{
+                            LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
+                        }
+
+                        //checks if customer is Blacklisted.
+                        if(shouldCheckIfBlacklisted) {
+                            if (transactionService.customerIsBlacklisted(requestParams)) {
+                                LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("02");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "02");
+                                    put("sd", "Customer blacklisted");
+                                }};
+                                isoresponseData.setHeader(header);
+                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                    put("msm", "Customer blacklisted");
+                                    put("message", "Customer blacklisted");
+                                }};
+                                isoresponseData.setResponseData(responseData);
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                            else {
+                                LOGGER.info("Customer is not blacklisted, proceeding to process...");
+                            }
+                        }
+                        else {
+                            LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
+                        }
+
+                        //checking for a duplicate transaction before invoking the CBS.
+                        List<String> doubleTransactionExemptedServices = Arrays.asList("ZRPT", "AGBAL");
+                        boolean exemptedServicesStatus = doubleTransactionExemptedServices
+                                .stream()
+                                .noneMatch(serviceCode::equalsIgnoreCase);
+
+                        if(exemptedServicesStatus){
+                            LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
+                            if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                                isoresponseData = new PosResponseMapper();
+                                isoresponseData.setResponseCode("03");
+                                Map<String, String> header = new HashMap<String, String>(){{
+                                    put("sc", "03");
+                                    put("sd", "A similar transaction is currently being processed. Please wait as we complete the transaction");
+                                }};
+                                isoresponseData.setHeader(header);
+                                LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                                //encryptedResponse.setTransTemp(encryptedRes);
+                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            }
+                        }
+
+                        isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                        LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
+                        LOGGER.info("Archiving request logs...");
+                        transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
+
+                        LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    }
+                    catch (Exception e) {
+                        LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
+                        e.printStackTrace();
+                        return  null;
+                    }
+                    //..... end do a transaction
+                }
+                else {
+                    isoresponseData = new PosResponseMapper();
+                    isoresponseData.setResponseCode("01");
+                    try{
+                        isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("limits")));
+                    }catch (Exception xx){
+                        isoresponseData.setResponseData(Collections.singletonMap("message", "Transaction amount out of the set limits"));
+                    }
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    //encryptedResponse.setTransTemp(encryptedRes);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                }
+            }
+            else{
+                isoresponseData = new PosResponseMapper();
+                isoresponseData.setResponseCode("01");
+                try{
+                    isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("balance")));
+                }catch (Exception xx){
+                    isoresponseData.setResponseData(Collections.singletonMap("message", "Float account does not have sufficient funds"));
+                }
+                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+            }
+        }
+        else{
+            LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
+            isoresponseData = new PosResponseMapper();
+            isoresponseData.setResponseCode("01");
+            isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+        }
+    }
+
+}
+

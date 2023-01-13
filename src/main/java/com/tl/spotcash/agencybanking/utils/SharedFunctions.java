@@ -1,0 +1,421 @@
+package com.tl.spotcash.agencybanking.utils;
+
+import com.google.gson.Gson;
+import com.tl.spotcash.agencybanking.custommodels.AdditionalMsgResponse;
+import com.tl.spotcash.agencybanking.custommodels.CbsRequestData;
+import com.tl.spotcash.agencybanking.custommodels.CbsResponseData;
+import com.tl.spotcash.agencybanking.entity.SpMsgTemplates;
+import com.tl.spotcash.agencybanking.entity.SpXmlTemplates;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import org.springframework.http.*;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.StringUtils;
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.CredentialsProvider;
+import org.apache.hc.client5.http.auth.NTCredentials;
+import org.apache.hc.client5.http.classic.HttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
+import org.apache.hc.client5.http.ssl.TrustAllStrategy;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.StatusLine;
+import org.apache.hc.core5.ssl.SSLContextBuilder;
+import org.apache.hc.core5.ssl.TrustStrategy;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.XML;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.apache.*;
+
+import org.springframework.web.client.RestTemplate;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.xml.datatype.DatatypeConfigurationException;
+import javax.xml.datatype.DatatypeFactory;
+import javax.xml.datatype.XMLGregorianCalendar;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.URL;
+import java.net.URLConnection;
+import java.text.DateFormat;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
+
+public class SharedFunctions {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(SharedFunctions.class);
+
+    @Autowired
+    Environment environment;
+
+
+    public static String makeGetRequest(String endpoint) { //Use PHP file to do TRX
+        String response = "";
+        LOGGER.info("endpoint: " + endpoint);
+        try {
+            URL url = new URL(endpoint);
+            URLConnection url_connection = url.openConnection();
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(
+                            url_connection.getInputStream()));
+            String inputLine;
+
+            while ((inputLine = in.readLine()) != null) {
+                response = response + inputLine;
+            }
+
+            LOGGER.info("Response :" + response);
+
+            return response;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static String makeGetRequest(String endpoint, Environment environment) { //Use PHP file to do TRX
+        String response = "";
+        LOGGER.info("endpoint: " + endpoint);
+
+        try {
+            String ip = InetAddress.getLocalHost().toString().split("/")[1];
+            LOGGER.info("IP ADDRESS: " + ip);
+
+            if(ip.equals(environment.getRequiredProperty("datasource.spotcash.testServerAddress"))) {
+                endpoint = environment.getRequiredProperty("datasource.spotcash.smsSendingUrlTest");
+                LOGGER.info("MOCK IP ENDPOINT: " + endpoint);
+            }
+
+            URL url = new URL(endpoint);
+            URLConnection url_connection = url.openConnection();
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(
+                            url_connection.getInputStream()));
+            String inputLine;
+
+            while ((inputLine = in.readLine()) != null) {
+                response = response + inputLine;
+            }
+
+            LOGGER.info("Response :" + response);
+
+            return response;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    public XMLGregorianCalendar dateStringToXMLGregorianCalendarDate(String dateInput, String dateFormat) {
+        LOGGER.info("Converting Date :" + dateInput + " with Format " + dateFormat);
+        String dFormat = dateFormat.length() == 0 ? "yyyy-MM-dd hh:mm:ss" : dateFormat;
+
+        XMLGregorianCalendar xmlGregCal;
+        try {
+            DateFormat format = new SimpleDateFormat(dFormat);
+            Date date = format.parse(dateInput);
+
+            GregorianCalendar cal = new GregorianCalendar();
+            cal.setTime(date);
+
+            xmlGregCal = DatatypeFactory.newInstance().newXMLGregorianCalendar(cal);
+        } catch (DatatypeConfigurationException | ParseException ex) {
+            ex.printStackTrace();
+            LOGGER.error(ex.getMessage(), ex);
+            xmlGregCal = null;
+        }
+        return xmlGregCal;
+    }
+
+    public String xmlRequestFormatter(String xmlTemplate, HashMap<String, String> requestMap){
+        xmlTemplate =requestMap.containsKey("phoneNumber")? xmlTemplate.replace("${phoneNumber}",requestMap.get("phoneNumber")):xmlTemplate.replace("${phoneNumber}","");
+        xmlTemplate = requestMap.containsKey("transactionId")?xmlTemplate.replace("${transactionId}",requestMap.get("transactionId")):xmlTemplate.replace("${transactionId}","");
+        xmlTemplate = requestMap.containsKey("msisdn")?xmlTemplate.replace("${msisdn}",requestMap.get("msisdn")):xmlTemplate.replace("${msisdn}","");
+        xmlTemplate = requestMap.containsKey("serviceId")?xmlTemplate.replace("${serviceId}",requestMap.get("serviceId")):xmlTemplate.replace("${serviceId}","");
+        xmlTemplate = requestMap.containsKey("amount")?xmlTemplate.replace("${amount}",requestMap.get("amount")):xmlTemplate.replace("${amount}","");
+        xmlTemplate = requestMap.containsKey("trnx_charges")?xmlTemplate.replace("${trnx_charges}",requestMap.get("trnx_charges")):xmlTemplate.replace("${trnx_charges}","");
+        xmlTemplate = requestMap.containsKey("account_number") && requestMap.get("account_number")!=null?xmlTemplate.replace("${account_number}",requestMap.get("account_number")):xmlTemplate.replace("${account_number}","");
+        xmlTemplate = requestMap.containsKey("otherAccountNumber")?xmlTemplate.replace("${otherAccountNumber}",requestMap.get("otherAccountNumber")):xmlTemplate.replace("${otherAccountNumber}","");
+        xmlTemplate = requestMap.containsKey("fkey")?xmlTemplate.replace("${fkey}",requestMap.get("fkey")):xmlTemplate.replace("${fkey}","");
+        xmlTemplate = requestMap.containsKey("idNumber")?xmlTemplate.replace("${idNumber}",requestMap.get("idNumber")):xmlTemplate.replace("${idNumber}","");
+        xmlTemplate = requestMap.containsKey("agentPhoneNumber") && requestMap.get("agentPhoneNumber")!=null?xmlTemplate.replace("${agentPhoneNumber}",requestMap.get("agentPhoneNumber")):xmlTemplate.replace("${agentPhoneNumber}","");
+        xmlTemplate = requestMap.containsKey("customerType")?xmlTemplate.replace("${customerType}",requestMap.get("customerType")):xmlTemplate.replace("${customerType}","");
+        xmlTemplate = requestMap.containsKey("description")?xmlTemplate.replace("${description}",requestMap.get("description")):xmlTemplate.replace("${description}","");
+        xmlTemplate = requestMap.containsKey("startDate")?xmlTemplate.replace("${startDate}",requestMap.get("startDate")):xmlTemplate.replace("${startDate}","");
+        xmlTemplate = requestMap.containsKey("endDate")?xmlTemplate.replace("${endDate}",requestMap.get("endDate")):xmlTemplate.replace("${endDate}","");
+        xmlTemplate = requestMap.containsKey("startTime")?xmlTemplate.replace("${startTime}",requestMap.get("startTime")):xmlTemplate.replace("${startTime}","");
+        xmlTemplate = requestMap.containsKey("endTime")?xmlTemplate.replace("${endTime}",requestMap.get("endTime")):xmlTemplate.replace("${endTime}","");
+        xmlTemplate = requestMap.containsKey("firstName")?xmlTemplate.replace("${firstName}",requestMap.get("firstName")):xmlTemplate.replace("${firstName}","");
+        xmlTemplate = requestMap.containsKey("middleName")?xmlTemplate.replace("${middleName}",requestMap.get("middleName")):xmlTemplate.replace("${middleName}","");
+        xmlTemplate = requestMap.containsKey("branchCode")?xmlTemplate.replace("${branchCode}",requestMap.get("branchCode")):xmlTemplate.replace("${branchCode}","");
+        xmlTemplate = requestMap.containsKey("surname")?xmlTemplate.replace("${surname}",requestMap.get("surname")):xmlTemplate.replace("${surname}","");
+        xmlTemplate = requestMap.containsKey("iDNo")?xmlTemplate.replace("${iDNo}",requestMap.get("iDNo")):xmlTemplate.replace("${iDNo}","");
+        xmlTemplate = requestMap.containsKey("pinNo")?xmlTemplate.replace("${pinNo}",requestMap.get("pinNo")):xmlTemplate.replace("${pinNo}","");
+        xmlTemplate = requestMap.containsKey("address")?xmlTemplate.replace("${address}",requestMap.get("address")):xmlTemplate.replace("${address}","");
+        xmlTemplate = requestMap.containsKey("applicationNo")?xmlTemplate.replace("${applicationNo}",requestMap.get("applicationNo")):xmlTemplate.replace("${applicationNo}","");
+        xmlTemplate = requestMap.containsKey("gender")?xmlTemplate.replace("${gender}",requestMap.get("gender")):xmlTemplate.replace("${gender}","");
+        xmlTemplate = requestMap.containsKey("occupation")?xmlTemplate.replace("${occupation}",requestMap.get("occupation")):xmlTemplate.replace("${occupation}","");
+        xmlTemplate = requestMap.containsKey("phoneNo")?xmlTemplate.replace("${phoneNo}",requestMap.get("phoneNo")):xmlTemplate.replace("${phoneNo}","");
+        xmlTemplate = requestMap.containsKey("email")?xmlTemplate.replace("${email}",requestMap.get("email")):xmlTemplate.replace("${email}","");
+        xmlTemplate = requestMap.containsKey("passportPhoto")?xmlTemplate.replace("${passportPhoto}",requestMap.get("passportPhoto")):xmlTemplate.replace("${passportPhoto}","");
+        xmlTemplate = requestMap.containsKey("frontID")?xmlTemplate.replace("${frontID}",requestMap.get("frontID")):xmlTemplate.replace("${frontID}","");
+        xmlTemplate = requestMap.containsKey("backID")?xmlTemplate.replace("${backID}",requestMap.get("backID")):xmlTemplate.replace("${backID}","");
+        xmlTemplate = requestMap.containsKey("signature")?xmlTemplate.replace("${signature}",requestMap.get("signature")):xmlTemplate.replace("${signature}","");
+        xmlTemplate = requestMap.containsKey("dateOfBirth")?xmlTemplate.replace("${dateOfBirth}",requestMap.get("dateOfBirth")):xmlTemplate.replace("${dateOfBirth}","");
+        xmlTemplate = requestMap.containsKey("introducer")?xmlTemplate.replace("${introducer}",requestMap.get("introducer")):xmlTemplate.replace("${introducer}","");
+        xmlTemplate = requestMap.containsKey("maritalStatus")?xmlTemplate.replace("${maritalStatus}",requestMap.get("maritalStatus")):xmlTemplate.replace("${maritalStatus}","");
+        xmlTemplate = requestMap.containsKey("iDIssueDate")?xmlTemplate.replace("${iDIssueDate}",requestMap.get("iDIssueDate")):xmlTemplate.replace("${iDIssueDate}","");
+        xmlTemplate = requestMap.containsKey("reference")?xmlTemplate.replace("${reference}",requestMap.get("reference")):xmlTemplate.replace("${reference}","");
+
+        return xmlTemplate;
+    }
+
+    public String responseFormatter(SpXmlTemplates spXmlTemplates, String response, String key) throws JSONException {
+        JSONObject jsonObject = new JSONObject(spXmlTemplates.getResponseKeys());
+        String keytoFetch = jsonObject.getString(key);
+        String[] nestLevel = keytoFetch.split("><");
+        List<String> al = new ArrayList<String>();
+        al = Arrays.asList(nestLevel);
+        String firstString = al.get(0)+">";
+        String secondString = "<"+al.get(1);
+        if (response.contains(firstString)) {
+            response = response.substring(response.indexOf(firstString) + firstString.length(), response.indexOf(secondString));
+        }
+        else {
+            response=null;
+        }
+        return response;
+    }
+
+
+    public String postToCbs(String functionName,String request,String Url, String cbsUser, String cbsPassword){
+
+        try {
+            CredentialsProvider credsProvider = new BasicCredentialsProvider();
+            AuthScope authScope = new AuthScope(null,null,-1,null,null);
+            String separator = "\\\\";
+            String[] cbsUser1 = cbsUser.split(separator);
+            cbsUser = cbsUser1[1];
+            String cbsDomain = cbsUser1[0];
+
+            ((BasicCredentialsProvider) credsProvider).setCredentials(authScope,new NTCredentials(cbsUser, cbsPassword.toCharArray(), "localhost",cbsDomain));
+            HttpClient httpClient = HttpClientBuilder.create().setDefaultCredentialsProvider(credsProvider).build();
+            CloseableHttpClient httpClient1 = HttpClients.custom()
+                    .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                            .setSSLSocketFactory(SSLConnectionSocketFactoryBuilder.create()
+                                    .setSslContext(SSLContextBuilder.create()
+                                            .loadTrustMaterial(TrustAllStrategy.INSTANCE)
+                                            .build())
+                                    .setHostnameVerifier(NoopHostnameVerifier.INSTANCE)
+                                    .build())
+                            .build()).setDefaultCredentialsProvider(credsProvider).build();
+
+
+
+
+            HttpPost post = new HttpPost(Url);
+            StringEntity input = new StringEntity(request);
+
+            post.setEntity(input);
+            post.setEntity(input);
+
+
+            post.setHeader("Content-type", "text/xml");
+            post.setHeader("Content-Encoding","UTF-8");
+            post.setHeader("SOAPAction",functionName);
+            CloseableHttpResponse response = (CloseableHttpResponse) httpClient1.execute(post);
+            response.getEntity().getContent();
+            String response2 = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+            return response2;
+
+
+        }
+        catch(Exception e){
+            e.printStackTrace();
+            return null;
+        }
+
+
+
+
+    }
+
+    // Replace tags with actual reference
+    public String messageTemplateFormatter(SpMsgTemplates messageTemplate, CbsRequestData cbsRequestData, CbsResponseData cbsResponseData, AdditionalMsgResponse msgResponse){
+        try {
+            String msg = null;
+            if(null != messageTemplate.getTemplateMessage()) {
+                msg = messageTemplate.getTemplateMessage();
+            }
+            else {
+                return null;
+            }
+            if (messageTemplate.getStatus().toString().equals("1")) {
+                msg = msg.replace("<customer_name>", cbsRequestData.getCustomer_name() == null ? "" : cbsRequestData.getCustomer_name());
+                msg = msg.replace("<transaction_id>", cbsRequestData.getTransactionId() == null ? "" : cbsRequestData.getTransactionId());
+                msg = msg.replace("<account_number>", cbsRequestData.getAccount_number() == null ? "" : cbsRequestData.getAccount_number());
+                msg = msg.replace("<amount>", (cbsRequestData.getServiceId().equalsIgnoreCase("700") || cbsRequestData.getServiceId().equalsIgnoreCase("701") || cbsRequestData.getServiceId().equalsIgnoreCase("702") || cbsRequestData.getServiceId().equalsIgnoreCase("703") || cbsRequestData.getServiceId().equalsIgnoreCase("704") || cbsRequestData.getServiceId().equalsIgnoreCase("739") || cbsRequestData.getServiceId().equalsIgnoreCase("751") || cbsRequestData.getServiceId().equalsIgnoreCase("752") || cbsRequestData.getServiceId().equalsIgnoreCase("753") || cbsRequestData.getServiceId().equalsIgnoreCase("754")) && !cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getAmount());
+                msg = msg.replace("<account_name>", cbsRequestData.getAccountName() == null ? "" : cbsRequestData.getAccountName());
+                msg = msg.replace("<agent_store_code>", cbsRequestData.getAgent_store_code() == null ? "" : cbsRequestData.getAgent_store_code());
+                msg = msg.replace("<transaction_charge>", cbsRequestData.getTrnx_charges() == null ? "" : cbsRequestData.getTrnx_charges());
+                msg = msg.replace("<message>", cbsResponseData.getMessage() == null?"" : cbsResponseData.getMessage());
+                msg = msg.replace("<customer_type>", cbsRequestData.getCustomerType() == null?"" : cbsRequestData.getCustomerType());
+                msg = msg.replace("<balance>", cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getBalance());
+                msg = msg.replace("<service_id>", cbsRequestData.getServiceId() == null?"": cbsRequestData.getServiceId());
+                msg = msg.replace("<customer_phone_number>", cbsRequestData.getMsisdn() == null?"": cbsRequestData.getMsisdn());
+                msg = msg.replace("<agent_phone_number>", cbsRequestData.getAgentPhoneNumber() == null?"": cbsRequestData.getAgentPhoneNumber());
+                msg = msg.replace("<description>", cbsRequestData.getDescription() == null?"": cbsRequestData.getDescription());
+                msg = msg.replace("<service_charge>", cbsRequestData.getService_charge() == null?"": cbsRequestData.getService_charge());
+                msg = msg.replace("<transaction_type>", cbsResponseData.getTransactionType() == null?"": cbsResponseData.getTransactionType());
+                msg = msg.replace("<status>", cbsResponseData.getStatus() == null? "": cbsResponseData.getStatus());
+                msg = msg.replace("cbs_message", cbsResponseData.getMessage() == null? "": cbsResponseData.getMessage());
+                msg = msg.replace("<cbs_response_message>", cbsResponseData.getResponseMessage() == null?"": cbsResponseData.getResponseMessage());
+                msg = msg.replace("<ministatement>", msgResponse.getMiniStatement() == null?"": msgResponse.getMiniStatement());
+                msg = msg.replace("<token>", msgResponse.getGeneratedToken() == null?"": msgResponse.getGeneratedToken());
+                msg = msg.replace("<token_receipt>", msgResponse.getGeneratedTokenReceipt() == null?"": msgResponse.getGeneratedTokenReceipt());
+                msg = msg.replace("<token_units>", msgResponse.getTokenUnits() == null?"": msgResponse.getTokenUnits());
+                msg = msg.replace("<kplc_postpaid_customer_message>",msgResponse.getKplcPostPayCustomerMessage() == null?"":msgResponse.getKplcPostPayCustomerMessage());
+                msg = msg.replace("<kplc_postpaid_receipt>", msgResponse.getKplcPostPayReceipt() == null?"": msgResponse.getKplcPostPayReceipt());
+
+                return msg;
+            }
+            else {
+                return null;
+            }
+        } catch (Exception e){
+            e.printStackTrace();
+            return null;
+        }
+    };
+
+    public XMLGregorianCalendar timeStringToXMLGregorianCalendarTime(String timeInput) {
+        LOGGER.info("Converting Date :" + timeInput + " with Format HH:mm:ss");
+
+        String[] arrOfStr = timeInput.split(":");
+
+        int hours = Integer.parseInt(arrOfStr[0]);
+        int minutes = Integer.parseInt(arrOfStr[1]);
+        int seconds = Integer.parseInt(arrOfStr[2]);
+
+        XMLGregorianCalendar xmlGregCal;
+        try {
+            xmlGregCal = DatatypeFactory.newInstance()
+                    .newXMLGregorianCalendarTime(hours, minutes, seconds, 0);
+        } catch (DatatypeConfigurationException ex) {
+            ex.printStackTrace();
+            LOGGER.error(ex.getMessage(), ex);
+            xmlGregCal = null;
+        }
+        return xmlGregCal;
+    }
+
+    /**
+     * mobile number should be start with a 7
+     *
+     * @param phoneNumber | The phone number
+     * @return String
+     */
+    public static boolean validPhoneNumber(String phoneNumber) {
+        boolean valid = false;
+        if (!phoneNumber.equals("")) {
+            if ((phoneNumber.substring(0, 3).matches("254") || phoneNumber.substring(0, 2).matches("07") || phoneNumber.substring(0, 2).matches("01")) && (phoneNumber.length() == 10 || phoneNumber.length() == 12)) {
+                valid = true;
+            }
+        }
+        return valid;
+    }
+
+    public static List<String> splitStringEqually(String text, int size) {
+        List<String> result = new ArrayList<>((text.length() + size - 1) / size);
+        for (int i = 0; i < text.length(); i += size) {
+            result.add(text.substring(i, Math.min(text.length(), i + size)));
+        }
+        return result;
+    }
+
+    public String formatToken(String token) {
+        List<String> response = splitStringEqually(token, 4);
+        String lc = "";
+        for (String s : response) {
+            lc = lc + "-" + s;
+        }
+        return lc.substring(1);
+    }
+
+    public static String getRemoteIpAddress(HttpServletRequest request, Environment environment) {
+        String ipAddress = request.getRemoteAddr();
+        if (ipAddress.equals(environment.getRequiredProperty("datasource.spotcash.proxyIp"))) {
+            // probably behind a proxy
+            ipAddress = !StringUtils.isEmpty(request.getHeader("X-FORWARDED-FOR")) ? request.getHeader("X-FORWARDED-FOR") : ipAddress;
+        }
+        return ipAddress;
+    }
+
+    public static ResponseEntity<String> postRequest(String url, Object requestBody, String token){
+        Gson gson = new Gson();
+        String json = gson.toJson(requestBody);
+        System.out.println(json);
+        try{
+            HttpHeaders headers = new HttpHeaders();
+            //headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+            headers.set("X-Requested-With", "XMLHttpRequest");
+            headers.set("Content-Type", "application/json");
+            if (null != token) {
+                headers.set("ULINZI", "Bearer " + token);
+            }
+            HttpEntity<Object> requestHeaders = new HttpEntity(json,headers);
+            // make an HTTP POST request with headers
+            LOGGER.info("Making request ---> url: {}", url);
+            LOGGER.info("Making request ---> headers: {}", headers);
+            LOGGER.info("Making request ---> body: {}", requestBody.toString());
+            RestTemplate restTemplate = new RestTemplate();
+            ResponseEntity<String> response = restTemplate.postForEntity(url, requestHeaders, String.class);
+            LOGGER.info("Request response ---> {}",  response.toString());
+            return response;
+        } catch (Exception e) {
+            LOGGER.error("Failed makeRequest Exception ",  e);
+            return null;
+        }
+    }
+    public static ResponseEntity<String> makeGetRequest(String url, Object requestBody, String token){
+        Gson gson = new Gson();
+        String json = gson.toJson(requestBody);
+        try{
+            HttpHeaders headers = new HttpHeaders();
+            //headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+            headers.set("X-Requested-With", "XMLHttpRequest");
+            headers.set("Content-Type", "application/json");
+            if (null != token) {
+                headers.set("ULINZI", "Bearer " + token);
+            }
+            HttpEntity<Object> requestHeaders = new HttpEntity(json,headers);
+            // make an HTTP POST request with headers
+            LOGGER.info("Making request ---> url: {}", url);
+            LOGGER.info("Making request ---> headers: {}", headers);
+            RestTemplate restTemplate = new RestTemplate();
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, requestHeaders, String.class);
+            LOGGER.info("Request response ---> {}",  response.toString());
+            return response;
+        } catch (Exception e) {
+            LOGGER.error("Failed makeRequest Exception ",  e);
+            return null;
+        }
+    }
+}

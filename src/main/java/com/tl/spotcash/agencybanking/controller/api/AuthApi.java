@@ -1,0 +1,617 @@
+package com.tl.spotcash.agencybanking.controller.api;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.tl.spotcash.agencybanking.configuration.JwtTokenFilter;
+import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
+import com.tl.spotcash.agencybanking.custommodels.ApiResponse;
+import com.tl.spotcash.agencybanking.custommodels.ConfigurationResponseMapper;
+import com.tl.spotcash.agencybanking.custommodels.IMSIResponseBody;
+import com.tl.spotcash.agencybanking.entity.*;
+import com.tl.spotcash.agencybanking.enums.ResponseCodes;
+import com.tl.spotcash.agencybanking.pojo.AuthRequest;
+import com.tl.spotcash.agencybanking.pojo.AuthResponse;
+import com.tl.spotcash.agencybanking.pojo.EncryptedData;
+import com.tl.spotcash.agencybanking.repository.CrudService;
+import com.tl.spotcash.agencybanking.repository.GenericCrudService;
+import com.tl.spotcash.agencybanking.service.*;
+import com.tl.spotcash.agencybanking.utils.Crypt;
+import com.tl.spotcash.agencybanking.utils.JwtTokenUtil;
+import com.tl.spotcash.agencybanking.utils.SharedFunctions;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.net.URLEncoder;
+import java.sql.Timestamp;
+import java.text.ParseException;
+import java.util.*;
+
+/**
+ * This file contains endpoints that can be called without any authentication required.
+ */
+@RestController
+@RequestMapping("spotcash/auth")
+public class AuthApi {
+    final AuthenticationManager authManager;
+    final CrudTransactionController crudTransactions;
+    final Environment environment;
+    final JwtTokenUtil jwtUtil;
+    final JwtTokenFilter jwtFilter;
+    final TransactionService transactionService;
+    final WorkingHoursService workingHoursService;
+
+    public final OtpService otpService;
+
+    public final IMSIService imsiService;
+
+    private final GenericCrudService databaseCrudService;
+
+    SharedFunctions sharedFunctions = new SharedFunctions();
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthApi.class);
+
+    public AuthApi(AuthenticationManager authManager, CrudTransactionController crudTransactions,
+                   Environment environment, JwtTokenUtil jwtUtil, JwtTokenFilter jwtFilter,
+                   TransactionService transactionService, WorkingHoursService workingHoursService,
+                   OtpService otpService, IMSIService imsiService, GenericCrudService databaseCrudService) {
+        this.authManager = authManager;
+        this.crudTransactions = crudTransactions;
+        this.environment = environment;
+        this.jwtUtil = jwtUtil;
+        this.jwtFilter = jwtFilter;
+        this.transactionService = transactionService;
+        this.workingHoursService = workingHoursService;
+        this.otpService = otpService;
+        this.imsiService = imsiService;
+        this.databaseCrudService = databaseCrudService;
+    }
+
+    /**
+     * Endpoint for fetching device configuration params using client ID.
+     */
+    @PostMapping(value = "/deviceConfig", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> fetchDeviceConfiguration(@RequestBody String payload) throws Exception {
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                environment.getRequiredProperty("app.secretKey"));
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        String clientId = requestMap.get("clientId");
+        //String serialNo = requestMap.get("serialNo");
+        LOGGER.error("GETTING DEVICE CONFIGURATION ---------------- " + clientId);
+        ApiResponse error = new ApiResponse();
+        error.setMessage("Device Configuration does not Exist!");
+        error.setNarration("Invalid Device.");
+        ConfigurationResponseMapper configurationResponseMapper = new ConfigurationResponseMapper();
+        SpAgents spAgent;
+        List<SpAgentAuthentication> agentAuthenticationList;
+        try {
+            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(clientId)));
+
+            if (optionalAgent.isPresent()) {
+                spAgent = optionalAgent.get();
+                SpClients spClient = crudTransactions.fetchclient_type(new BigDecimal(spAgent.getClientId()));
+                String clientName = spClient.getClientName();
+                spAgent.setAgentName(clientName);
+                configurationResponseMapper.setAgent(spAgent);
+                configurationResponseMapper.setClient(spClient);
+
+                agentAuthenticationList = crudTransactions.fetchAgentAuthenticationData(spAgent.getAgentId().toBigInteger());
+                if (agentAuthenticationList != null) {
+                    configurationResponseMapper.setAuthenticationList(agentAuthenticationList);
+                }
+                LOGGER.info("Device configs successfully fetched.");
+                return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(configurationResponseMapper),
+                        environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+            }
+            else {
+                LOGGER.error(" ---------------- AGENT CONFIGURATION MISSING ---------------- ");
+                error.setMessage("Agent Configuration does not Exist!");
+                error.setNarration("Invalid Agent.");
+                return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error),
+                        environment.getRequiredProperty("app.secretKey")), HttpStatus.EXPECTATION_FAILED);
+            }
+        } catch (Exception e) {
+            LOGGER.error("DEVICE CONFIGURATION EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(configurationResponseMapper),
+                environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+    }
+
+    @PostMapping(value = "/agentLogin", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> authenticateAgent(@RequestBody @Valid String payload, HttpServletRequest request) throws Exception {
+        AuthResponse response = new AuthResponse();
+
+        String encryptedPayload = new JSONObject(payload).getString("data");
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""),
+                environment.getRequiredProperty("app.secretKey"));
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(requestParams, HashMap.class);
+        try {
+            //Decrypt msisdn and password from the payload
+            String decodedMsisdn = requestMap.get("msisdn");
+            String decodedPassword = requestMap.get("password");
+            String decodedUniqueID = requestMap.get("uniqueId");
+            String deviceId = requestMap.get("deviceId");
+
+            if (decodedMsisdn != null && decodedPassword != null) {
+                UsernamePasswordAuthenticationToken userAuthentication =
+                        new UsernamePasswordAuthenticationToken(
+                                decodedMsisdn, decodedPassword
+                        );
+
+                Authentication authentication = authManager.authenticate(userAuthentication);
+                SpStoreUsers storeUser = (SpStoreUsers) authentication.getPrincipal();
+                response.setAgentStoreUsers(storeUser);
+
+                Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
+                        crudTransactions.fetchAgentWithStoreId(storeUser.getAgentStoreId()));
+                SpAgentStores spAgentStore;
+                if (optionalAgentStore.isPresent()) {
+                    spAgentStore = optionalAgentStore.get();
+
+                    if (spAgentStore.getActiveStatus().equals(new BigInteger(String.valueOf(0)))){
+                        LOGGER.info("LOGIN FAILED: AGENT STORE ACCOUNT WITH ID {} IS DEACTIVATED ", spAgentStore.getAgentStoreId());
+                        response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                        response.setErrorNarration("Dear Agent, your account is deactivated, please contact sacco for activation.");
+                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                        environment.getRequiredProperty("app.secretKey")));
+                    }
+
+                    if (crudTransactions.fetchforceUpdateStatus(spAgentStore.getClientId()).equals("1")) {
+                        crudTransactions.sendSmswithLink(spAgentStore.getClientId(), storeUser.getContactMsisdn());
+                        LOGGER.error(" ---------------- AGENT STORE APP VERSION DEPRECATED ---------------- ");
+
+                        response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
+                        response.setErrorNarration("Agent app you're using is of a lower version,Kindly check Sms with link to download the new app!");
+                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                        environment.getRequiredProperty("app.secretKey")));
+
+                    }
+                    else {
+                        if (spAgentStore.getDeviceId().equals("0")) {
+                            LOGGER.info("**********************First time onboarding agent. Saving new device to db");
+                            crudTransactions.saveNewDeviceId(spAgentStore.getAgentStoreId(), deviceId);
+                            spAgentStore.setContactMsisdn(storeUser.getContactMsisdn());
+                            spAgentStore.setContactName(storeUser.getContactName());
+                            response.setAgentStores(spAgentStore);
+                        }
+                        else {
+                            if (spAgentStore.getDeviceId().equals(deviceId)) {
+                                LOGGER.info(" ---------------- AGENT STORE DEVICE ID LOGIN SUCCESSFUL ---------------- ");
+                                spAgentStore.setContactMsisdn(storeUser.getContactMsisdn());
+                                spAgentStore.setContactName(storeUser.getContactName());
+                                response.setAgentStores(spAgentStore);
+                            }
+                            else {
+                                LOGGER.error(" ---------------- INVALID AGENT DEVICE: {} ---------------- ", deviceId);
+                                /*crudTransactions.deactivateAgentStore(spAgentStore.getAgentStoreId());
+                                SpAgentDeactivations spAgentDeactivations = new SpAgentDeactivations();
+                                spAgentDeactivations.setDateCreated(new java.sql.Date(System.currentTimeMillis()));
+                                spAgentDeactivations.setAgentId(spAgentStore.getAgentId());
+                                spAgentDeactivations.setClientId(storeUser.getClientId());
+                                spAgentDeactivations.setStoreUserId(storeUser.getStoreUserId());
+                                spAgentDeactivations.setOldDeviceId(spAgentStore.getDeviceId());
+                                spAgentDeactivations.setNewDeviceId(deviceId);
+                                spAgentDeactivations.setDeactivationType("Agent Store Deactivation");
+                                spAgentDeactivations.setStatus("Pending");
+                                spAgentDeactivations.setAgentStoreId(spAgentStore.getAgentStoreId());
+                                databaseCrudService.save(spAgentDeactivations);*/
+
+                                response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                                response.setErrorNarration("Dear Agent, we have noticed a change in device." +
+                                        " Please use the correct device to prevent your account from being deactivated.");
+                                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                                environment.getRequiredProperty("app.secretKey")));
+                            }
+                        }
+                    }
+                } else {
+                    LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("Invalid Agent!");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    environment.getRequiredProperty("app.secretKey")));
+                }
+                BigInteger id = spAgentStore.getAgentId();
+                if (crudTransactions.fetchAgentWithId(id.toString()).getFence().equals(BigInteger.ONE)) {
+                    String centralLocationJson = spAgentStore.getCentralLocation();
+                    JSONObject centralLocation = new JSONObject(centralLocationJson);
+                    double latitude = Double.parseDouble(centralLocation.getString("latitude"));
+                    double longitude = Double.parseDouble(centralLocation.getString("longitude"));
+                    if (!transactionService.withinLocation(Double.parseDouble(requestMap.get("latitude")), Double.parseDouble(requestMap.get("longitude")), latitude, longitude, spAgentStore.getStoreRadius())) {
+                        LOGGER.error(" ---------------- AGENT IS OUTSIDE WORKING AREA ---------------- ");
+                        response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                        response.setErrorNarration("OUTSIDE WORKING AREA");
+                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                        environment.getRequiredProperty("app.secretKey")));
+                    }
+                }
+                //Gets the agentId using the agentStoreId and verifies if the agentStore and agent are active.
+                // If not, restrict access.
+                String agentId = crudTransactions.fetchAgentIdForAuthentication(String.valueOf(storeUser.getAgentStoreId()));
+                String storeId = String.valueOf(storeUser.getAgentStoreId());
+                boolean requireOTP = false;
+                if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
+                    requireOTP = transactionService.checkUniqueDeviceId(storeId, decodedUniqueID);
+                }
+                if (agentId == null) {
+                    //Return Error Response
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("Invalid Agent!");
+
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    environment.getRequiredProperty("app.secretKey")));
+                }
+                String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
+                if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("You cannot login outside working hours!");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    environment.getRequiredProperty("app.secretKey")));
+                }
+
+                //Check if agent allows imsi-check and if true return imsi-check-interval
+                int imsiInterval = imsiService.checkAgentAllowsImsiCheck(agentId);
+                if (imsiInterval > 0) {
+                    int daysPastImsiCheck = imsiService.daysSinceLastImsiCheck(decodedMsisdn);
+                    if (daysPastImsiCheck >= imsiInterval) {
+                        //Make api call to imsi check and return true if sim swap happened
+                        if (imsiService.isSimSwapped(decodedMsisdn, storeUser.getClientId(), spAgentStore.getAgentId().toString(), storeUser.getStoreUserId().toString(), storeId)) {
+                            crudTransactions.deactivatedStoreUser(decodedMsisdn);
+                            LOGGER.info("Deactivated store user: {}", storeUser);
+                            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                            response.setErrorNarration("Your agent account has been DEACTIVATED due to a recent sim swap.");
+
+                            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                        }
+                        //No record in IMSI table, create one
+                    } else if (daysPastImsiCheck == -1) { // First time calling imsiCheck
+                        LOGGER.info("First time creating the agentStoreUser, calling IMSI check.");
+                        imsiService.isSimSwapped(decodedMsisdn, storeUser.getClientId(), spAgentStore.getAgentId().toString(), storeUser.getStoreUserId().toString(), storeId);
+                    }
+                }
+                if (requireOTP) {
+                    response.setRequireOTP(requireOTP);
+                    return ResponseEntity.ok().body(
+                            Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                }
+                String sec = transactionService.generateRandomString();
+
+                String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
+                String refreshToken = jwtUtil.generateRefreshToken(storeUser, agentId);
+                LOGGER.info("Random String++++++++++++++:   " + sec);
+                HttpHeaders headers = new HttpHeaders();
+                try {
+                    SpTokenKey spTokenKey = new SpTokenKey();
+                    spTokenKey.setStoreUserId(storeUser.getStoreUserId());
+                    spTokenKey.setJwtToken(accessToken);
+                    spTokenKey.setDataKey(sec);
+                    spTokenKey.setValidToken(BigInteger.ONE);
+                    spTokenKey.setRequestTime(new Date(System.currentTimeMillis()));
+                    crudTransactions.saveUpdateTokenAndKey(spTokenKey);
+
+                    response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
+
+                    headers.add("WatchDog", "Bearer " + accessToken);
+                    headers.add("Refresh-Token", "Bearer " + refreshToken);
+                } catch (Exception ex) {
+                    LOGGER.error("Error Validating token and key: {}", ex.getLocalizedMessage());
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                }
+                LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
+                try {
+                    Gson gson = new Gson();
+                    String locality = requestMap.get("locality").split(",")[0];
+                    HashMap<String, String> latLong = new LinkedHashMap<>();
+                    latLong.put("Longitude", requestMap.get("longitude"));
+                    latLong.put("Latitude", requestMap.get("latitude"));
+
+                    HashMap<String, String> location = new HashMap<>();
+                    location.put(locality, new ObjectMapper().writeValueAsString(latLong));
+                    String ipAddress = SharedFunctions.getRemoteIpAddress(request, environment);
+                    SpLocationLog spLocationLog = new SpLocationLog();
+                    spLocationLog.setRequestTime(new Date(System.currentTimeMillis()));
+                    spLocationLog.setClientId(storeUser.getClientId());
+                    spLocationLog.setLocation((new ObjectMapper().writeValueAsString(latLong)));
+                    spLocationLog.setAgentId(new BigDecimal(agentId));
+                    spLocationLog.setAgentStoreId(new BigInteger(storeId));
+                    spLocationLog.setStoreUserId(storeUser.getStoreUserId());
+                    spLocationLog.setIpAddress(ipAddress);
+                    spLocationLog.setTransactionType("Login");
+                    crudTransactions.updateLocationLog(spLocationLog);
+                } catch (Exception ex) {
+                    LOGGER.error("Error saving Location record: {}", ex.getLocalizedMessage());
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                }
+                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+            } else {
+                response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                response.setErrorNarration("Sorry, Authentication Failed!");
+            }
+
+        } catch (BadCredentialsException ex) {
+            LOGGER.error("ERrr: {}", ex.getLocalizedMessage());
+            //return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration("Invalid Phone number or Pin!");
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        } catch (ParseException e) {
+            throw new RuntimeException(e);
+        } catch (InternalAuthenticationServiceException e) {
+            LOGGER.error("USER AUTHENTICATION: {}", e.getLocalizedMessage());
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration(e.getMessage());
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            LOGGER.error("Error During login: {}", ex.getLocalizedMessage());
+        }
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+    }
+
+
+    @RequestMapping(value = "/initiateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> initiateLoginOtp(@RequestBody String payload) throws Exception {
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                environment.getRequiredProperty("app.secretKey"));
+        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        String clientId = requestMap.get("clientId");
+        String msisdn = requestMap.get("msisdn");
+        //String agentStoreId = requestMap.get("agentStoreId");
+        LOGGER.info("initiateLoginOTP/{msisdn}/{clientId}/{storeUserId}");
+        String smsUrl = environment.getRequiredProperty("datasource.spotcash.smsSendingUrl");
+        boolean otpSend = false;
+
+        AuthResponse response = new AuthResponse();
+        response.setOtpResponse(otpSend);
+
+        try {
+            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(clientId)));
+            Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchStoreUserWithMsIdn(msisdn));
+            if (optionalAgent.isPresent()) {
+                SpAgents spAgent = optionalAgent.get();
+                if (spAgent.getSmsUrl() != null) {
+                    if (!spAgent.getSmsUrl().equals("")) {
+                        smsUrl = spAgent.getSmsUrl();
+                    }
+                }
+            }                       // Generate the OTP
+            if (optionalStoreUser.isPresent()) {
+                SpStoreUsers storeUser = optionalStoreUser.get();
+                int otp = otpService.generateOTP(msisdn, clientId);
+                crudTransactions.createOtpLog(msisdn, String.valueOf(storeUser.getStoreUserId()), clientId, String.valueOf(otp));
+                if (sharedFunctions.validPhoneNumber(msisdn)) {
+                    String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                    LOGGER.info(msg);
+
+                    if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+
+                        LOGGER.info("SMS Successfully");
+                    } else {
+                        LOGGER.info("SMS Sending Failed");
+                    }
+                    otpSend = true;
+                    //return otpSend;
+                    response.setOtpResponse(otpSend);
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                } else {
+                    LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
+                    //return otpSend;
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                }
+            } else {
+                LOGGER.info("SpStoreUser with agentStoreID not Found."); //Todo:
+                //return otpSend;
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+            }
+
+
+        } catch (Exception e) {
+            LOGGER.error("EXCEPTION GENERATING AGENT OTP CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        LOGGER.info(String.valueOf(otpSend));
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+    }
+
+    @RequestMapping(value = "/validateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> validateAgentOTP(@RequestBody String payload) throws Exception {
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                environment.getRequiredProperty("app.secretKey"));
+        HashMap<String, String> request = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        //get agentStoreId, agentId, msisdn, otp
+        //Add Agent and agentStore
+        boolean isValid = transactionService.validateAgentOTP(request);
+        AuthResponse response = new AuthResponse();
+        SpStoreUsers spStoreUser = null;
+        SpAgentStores spAgentStore = null;
+        if (isValid) {
+            try {
+                Optional<SpStoreUsers> optionalSpStoreUser = Optional.ofNullable(crudTransactions.fetchStoreUserWithMsIdn(request.get("msisdn")));
+
+                BigInteger asid = BigInteger.ZERO;
+                if (optionalSpStoreUser.isPresent()) asid = optionalSpStoreUser.get().getAgentStoreId();
+
+                Optional<SpAgentStores> optionalSpAgentStores = Optional.ofNullable(crudTransactions.fetchAgentWithStoreId(asid));
+
+                if (optionalSpStoreUser.isPresent() && optionalSpAgentStores.isPresent()) {
+                    spStoreUser = optionalSpStoreUser.get();
+                    spAgentStore = optionalSpAgentStores.get();
+
+                    spAgentStore.setContactMsisdn(spStoreUser.getContactMsisdn());
+                    spAgentStore.setContactName(spStoreUser.getContactName());
+                } else {
+                    LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    //response.setErrorNarration("Invalid Agent!");
+                    response.setErrorNarration("OTP Validation Error!");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                }
+                String sec = transactionService.generateRandomString();
+
+                String accessToken = jwtUtil.generateAccessToken(spStoreUser, String.valueOf(spAgentStore.getAgentId()), sec);
+                LOGGER.info("Random String++++++++++++++:   " + sec);
+                SpTokenKey spTokenKey = new SpTokenKey();
+                spTokenKey.setStoreUserId(spStoreUser.getStoreUserId());
+                spTokenKey.setJwtToken(accessToken);
+                spTokenKey.setDataKey(sec);
+                spTokenKey.setRequestTime(new Date(System.currentTimeMillis()));
+                crudTransactions.saveUpdateTokenAndKey(spTokenKey);
+
+                response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
+                response.setAgentStores(spAgentStore);
+                response.setAgentStoreUsers(spStoreUser);
+                HttpHeaders headers = new HttpHeaders();
+                headers.add("WatchDog", "Bearer " + accessToken);
+
+                crudTransactions.updateAppUniqueId(String.valueOf(spStoreUser.getAgentStoreId()), request.get("uniqueId"));
+
+                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+            } catch (Exception ex) {
+                response.setErrorNarration("");
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+            }
+
+        } else {
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration("OTP Validation Error!");
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        }
+
+    }
+
+    @RequestMapping(value = "/refreshToken", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> generateRefreshToken(HttpServletRequest request) throws Exception {
+        LOGGER.info("INITIALIZATION FOR GENERATING A NEW TOKEN USING A REFRESH TOKEN.");
+        AuthResponse response = new AuthResponse();
+
+        try {
+            // Verify the Refresh Token. If it passes, generate a new Token.
+            if (jwtFilter.hasRefreshTokenBearer(request)) { //checks if it has the 'Refresh-Token' Header.
+                String refreshToken = jwtFilter.getRefreshToken(request); // Gets the refresh Token
+
+                if (jwtUtil.validateAccessToken(refreshToken)) { // Validate the Token.
+
+                    UserDetails userDetails = jwtFilter.getUserDetails(refreshToken);
+
+                    UsernamePasswordAuthenticationToken
+                            authentication = new UsernamePasswordAuthenticationToken(userDetails, null, null);
+
+                    authentication.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request));
+
+                    SpStoreUsers storeUser = (SpStoreUsers) authentication.getPrincipal();
+
+                    //Gets the agentId using the agentStoreId and verifies if the agentStore and agent are active.
+                    // If not, restrict access.
+                    String agentId = crudTransactions.fetchAgentIdForAuthentication(String.valueOf(storeUser.getAgentStoreId()));
+
+                    if (agentId == null) {
+                        LOGGER.info("AGENT WITH AGENT_STORE_ID :: {} NOT FOUND. THUS SESSION EXPIRED.", storeUser.getAgentStoreId());
+                        response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                        response.setErrorNarration("Current Session Has Expired! You need to Login again to proceed.");
+                        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+                    }
+
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    String sec = transactionService.generateRandomString();
+                    // Create a new access Token
+                    String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
+                    response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
+
+                    LOGGER.info("Random String++++++++++++++:   " + sec);
+                    SpTokenKey spTokenKey = new SpTokenKey();
+                    spTokenKey.setStoreUserId(storeUser.getStoreUserId());
+                    spTokenKey.setJwtToken(accessToken);
+                    spTokenKey.setDataKey(sec);
+                    spTokenKey.setRequestTime(new Date(System.currentTimeMillis()));
+                    crudTransactions.saveUpdateTokenAndKey(spTokenKey);
+
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.add("WatchDog", "Bearer " + accessToken);
+
+                    return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                } else {
+                    //Refresh Token is invalid
+                    LOGGER.info("REFRESH TOKEN IS INVALID :: {} ", refreshToken);
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("Current Session Has Expired! You need to Login again to proceed.");
+
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                }
+            } else {
+                // A bad request was received
+                response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                response.setErrorNarration("Sorry, Authentication Failed!");
+            }
+        } catch (UsernameNotFoundException | BadCredentialsException ex) {
+            ex.printStackTrace();
+            LOGGER.info("USER AUTHENTICATION ERROR");
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration("Current Session Has Expired! You need to Login again to proceed.");
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            LOGGER.info("AN ERROR GENERATING REFRESH TOKEN: {}", ex.getLocalizedMessage());
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration("Current Session Has Expired! You need to Login again to proceed.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        }
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+    }
+
+}
+

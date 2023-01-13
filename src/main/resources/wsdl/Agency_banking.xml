@@ -1,0 +1,509 @@
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:tns="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking" targetNamespace="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking">
+    <types>
+        <schema xmlns="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking">
+            <element name="Spotcash">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="request_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="amount" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trnx_charges" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="account__number" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="cr_account" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="status" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="f_key" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="balance" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="customerType" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="description" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="Spotcash_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="request_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="amount" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trnx_charges" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="account__number" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="cr_account" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="status" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="f_key" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="balance" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetAgentBalance">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="agentPhoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetAgentBalance_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="decimal"/>
+                        <element minOccurs="1" maxOccurs="1" name="agentPhoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberBalance">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNo" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberBalance_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="MemberRegistration">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="firstName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="middleName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="branchCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="surname" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="iDNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="pinNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="address" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="applicationNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="occupation" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="email" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="passportPhoto" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="frontID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="backID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="signature" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agencyUserAccount" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="dateOfBirth" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="maritalStatus" type="string" />
+                        <element minOccurs="1" maxOccurs="1" name="iDIssueDate" type="string" />
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="MemberRegistration_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="firstName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="middleName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="branchCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="surname" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="iDNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="pinNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="address" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="applicationNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="occupation" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="email" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="passportPhoto" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="frontID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="backID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="signature" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agencyUserAccount" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="dateOfBirth" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="maritalStatus" type="string" />
+                        <element minOccurs="1" maxOccurs="1" name="iDIssueDate" type="string" />
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberAccounts">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberAccounts_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetNonMemberAccounts">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="clientID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetNonMemberAccounts_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="clientID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ValidateAccountDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ValidateAccountDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberImage">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetMemberImage_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="BlockAccountNumber">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="BlockAccountNumber_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetTransactions">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="agentPhoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="startDate" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="endDate" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="startTime" type="time"/>
+                        <element minOccurs="1" maxOccurs="1" name="endTime" type="time"/>
+                        <element minOccurs="1" maxOccurs="1" name="transactionData" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetTransactions_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="agentPhoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="startDate" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="endDate" type="date"/>
+                        <element minOccurs="1" maxOccurs="1" name="startTime" type="time"/>
+                        <element minOccurs="1" maxOccurs="1" name="endTime" type="time"/>
+                        <element minOccurs="1" maxOccurs="1" name="transactionData" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ProcessReversal">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="request_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="ref_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_type" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="account__number" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ProcessReversal_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="request_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="ref_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_type" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="account__number" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_message" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+        </schema>
+    </types>
+    <message name="Spotcash">
+        <part name="parameters" element="tns:Spotcash"/>
+    </message>
+    <message name="Spotcash_Result">
+        <part name="parameters" element="tns:Spotcash_Result"/>
+    </message>
+    <message name="GetAgentBalance">
+        <part name="parameters" element="tns:GetAgentBalance"/>
+    </message>
+    <message name="GetAgentBalance_Result">
+        <part name="parameters" element="tns:GetAgentBalance_Result"/>
+    </message>
+    <message name="GetMemberBalance">
+        <part name="parameters" element="tns:GetMemberBalance"/>
+    </message>
+    <message name="GetMemberBalance_Result">
+        <part name="parameters" element="tns:GetMemberBalance_Result"/>
+    </message>
+    <message name="MemberRegistration">
+        <part name="parameters" element="tns:MemberRegistration"/>
+    </message>
+    <message name="MemberRegistration_Result">
+        <part name="parameters" element="tns:MemberRegistration_Result"/>
+    </message>
+    <message name="GetMemberAccounts">
+        <part name="parameters" element="tns:GetMemberAccounts"/>
+    </message>
+    <message name="GetMemberAccounts_Result">
+        <part name="parameters" element="tns:GetMemberAccounts_Result"/>
+    </message>
+    <message name="GetNonMemberAccounts">
+        <part name="parameters" element="tns:GetNonMemberAccounts"/>
+    </message>
+    <message name="GetNonMemberAccounts_Result">
+        <part name="parameters" element="tns:GetNonMemberAccounts_Result"/>
+    </message>
+    <message name="ValidateAccountDetails">
+        <part name="parameters" element="tns:ValidateAccountDetails"/>
+    </message>
+    <message name="ValidateAccountDetails_Result">
+        <part name="parameters" element="tns:ValidateAccountDetails_Result"/>
+    </message>
+    <message name="GetMemberImage">
+        <part name="parameters" element="tns:GetMemberImage"/>
+    </message>
+    <message name="GetMemberImage_Result">
+        <part name="parameters" element="tns:GetMemberImage_Result"/>
+    </message>
+    <message name="BlockAccountNumber">
+        <part name="parameters" element="tns:BlockAccountNumber"/>
+    </message>
+    <message name="BlockAccountNumber_Result">
+        <part name="parameters" element="tns:BlockAccountNumber_Result"/>
+    </message>
+    <message name="GetTransactions">
+        <part name="parameters" element="tns:GetTransactions"/>
+    </message>
+    <message name="GetTransactions_Result">
+        <part name="parameters" element="tns:GetTransactions_Result"/>
+    </message>
+    <message name="ProcessReversal">
+        <part name="parameters" element="tns:ProcessReversal"/>
+    </message>
+    <message name="ProcessReversal_Result">
+        <part name="parameters" element="tns:ProcessReversal_Result"/>
+    </message>
+    <portType name="AgencyBanking_Port">
+        <operation name="Spotcash">
+            <input name="Spotcash" message="tns:Spotcash"/>
+            <output name="Spotcash_Result" message="tns:Spotcash_Result"/>
+        </operation>
+        <operation name="GetAgentBalance">
+            <input name="GetAgentBalance" message="tns:GetAgentBalance"/>
+            <output name="GetAgentBalance_Result" message="tns:GetAgentBalance_Result"/>
+        </operation>
+        <operation name="GetMemberBalance">
+            <input name="GetMemberBalance" message="tns:GetMemberBalance"/>
+            <output name="GetMemberBalance_Result" message="tns:GetMemberBalance_Result"/>
+        </operation>
+        <operation name="MemberRegistration">
+            <input name="MemberRegistration" message="tns:MemberRegistration"/>
+            <output name="MemberRegistration_Result" message="tns:MemberRegistration_Result"/>
+        </operation>
+        <operation name="GetMemberAccounts">
+            <input name="GetMemberAccounts" message="tns:GetMemberAccounts"/>
+            <output name="GetMemberAccounts_Result" message="tns:GetMemberAccounts_Result"/>
+        </operation>
+        <operation name="GetNonMemberAccounts">
+            <input name="GetNonMemberAccounts" message="tns:GetNonMemberAccounts"/>
+            <output name="GetNonMemberAccounts_Result" message="tns:GetNonMemberAccounts_Result"/>
+        </operation>
+        <operation name="ValidateAccountDetails">
+            <input name="ValidateAccountDetails" message="tns:ValidateAccountDetails"/>
+            <output name="ValidateAccountDetails_Result" message="tns:ValidateAccountDetails_Result"/>
+        </operation>
+        <operation name="GetMemberImage">
+            <input name="GetMemberImage" message="tns:GetMemberImage"/>
+            <output name="GetMemberImage_Result" message="tns:GetMemberImage_Result"/>
+        </operation>
+        <operation name="BlockAccountNumber">
+            <input name="BlockAccountNumber" message="tns:BlockAccountNumber"/>
+            <output name="BlockAccountNumber_Result" message="tns:BlockAccountNumber_Result"/>
+        </operation>
+        <operation name="GetTransactions">
+            <input name="GetTransactions" message="tns:GetTransactions"/>
+            <output name="GetTransactions_Result" message="tns:GetTransactions_Result"/>
+        </operation>
+        <operation name="ProcessReversal">
+            <input name="ProcessReversal" message="tns:ProcessReversal"/>
+            <output name="ProcessReversal_Result" message="tns:ProcessReversal_Result"/>
+        </operation>
+    </portType>
+    <binding name="AgencyBanking_Binding" type="tns:AgencyBanking_Port">
+        <binding xmlns="http://schemas.xmlsoap.org/wsdl/soap/" transport="http://schemas.xmlsoap.org/soap/http"/>
+        <operation name="Spotcash">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:Spotcash" style="document"/>
+            <input name="Spotcash">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="Spotcash_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetAgentBalance">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetAgentBalance" style="document"/>
+            <input name="GetAgentBalance">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetAgentBalance_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetMemberBalance">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetMemberBalance" style="document"/>
+            <input name="GetMemberBalance">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetMemberBalance_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="MemberRegistration">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:MemberRegistration" style="document"/>
+            <input name="MemberRegistration">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="MemberRegistration_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetMemberAccounts">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetMemberAccounts" style="document"/>
+            <input name="GetMemberAccounts">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetMemberAccounts_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetNonMemberAccounts">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetNonMemberAccounts" style="document"/>
+            <input name="GetNonMemberAccounts">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetNonMemberAccounts_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="ValidateAccountDetails">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:ValidateAccountDetails" style="document"/>
+            <input name="ValidateAccountDetails">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="ValidateAccountDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetMemberImage">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetMemberImage" style="document"/>
+            <input name="GetMemberImage">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetMemberImage_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="BlockAccountNumber">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:BlockAccountNumber" style="document"/>
+            <input name="BlockAccountNumber">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="BlockAccountNumber_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetTransactions">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetTransactions" style="document"/>
+            <input name="GetTransactions">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetTransactions_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="ProcessReversal">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:ProcessReversal" style="document"/>
+            <input name="ProcessReversal">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="ProcessReversal_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+    </binding>
+    <service name="AgencyBanking">
+        <port name="AgencyBanking_Port" binding="tns:AgencyBanking_Binding">
+            <address xmlns="http://schemas.xmlsoap.org/wsdl/soap/" location="http://cbs-sandbox.office.tangazoletu.com:27048/TAI2/WS/TAI/Codeunit/AgencyBankingx"/>
+        </port>
+    </service>
+</definitions>
