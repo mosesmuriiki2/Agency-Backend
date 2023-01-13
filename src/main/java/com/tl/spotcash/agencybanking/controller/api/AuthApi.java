@@ -161,6 +161,7 @@ public class AuthApi {
             String decodedPassword = requestMap.get("password");
             String decodedUniqueID = requestMap.get("uniqueId");
             String deviceId = requestMap.get("deviceId");
+            String clientId = requestMap.get("clientId");
 
             if (decodedMsisdn != null && decodedPassword != null) {
                 UsernamePasswordAuthenticationToken userAuthentication =
@@ -171,6 +172,16 @@ public class AuthApi {
                 Authentication authentication = authManager.authenticate(userAuthentication);
                 SpStoreUsers storeUser = (SpStoreUsers) authentication.getPrincipal();
                 response.setAgentStoreUsers(storeUser);
+
+                // checks if the agent belongs to the correct client
+                String retrievedClient = String.valueOf(storeUser.getClientId()).trim();
+                if(!retrievedClient.equals(clientId.trim())){
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                    response.setErrorNarration("Invalid Agent!");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    environment.getRequiredProperty("app.secretKey")));
+                }
 
                 Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
                         crudTransactions.fetchAgentWithStoreId(storeUser.getAgentStoreId()));
