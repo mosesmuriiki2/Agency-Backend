@@ -8,6 +8,7 @@ import com.tl.spotcash.agencybanking.entity.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import java.math.BigInteger;
@@ -28,16 +29,21 @@ public class OtpService {
     private LoadingCache<String, Integer> otpCache;
     private LoadingCache<String, String> keyClientMapCache;
 
-    public OtpService() {
+    final Environment environment;
+
+    public OtpService(Environment environment) {
         super();
+        this.environment = environment;
+
+        String otpTimeout = this.environment.getRequiredProperty("app.otpTimeout");
         otpCache = CacheBuilder.newBuilder().
-                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
+                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
                     public Integer load(String key) {
                         return 0;
                     }
                 });
         keyClientMapCache = CacheBuilder.newBuilder().
-                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
+                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
                     public String load(String key) {
                         return "";
                     }
