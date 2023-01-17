@@ -3,11 +3,11 @@
 		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>com.tl.spotcash.agency_banking_switch</groupId>
-	<artifactId>agency_banking_switch</artifactId>
-	<version>1.0.1</version>
+	<artifactId>agency_banking_smartphone_switch</artifactId>
+	<version>1.0.0</version>
 	<packaging>jar</packaging>
 	<name>Agency Banking</name>
-	<description>Agency Banking Switch</description>
+	<description>Agency Banking Smartphone Switch</description>
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
