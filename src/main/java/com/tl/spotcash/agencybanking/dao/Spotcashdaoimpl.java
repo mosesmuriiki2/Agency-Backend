@@ -6,6 +6,7 @@ import com.tl.spotcash.agencybanking.custommodels.SpotcashUtilities;
 import com.tl.spotcash.agencybanking.custommodels.UtilityCodes;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
+import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.service.OtpService;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.utils.AesEncryption;
@@ -14,6 +15,7 @@ import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import org.hibernate.HibernateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.BadCredentialsException;
 
@@ -42,6 +44,8 @@ public class Spotcashdaoimpl {
     private CrudService databaseCrudService;
     private Environment environment;
 
+    @Autowired
+    private ErrorMessageService errorMessageService;
 
     public String fetchBMSdata(String query) {
         String responseData = "";
@@ -1625,11 +1629,14 @@ public class Spotcashdaoimpl {
                 String storeUserId = String.valueOf(storeUser.getStoreUserId());
                 boolean isStoreUserDeleted = !storeUser.getIntrash().equals("NO");
                 boolean isStoreUserInActive = Objects.equals(storeUser.getActiveStatus(), BigInteger.ZERO);
+                String clientId = String.valueOf(storeUser.getClientId());
 
                 if(isStoreUserDeleted || isStoreUserInActive){
-                    String msg = isStoreUserDeleted ?
-                            "Invalid Phone Number or Pin" :
-                            "Dear Agent, your account is deactivated, please contact sacco for activation.";
+                    String msg = isStoreUserDeleted
+                            ? errorMessageService.getErrorMessage(clientId, "invalidCredentials",
+                            "Invalid Phone number or Pin")
+                            : errorMessageService.getErrorMessage(clientId, "agentDeactivated",
+                            "Dear Agent, your account is deactivated, please contact sacco for activation.");
 
                     String msgLog = isStoreUserDeleted
                             ? "THE STORE_USER :: " + storeUserName + ", STORE_USER_ID :: "+ storeUserId + "IS IN TRASH/DELETED!"
@@ -1786,5 +1793,11 @@ public class Spotcashdaoimpl {
             LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
 
         }
+    }
+
+    public SpAgencyConfigMessages fetchAgencyConfigMessages(String clientId){
+        List<SpAgencyConfigMessages> serviceSubscriptionses = databaseCrudService.fetchWithHibernateQuery("Select r from SpAgencyConfigMessages r "
+                + "where clientId= '" + clientId + "' and inTrash='NO' ", Collections.EMPTY_MAP);
+        return serviceSubscriptionses.isEmpty() ? null : serviceSubscriptionses.get(0);
     }
 }

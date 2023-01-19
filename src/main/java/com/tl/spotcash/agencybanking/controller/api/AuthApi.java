@@ -71,6 +71,8 @@ public class AuthApi {
 
     private final GenericCrudService databaseCrudService;
 
+    private final ErrorMessageService errorMessageService;
+
     SharedFunctions sharedFunctions = new SharedFunctions();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthApi.class);
@@ -78,7 +80,8 @@ public class AuthApi {
     public AuthApi(AuthenticationManager authManager, CrudTransactionController crudTransactions,
                    Environment environment, JwtTokenUtil jwtUtil, JwtTokenFilter jwtFilter,
                    TransactionService transactionService, WorkingHoursService workingHoursService,
-                   OtpService otpService, IMSIService imsiService, GenericCrudService databaseCrudService) {
+                   OtpService otpService, IMSIService imsiService, GenericCrudService databaseCrudService,
+                   ErrorMessageService errorMessageService) {
         this.authManager = authManager;
         this.crudTransactions = crudTransactions;
         this.environment = environment;
@@ -89,6 +92,7 @@ public class AuthApi {
         this.otpService = otpService;
         this.imsiService = imsiService;
         this.databaseCrudService = databaseCrudService;
+        this.errorMessageService = errorMessageService;
     }
 
     /**
@@ -133,8 +137,11 @@ public class AuthApi {
             }
             else {
                 LOGGER.error(" ---------------- AGENT CONFIGURATION MISSING ---------------- ");
+                String errorNarration = errorMessageService.getErrorMessage(
+                        clientId, "missingConfigurations",
+                        "Invalid Agent");
                 error.setMessage("Agent Configuration does not Exist!");
-                error.setNarration("Invalid Agent.");
+                error.setNarration(errorNarration);
                 return new ResponseEntity<>(Crypt.encrypt(
                         new ObjectMapper().writeValueAsString(error),
                         environment.getRequiredProperty("app.secretKey")), HttpStatus.EXPECTATION_FAILED);
@@ -155,14 +162,14 @@ public class AuthApi {
         String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""),
                 environment.getRequiredProperty("app.secretKey"));
         HashMap<String, String> requestMap = new ObjectMapper().readValue(requestParams, HashMap.class);
-        try {
-            //Decrypt msisdn and password from the payload
-            String decodedMsisdn = requestMap.get("msisdn");
-            String decodedPassword = requestMap.get("password");
-            String decodedUniqueID = requestMap.get("uniqueId");
-            String deviceId = requestMap.get("deviceId");
-            String clientId = requestMap.get("clientId");
+        //Decrypt msisdn and password from the payload
+        String decodedMsisdn = requestMap.get("msisdn");
+        String decodedPassword = requestMap.get("password");
+        String decodedUniqueID = requestMap.get("uniqueId");
+        String deviceId = requestMap.get("deviceId");
+        String clientId = requestMap.get("clientId");
 
+        try {
             if (decodedMsisdn != null && decodedPassword != null) {
                 UsernamePasswordAuthenticationToken userAuthentication =
                         new UsernamePasswordAuthenticationToken(
@@ -191,8 +198,11 @@ public class AuthApi {
 
                     if (spAgentStore.getActiveStatus().equals(new BigInteger(String.valueOf(0)))){
                         LOGGER.info("LOGIN FAILED: AGENT STORE ACCOUNT WITH ID {} IS DEACTIVATED ", spAgentStore.getAgentStoreId());
+                        String errorNarration = errorMessageService.getErrorMessage(
+                                clientId, "agentDeactivated",
+                                "Dear Agent, your account is deactivated, please contact sacco for activation");
                         response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                        response.setErrorNarration("Dear Agent, your account is deactivated, please contact sacco for activation.");
+                        response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                         environment.getRequiredProperty("app.secretKey")));
@@ -201,9 +211,12 @@ public class AuthApi {
                     if (crudTransactions.fetchforceUpdateStatus(spAgentStore.getClientId()).equals("1")) {
                         crudTransactions.sendSmswithLink(spAgentStore.getClientId(), storeUser.getContactMsisdn());
                         LOGGER.error(" ---------------- AGENT STORE APP VERSION DEPRECATED ---------------- ");
+                        String errorNarration = errorMessageService.getErrorMessage(
+                                clientId, "appVersionDeprecated",
+                                "Agent app you're using is of a lower version, Kindly check Sms with link to download the new app!");
 
                         response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
-                        response.setErrorNarration("Agent app you're using is of a lower version,Kindly check Sms with link to download the new app!");
+                        response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                         environment.getRequiredProperty("app.secretKey")));
@@ -239,9 +252,12 @@ public class AuthApi {
                                 spAgentDeactivations.setAgentStoreId(spAgentStore.getAgentStoreId());
                                 databaseCrudService.save(spAgentDeactivations);*/
 
+                                String errorNarration = errorMessageService.getErrorMessage(
+                                        clientId, "invalidDevice",
+                                        "Dear Agent, we have noticed a change in device. " +
+                                                "Please use the correct device to prevent your account from being deactivated.");
                                 response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                                response.setErrorNarration("Dear Agent, we have noticed a change in device." +
-                                        " Please use the correct device to prevent your account from being deactivated.");
+                                response.setErrorNarration(errorNarration);
                                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                         .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                                 environment.getRequiredProperty("app.secretKey")));
@@ -251,7 +267,10 @@ public class AuthApi {
                 } else {
                     LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                    response.setErrorNarration("Invalid Agent!");
+                    String errorNarration = errorMessageService.getErrorMessage(
+                            clientId, "missingConfigurations",
+                            "Invalid Agent!");
+                    response.setErrorNarration(errorNarration);
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     environment.getRequiredProperty("app.secretKey")));
@@ -265,7 +284,10 @@ public class AuthApi {
                     if (!transactionService.withinLocation(Double.parseDouble(requestMap.get("latitude")), Double.parseDouble(requestMap.get("longitude")), latitude, longitude, spAgentStore.getStoreRadius())) {
                         LOGGER.error(" ---------------- AGENT IS OUTSIDE WORKING AREA ---------------- ");
                         response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                        response.setErrorNarration("OUTSIDE WORKING AREA");
+                        String errorNarration = errorMessageService.getErrorMessage(
+                                clientId, "outsideWorkingArea",
+                                "OUTSIDE WORKING AREA");
+                        response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                         environment.getRequiredProperty("app.secretKey")));
@@ -290,8 +312,11 @@ public class AuthApi {
                 }
                 String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
                 if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {
+                    String errorNarration = errorMessageService.getErrorMessage(
+                            clientId, "outsideWorkingHours",
+                            "You cannot login outside working hours!");
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                    response.setErrorNarration("You cannot login outside working hours!");
+                    response.setErrorNarration(errorNarration);
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     environment.getRequiredProperty("app.secretKey")));
@@ -306,8 +331,11 @@ public class AuthApi {
                         if (imsiService.isSimSwapped(decodedMsisdn, storeUser.getClientId(), spAgentStore.getAgentId().toString(), storeUser.getStoreUserId().toString(), storeId)) {
                             crudTransactions.deactivatedStoreUser(decodedMsisdn);
                             LOGGER.info("Deactivated store user: {}", storeUser);
+                            String errorNarration = errorMessageService.getErrorMessage(
+                                    clientId, "simSwap",
+                                    "Your agent account has been DEACTIVATED due to a recent sim swap");
                             response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                            response.setErrorNarration("Your agent account has been DEACTIVATED due to a recent sim swap.");
+                            response.setErrorNarration(errorNarration);
 
                             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
                         }
@@ -376,15 +404,22 @@ public class AuthApi {
                 }
                 return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
             } else {
+                String errorNarration = errorMessageService.getErrorMessage(
+                        clientId, "authenticationFailure",
+                        "Sorry, Authentication Failed!");
                 response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-                response.setErrorNarration("Sorry, Authentication Failed!");
+                response.setErrorNarration(errorNarration);
             }
 
-        } catch (BadCredentialsException ex) {
+        }
+        catch (BadCredentialsException ex) {
             LOGGER.error("ERrr: {}", ex.getLocalizedMessage());
             //return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "invalidCredentials",
+                    "Invalid Phone number or Pin!");
             response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
-            response.setErrorNarration("Invalid Phone number or Pin!");
+            response.setErrorNarration(errorNarration);
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
         } catch (ParseException e) {

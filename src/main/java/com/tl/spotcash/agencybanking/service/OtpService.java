@@ -29,21 +29,21 @@ public class OtpService {
     private LoadingCache<String, Integer> otpCache;
     private LoadingCache<String, String> keyClientMapCache;
 
-    final Environment environment;
+    //final Environment environment;
 
-    public OtpService(Environment environment) {
+    public OtpService() {
         super();
-        this.environment = environment;
+        //this.environment = environment;
 
-        String otpTimeout = this.environment.getRequiredProperty("app.otpTimeout");
+        //String otpTimeout = this.environment.getRequiredProperty("app.otpTimeout");
         otpCache = CacheBuilder.newBuilder().
-                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
+                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
                     public Integer load(String key) {
                         return 0;
                     }
                 });
         keyClientMapCache = CacheBuilder.newBuilder().
-                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
+                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
                     public String load(String key) {
                         return "";
                     }
@@ -98,10 +98,10 @@ public class OtpService {
         keyClientMapCache.invalidate(key);
     }
 
-    public HashMap<String, Integer> updateOtpEntries(String id, Long clientId, Long agentStoreId, String ipAddress) {
+    public HashMap<String, String> updateOtpEntries(String id, Long clientId, Long agentStoreId, String ipAddress) {
         int otpRetryCount = 3; // Default OTP retry count
         int otpRetriesLeft = 0;
-        HashMap<String, Integer> otpResult = new HashMap<>();
+        HashMap<String, String> otpResult = new HashMap<>();
 
         // Fetching OTP retries from SP_AGENTS using the agent_store_id
         Optional<SpAgentStores> agentStoreOutcome = Optional.ofNullable(crudTransactions.fetchAgentWithStoreId(BigInteger.valueOf(agentStoreId)));
@@ -113,7 +113,7 @@ public class OtpService {
             if (spAgentResult.isPresent()) {
                 SpAgents spAgent = spAgentResult.get();
                 otpRetryCount = spAgent.getOtpRetries(); // update default otp retries with the configured otp retires
-                otpResult.put("otpRetryCount", otpRetryCount);
+                otpResult.put("otpRetryCount", String.valueOf(otpRetryCount));
                 LOGGER.info("OTP RETRIES COUNT FROM SP_AGENTS: {}", otpRetryCount);
             } else {
                 LOGGER.warn("AGENT WITH AGENT_ID :: {}, DOESN'T EXIST  ", agentId);
@@ -153,8 +153,8 @@ public class OtpService {
             ++otpRetries;
             otpRetriesLeft = Math.max((otpRetryCount - otpRetries), 0);
             LOGGER.info("OTP RETRY COUNT: {}, CUSTOMER OTP COUNT: {}, OTP RETRIES LEFT: {}", otpRetryCount, otpRetries, otpRetriesLeft);
-            otpResult.put("customerOtpRetries", otpRetries);
-            otpResult.put("otpRetriesLeft", otpRetriesLeft);
+            otpResult.put("customerOtpRetries", String.valueOf(otpRetries));
+            otpResult.put("otpRetriesLeft", String.valueOf(otpRetriesLeft));
             LOGGER.info("otpResult: {}", otpResult);
 
             if (otpRetries < otpRetryCount) {
@@ -219,6 +219,8 @@ public class OtpService {
                             //Blacklist the Agent
                             LOGGER.info("OTP RETRIES EXCEEDED, BLACKLISTING AGENT WITH... AGENT_ID :: {}, STORE_USER_ID :: {}, | Wrong OTP Entries :: {} ", agentId, storeUserId, wrongOtpEntries);
                             crudTransactions.blacklistStoreUserId(String.valueOf(storeUserId), ipAddress);
+                            otpResult.put("agentBlacklisted", "true");
+                            otpResult.put("agentWrongOtpEntries", String.valueOf(wrongOtpEntries));
                         } else{
                             //No need for blacklisting the agent
                             LOGGER.warn("NO NEED FOR BLACKLISTING STORE USER WITH STORE_USER_ID :: {}, WRONG OTP ENTRIES :: {}, LIMIT SET :: {}, TIME PERIOD IN HOURS :: {}", storeUserId, wrongOtpEntries, storeBlacklistCount, storeBlacklistTimeInHours);

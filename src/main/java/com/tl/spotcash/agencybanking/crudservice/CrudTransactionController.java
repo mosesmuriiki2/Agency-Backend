@@ -1081,4 +1081,15 @@ public class CrudTransactionController {
             LOGGER.error("THERE WAS AN ERROR saving new device id: {}" + e.getLocalizedMessage());
         }
     }
+
+    public SpAgencyConfigMessages fetchAgencyConfigMessages(String clientId){
+        LOGGER.info("[ CRUD TRANSACTIONS ] Fetching agency config messages for client ID >><><><> " + clientId);
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchAgencyConfigMessages(clientId);
+        }catch (Exception e) {
+            LOGGER.error("ERROR FETCHING AGENCY CONFIG MESSAGES FOR CLIENT ID: {}. ERROR :: {}", clientId, e.getLocalizedMessage());
+            return null;
+        }
+    }
+
 }

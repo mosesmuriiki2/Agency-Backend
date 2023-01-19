@@ -93,7 +93,7 @@ app:
   secretKey: SP0tcaSHM0VzE1nA
   jwt:
     secret: SP0tcaSHM0VzE1nA
-    accessTokenExpiration: 1800000   # time in ms which translates to 30min. 30 * 60 * 1000 = 1800000
+    accessTokenExpiration: 28800000   # time in ms which translates to 8h. 8 * 60 * 60 * 1000 = 28800000
     refreshTokenExpiration: 28800000 # time in ms which translates to 8h. 8 * 60 * 60 * 1000 = 28800000
   otpTimeout: 1
 secret:
