@@ -979,11 +979,6 @@ public class CrudTransactionController {
     }
 
     public SpStoreUsers fetchStoreUserWithMsIdn(String msisdn) {
-//        try {
-//            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithMsIdn(msisdn);
-//        } catch (Exception e) {
-//            LOGGER.error("THERE WAS AN ERROR FETCHING STORE_USER DATA #" + e.getLocalizedMessage());
-//        }
         return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithMsIdn(msisdn);
     }
     public String checkUniqueDeviceId(String storeId) {
@@ -1088,6 +1083,15 @@ public class CrudTransactionController {
             return new Spotcashdaoimpl(environment, crudService).fetchAgencyConfigMessages(clientId);
         }catch (Exception e) {
             LOGGER.error("ERROR FETCHING AGENCY CONFIG MESSAGES FOR CLIENT ID: {}. ERROR :: {}", clientId, e.getLocalizedMessage());
+            return null;
+        }
+    }
+
+    public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithPhoneNumber(msisdn);
+        } catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
             return null;
         }
     }

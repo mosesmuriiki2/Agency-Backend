@@ -59,20 +59,6 @@ public class ApiRequestController {
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiRequestController.class);
     SharedFunctions sharedFunctions = new SharedFunctions();
 
-    /*public ApiRequestController(CrudTransactionController crudTransactions, TransactionService transactionService,
-                                SpotcashCbsService cbsService, JwtTokenUtil jwtUtil,
-                                Environment environment, WorkingHoursService workingHoursService,
-                                ErrorMessageService errorMessageService) {
-        this.crudTransactions = crudTransactions;
-        this.transactionService = transactionService;
-        this.cbsService = cbsService;
-        //this.otpService = otpService;
-        this.jwtUtil = jwtUtil;
-        this.environment = environment;
-        this.workingHoursService = workingHoursService;
-        this.errorMessageService = errorMessageService;
-    }*/
-
     /**
      * This endpoint handles all transactions performed by an Agent excluding utility transactions.
      * Utility transactions are handled by the '/utilities' endpoint.
@@ -106,14 +92,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // checks if the request is within working hours
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Transaction Request is outside working hours!");
             String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "transactionOutsideWorkingHours",
                     "Transaction is outside working hours");
-
             AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
@@ -129,6 +133,33 @@ public class ApiRequestController {
         String serviceCode = requestBody.getRequestData().getTxnType();
         String amount = requestBody.getRequestData().getAmount();
         boolean clientSubscribed = transactionService.checkSubscription(serviceCode,clientID);
+
+        if (crudTransactions.fetchAgentWithId(agentId).getFence().equals(BigInteger.ONE)) {
+            Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
+                    crudTransactions.fetchAgentWithStoreId(BigInteger.valueOf(Long.parseLong(agentStoreId))));
+            if (optionalAgentStore.isPresent()) {
+                SpAgentStores spAgentStore = optionalAgentStore.get();
+                String centralLocationJson = spAgentStore.getCentralLocation();
+                JSONObject centralLocation = new JSONObject(centralLocationJson);
+                double latitude = Double.parseDouble(centralLocation.getString("latitude"));
+                double longitude = Double.parseDouble(centralLocation.getString("longitude"));
+
+                String receivedLatitude = requestBody.getRequestData().getLatitude();
+                String receivedLongitude = requestBody.getRequestData().getLongitude();
+
+                if (!transactionService.withinLocation(Double.parseDouble(receivedLatitude),
+                        Double.parseDouble(receivedLongitude), latitude, longitude, spAgentStore.getStoreRadius())) {
+                    // Transaction is outside working Area.
+                    //Todo: workingArea config
+                    LOGGER.error("Transaction Request is outside working area!");
+                    AuthResponse response = new AuthResponse("01",
+                            "Transaction is outside working area");
+
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+                }
+            }
+        }
 
         if(clientSubscribed){
             LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " +serviceCode);
@@ -292,7 +323,7 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
             // Transaction is outside working hours.
             LOGGER.error("Transaction Request is outside working hours!");
             String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
@@ -300,6 +331,37 @@ public class ApiRequestController {
                     clientId, "transactionOutsideWorkingHours",
                     "Transaction is outside working hours");
 
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }*/
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Transaction Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "transactionOutsideWorkingHours",
+                    "Transaction is outside working hours");
             AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
@@ -312,6 +374,33 @@ public class ApiRequestController {
         String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""), secretKey);
 
         HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
+
+        if (crudTransactions.fetchAgentWithId(agentId).getFence().equals(BigInteger.ONE)) {
+            Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
+                    crudTransactions.fetchAgentWithStoreId(BigInteger.valueOf(Long.parseLong(agentStoreId))));
+            if (optionalAgentStore.isPresent()) {
+                SpAgentStores spAgentStore = optionalAgentStore.get();
+                String centralLocationJson = spAgentStore.getCentralLocation();
+                JSONObject centralLocation = new JSONObject(centralLocationJson);
+                double latitude = Double.parseDouble(centralLocation.getString("latitude"));
+                double longitude = Double.parseDouble(centralLocation.getString("longitude"));
+
+                String receivedLatitude = requestBody.getRequestData().getLatitude();
+                String receivedLongitude = requestBody.getRequestData().getLongitude();
+
+                if (!transactionService.withinLocation(Double.parseDouble(receivedLatitude),
+                        Double.parseDouble(receivedLongitude), latitude, longitude, spAgentStore.getStoreRadius())) {
+                    // Transaction is outside working Area.
+                    //Todo: WorkingArea
+                    LOGGER.error("Transaction Request is outside working area!");
+                    AuthResponse response = new AuthResponse("01",
+                            "Transaction is outside working area");
+
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+                }
+            }
+        }
 
         //check subscriptions here
         //validate the device journeys
@@ -562,11 +651,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -649,11 +759,42 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
             AuthResponse response = new AuthResponse("01",
                     "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }*/
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -921,11 +1062,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
-            LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            LOGGER.error("Transaction Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "transactionOutsideWorkingHours",
                     "Transaction is outside working hours");
+            AuthResponse response = new AuthResponse("01",  errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -943,7 +1089,7 @@ public class ApiRequestController {
         String id = otpRequest.get("id");
         String cbs_auth = otpRequest.get("cbs_auth");
         String client_id = otpRequest.get("clientId");
-        String agentStoreId  = otpRequest.get("agentStoreId");
+        //String agentStoreId  = otpRequest.get("agentStoreId");
 
         LOGGER.info("initiateOtp/{id}/{msisdn}/{cbs_auth}/{client_id}/{store_user_id}");
         String smsUrl = environment.getRequiredProperty("datasource.spotcash.smsSendingUrl");
@@ -1117,11 +1263,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
-            LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            LOGGER.error("Transaction Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "transactionOutsideWorkingHours",
                     "Transaction is outside working hours");
+            AuthResponse response = new AuthResponse("01",  errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1137,7 +1288,7 @@ public class ApiRequestController {
 
         String otpString = otpRequest.get("otp");
         String idNumber = otpRequest.get("customerId");
-        String agentStoreId = otpRequest.get("agentStoreId");
+        //String agentStoreId = otpRequest.get("agentStoreId");
 
         Map<String, String> response = new HashMap<>();
 
@@ -1184,12 +1335,10 @@ public class ApiRequestController {
                             if(otpResult.get("otpRetriesLeft").equals("0")){
                                 errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpCustomerBlacklisted",
                                         "Customer has been blacklisted due to " + otpResult.get("customerOtpRetries") + " wrong OTP entries");
-
                             }
                             else {
                                 errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "invalidOtp",
                                         otpResult.get("otpRetriesLeft") +" OTP Retries left");
-
                             }
                         }
 
@@ -1211,17 +1360,18 @@ public class ApiRequestController {
 //                    int otpRetriesLeft = updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
 //                            SharedFunctions.getRemoteIpAddress(servletRequest, environment));
 
-                    LOGGER.error("ERROR >>>> OTP SERVICE HAS FETCHED AN INVALID OTP/OTP HAS EXPIRED: {} <<<<", serverOtp);
-                    response.put("message", "OTP SERVICE ERROR");
+                    LOGGER.error("OTP SERVICE >>>>  OTP HAS EXPIRED: {} <<<<", serverOtp);
+                    response.put("message", "OTP_EXPIRED");
                     // Note: The narration is the message that is displayed to the user, thus,
                     // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
                     String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpAuthFailed",
-                            "Sorry, OTP Authentication failed. Please Try again later");
+                            "Sorry, OTP Authentication request has expired. Please Initiate a new request.");
                     response.put("narration", errorNarration);
                     return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                             secretKey), HttpStatus.OK);
                 }
-            } else {
+            }
+            else {
                 HashMap<String, String> otpResult = otpService.updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
                         SharedFunctions.getRemoteIpAddress(servletRequest, environment));
 
@@ -1269,7 +1419,7 @@ public class ApiRequestController {
             // Note: The narration is the message that is displayed to the user, thus,
             // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
             response.put("narration",
-                    "Sorry, OTP Authentication Service failed. Please Try again later");
+                    "Sorry, OTP Authentication failed. Please Try again later");
             return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                     secretKey), HttpStatus.OK);
         }
@@ -1360,11 +1510,42 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
             AuthResponse response = new AuthResponse("01",
                     "Sorry, the action cannot be performed as it is outside working hours");
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }*/
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1464,11 +1645,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1577,11 +1763,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1661,11 +1852,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1737,11 +1933,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1840,11 +2057,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1906,11 +2144,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1980,11 +2239,16 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -2064,11 +2328,32 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
 
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);

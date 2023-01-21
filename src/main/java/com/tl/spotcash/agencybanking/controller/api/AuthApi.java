@@ -57,43 +57,32 @@ import java.util.*;
 @RestController
 @RequestMapping("spotcash/auth")
 public class AuthApi {
-    final AuthenticationManager authManager;
-    final CrudTransactionController crudTransactions;
-    final Environment environment;
-    final JwtTokenUtil jwtUtil;
-    final JwtTokenFilter jwtFilter;
-    final TransactionService transactionService;
-    final WorkingHoursService workingHoursService;
-
-    public final OtpService otpService;
-
-    public final IMSIService imsiService;
-
-    private final GenericCrudService databaseCrudService;
-
-    private final ErrorMessageService errorMessageService;
+    @Autowired
+    AuthenticationManager authManager;
+    @Autowired
+    CrudTransactionController crudTransactions;
+    @Autowired
+    Environment environment;
+    @Autowired
+    JwtTokenUtil jwtUtil;
+    @Autowired
+    JwtTokenFilter jwtFilter;
+    @Autowired
+    TransactionService transactionService;
+    @Autowired
+    WorkingHoursService workingHoursService;
+    @Autowired
+    OtpService otpService;
+    @Autowired
+    IMSIService imsiService;
+    @Autowired
+    GenericCrudService databaseCrudService;
+    @Autowired
+    ErrorMessageService errorMessageService;
 
     SharedFunctions sharedFunctions = new SharedFunctions();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthApi.class);
-
-    public AuthApi(AuthenticationManager authManager, CrudTransactionController crudTransactions,
-                   Environment environment, JwtTokenUtil jwtUtil, JwtTokenFilter jwtFilter,
-                   TransactionService transactionService, WorkingHoursService workingHoursService,
-                   OtpService otpService, IMSIService imsiService, GenericCrudService databaseCrudService,
-                   ErrorMessageService errorMessageService) {
-        this.authManager = authManager;
-        this.crudTransactions = crudTransactions;
-        this.environment = environment;
-        this.jwtUtil = jwtUtil;
-        this.jwtFilter = jwtFilter;
-        this.transactionService = transactionService;
-        this.workingHoursService = workingHoursService;
-        this.otpService = otpService;
-        this.imsiService = imsiService;
-        this.databaseCrudService = databaseCrudService;
-        this.errorMessageService = errorMessageService;
-    }
 
     /**
      * Endpoint for fetching device configuration params using client ID.
@@ -190,6 +179,21 @@ public class AuthApi {
                                     environment.getRequiredProperty("app.secretKey")));
                 }
 
+                // checks if the agent is blacklisted
+                if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUser.getStoreUserId().toString()))) {
+                    LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUser.getStoreUserId());
+                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+
+                    String errorNarration = errorMessageService.getErrorMessage(
+                            clientId, "agentBlacklisted",
+                            "Dear Agent, your account is locked, please contact sacco for activation!");
+                    response.setErrorNarration(errorNarration);
+
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    environment.getRequiredProperty("app.secretKey")));
+                }
+
                 Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
                         crudTransactions.fetchAgentWithStoreId(storeUser.getAgentStoreId()));
                 SpAgentStores spAgentStore;
@@ -264,7 +268,8 @@ public class AuthApi {
                             }
                         }
                     }
-                } else {
+                }
+                else {
                     LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     String errorNarration = errorMessageService.getErrorMessage(
@@ -403,7 +408,8 @@ public class AuthApi {
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
                 }
                 return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
-            } else {
+            }
+            else {
                 String errorNarration = errorMessageService.getErrorMessage(
                         clientId, "authenticationFailure",
                         "Sorry, Authentication Failed!");
@@ -413,32 +419,35 @@ public class AuthApi {
 
         }
         catch (BadCredentialsException ex) {
+            //Handles an invalid InvalidPin
             LOGGER.error("ERrr: {}", ex.getLocalizedMessage());
-            //return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "invalidCredentials",
                     "Invalid Phone number or Pin!");
-            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setSuccessStatus(ResponseCodes.INCORRECT_PIN.getCode());
             response.setErrorNarration(errorNarration);
 
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
-        } catch (ParseException e) {
-            throw new RuntimeException(e);
-        } catch (InternalAuthenticationServiceException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey")));
+        }
+        catch (InternalAuthenticationServiceException e) {
+            //Handles an invalid phoneNumber
             LOGGER.error("USER AUTHENTICATION: {}", e.getLocalizedMessage());
             response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
             response.setErrorNarration(e.getMessage());
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(
-                    new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
-        } catch (Exception ex) {
+                    new ObjectMapper().writeValueAsString(response),
+                    environment.getRequiredProperty("app.secretKey")));
+        }
+        catch (Exception ex) {
             ex.printStackTrace();
             LOGGER.error("Error During login: {}", ex.getLocalizedMessage());
         }
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
     }
-
 
     @RequestMapping(value = "/initiateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> initiateLoginOtp(@RequestBody String payload) throws Exception {
@@ -657,6 +666,38 @@ public class AuthApi {
         }
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+    }
+
+    @RequestMapping(value = "/deactivateStoreUser", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> deactivateStoreUser(@RequestBody String payload) throws Exception {
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                environment.getRequiredProperty("app.secretKey"));
+        HashMap<String, String> request = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        AuthResponse response = new AuthResponse();
+        String clientId = request.get("clientId");
+        String msisdn = request.get("msisdn");
+        crudTransactions.deactivatedStoreUser(msisdn);
+        SpStoreUsers storeUsers = crudTransactions.fetchStoreUserWithPhoneNumber(msisdn);
+        SpAgentDeactivations spAgentDeactivations = new SpAgentDeactivations();
+        spAgentDeactivations.setDateCreated(new Date(System.currentTimeMillis()));
+        spAgentDeactivations.setAgentId(new BigInteger(request.get("agentId")));
+        spAgentDeactivations.setClientId(storeUsers.getClientId());
+        spAgentDeactivations.setDeactivationType("Store User Deactivation");
+        spAgentDeactivations.setStatus("Pending");
+        spAgentDeactivations.setStoreUserId(storeUsers.getStoreUserId());
+        spAgentDeactivations.setDeactivationReason("Deactivated after exceeding PIN retries.");
+        spAgentDeactivations.setAgentStoreId(storeUsers.getAgentStoreId());
+        databaseCrudService.save(spAgentDeactivations);
+        LOGGER.info("Deactivated store user: msisdn{}, clientId{}", msisdn, clientId);
+        response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+        response.setErrorNarration("Pin retries exceeded. Your account has been deactivated!");
+
+        return ResponseEntity.status(HttpStatus.OK).body(
+                Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        environment.getRequiredProperty("app.secretKey")));
     }
 
 }

@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -43,9 +44,6 @@ public class Spotcashdaoimpl {
 
     private CrudService databaseCrudService;
     private Environment environment;
-
-    @Autowired
-    private ErrorMessageService errorMessageService;
 
     public String fetchBMSdata(String query) {
         String responseData = "";
@@ -1633,10 +1631,8 @@ public class Spotcashdaoimpl {
 
                 if(isStoreUserDeleted || isStoreUserInActive){
                     String msg = isStoreUserDeleted
-                            ? errorMessageService.getErrorMessage(clientId, "invalidCredentials",
-                            "Invalid Phone number or Pin")
-                            : errorMessageService.getErrorMessage(clientId, "agentDeactivated",
-                            "Dear Agent, your account is deactivated, please contact sacco for activation.");
+                            ? "Invalid Phone number or Pin"
+                            : "Dear Agent, your account is deactivated, please contact sacco for activation.";
 
                     String msgLog = isStoreUserDeleted
                             ? "THE STORE_USER :: " + storeUserName + ", STORE_USER_ID :: "+ storeUserId + "IS IN TRASH/DELETED!"
@@ -1661,7 +1657,6 @@ public class Spotcashdaoimpl {
         }
 
         throw new BadCredentialsException("Sorry, Authentication Failed. Please Try Again Later.");
-        //return null;
     }
     public String fetchUniqueDeviceId(String storeId){
         String id = "";
@@ -1800,4 +1795,13 @@ public class Spotcashdaoimpl {
                 + "where clientId= '" + clientId + "' and inTrash='NO' ", Collections.EMPTY_MAP);
         return serviceSubscriptionses.isEmpty() ? null : serviceSubscriptionses.get(0);
     }
+
+    public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
+        LOGGER.info("Agent_Msisdn | " + msisdn);
+        List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
+                + "where contactMsisdn= " + msisdn + " and intrash='NO'", Collections.EMPTY_MAP);
+
+        return storeData.isEmpty() ? null : storeData.get(0);
+    }
+
 }

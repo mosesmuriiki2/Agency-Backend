@@ -25,25 +25,25 @@ public class OtpService {
     Calendar currenttime = Calendar.getInstance();
 
     //cache based on username and OPT MAX 8
-    private static final Integer EXPIRE_MINS = 3;
+    private static final Integer EXPIRE_MINS = 1;
     private LoadingCache<String, Integer> otpCache;
     private LoadingCache<String, String> keyClientMapCache;
 
-    //final Environment environment;
+    final Environment environment;
 
-    public OtpService() {
+    public OtpService(Environment environment) {
         super();
-        //this.environment = environment;
+        this.environment = environment;
 
-        //String otpTimeout = this.environment.getRequiredProperty("app.otpTimeout");
+        String otpTimeout = this.environment.getRequiredProperty("app.otpTimeout");
         otpCache = CacheBuilder.newBuilder().
-                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
+                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, Integer>() {
                     public Integer load(String key) {
                         return 0;
                     }
                 });
         keyClientMapCache = CacheBuilder.newBuilder().
-                expireAfterWrite(EXPIRE_MINS, TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
+                expireAfterWrite(Integer.parseInt(otpTimeout), TimeUnit.MINUTES).build(new CacheLoader<String, String>() {
                     public String load(String key) {
                         return "";
                     }
