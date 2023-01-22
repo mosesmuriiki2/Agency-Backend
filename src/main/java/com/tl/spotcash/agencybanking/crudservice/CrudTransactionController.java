@@ -3,6 +3,7 @@ package com.tl.spotcash.agencybanking.crudservice;
 import com.tl.spotcash.agencybanking.dao.Spotcashdaoimpl;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
+import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,9 @@ public class CrudTransactionController {
 
     @Autowired
     CrudService crudService;
+
+    @Autowired
+    ErrorMessageService errorMessageService;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CrudTransactionController.class);
 
@@ -979,7 +983,7 @@ public class CrudTransactionController {
     }
 
     public SpStoreUsers fetchStoreUserWithMsIdn(String msisdn) {
-        return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithMsIdn(msisdn);
+        return new Spotcashdaoimpl(environment, crudService, errorMessageService).fetchStoreUserWithMsIdn(msisdn);
     }
     public String checkUniqueDeviceId(String storeId) {
         try {

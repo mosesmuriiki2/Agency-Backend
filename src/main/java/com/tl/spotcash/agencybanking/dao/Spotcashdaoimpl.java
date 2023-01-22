@@ -15,10 +15,8 @@ import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import org.hibernate.HibernateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -44,6 +42,7 @@ public class Spotcashdaoimpl {
 
     private CrudService databaseCrudService;
     private Environment environment;
+    private ErrorMessageService errorMessageService;
 
     public String fetchBMSdata(String query) {
         String responseData = "";
@@ -94,6 +93,13 @@ public class Spotcashdaoimpl {
     public Spotcashdaoimpl(Environment environment, CrudService databaseCrudService) {
         this.environment = environment;
         this.databaseCrudService = databaseCrudService;
+    }
+
+    public Spotcashdaoimpl(Environment environment, CrudService databaseCrudService,
+                           ErrorMessageService errorMessageService) {
+        this.environment = environment;
+        this.databaseCrudService = databaseCrudService;
+        this.errorMessageService = errorMessageService;
     }
 
     public BigDecimal createStageTransactions(SpTransTempTable tempTransactionsData) {
@@ -1631,8 +1637,10 @@ public class Spotcashdaoimpl {
 
                 if(isStoreUserDeleted || isStoreUserInActive){
                     String msg = isStoreUserDeleted
-                            ? "Invalid Phone number or Pin"
-                            : "Dear Agent, your account is deactivated, please contact sacco for activation.";
+                            ? errorMessageService.getErrorMessage(clientId, "invalidCredentials",
+                            "Invalid Phone number or Pin!")
+                            : errorMessageService.getErrorMessage(clientId, "agentDeactivated",
+                            "Dear Agent, your account is deactivated, please contact sacco for activation");
 
                     String msgLog = isStoreUserDeleted
                             ? "THE STORE_USER :: " + storeUserName + ", STORE_USER_ID :: "+ storeUserId + "IS IN TRASH/DELETED!"

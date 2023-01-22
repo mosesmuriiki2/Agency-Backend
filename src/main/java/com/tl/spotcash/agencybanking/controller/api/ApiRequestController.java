@@ -150,10 +150,11 @@ public class ApiRequestController {
                 if (!transactionService.withinLocation(Double.parseDouble(receivedLatitude),
                         Double.parseDouble(receivedLongitude), latitude, longitude, spAgentStore.getStoreRadius())) {
                     // Transaction is outside working Area.
-                    //Todo: workingArea config
                     LOGGER.error("Transaction Request is outside working area!");
-                    AuthResponse response = new AuthResponse("01",
-                            "Transaction is outside working area");
+                    String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+                    String errorNarration = errorMessageService.getErrorMessage(
+                            clientId, "outsideWorkingArea", "Transaction is outside working area");
+                    AuthResponse response = new AuthResponse("01", errorNarration);
 
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
                     return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -391,10 +392,11 @@ public class ApiRequestController {
                 if (!transactionService.withinLocation(Double.parseDouble(receivedLatitude),
                         Double.parseDouble(receivedLongitude), latitude, longitude, spAgentStore.getStoreRadius())) {
                     // Transaction is outside working Area.
-                    //Todo: WorkingArea
                     LOGGER.error("Transaction Request is outside working area!");
-                    AuthResponse response = new AuthResponse("01",
-                            "Transaction is outside working area");
+                    String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+                    String errorNarration = errorMessageService.getErrorMessage(clientId,
+                            "outsideWorkingArea", "Transaction is outside working area");
+                    AuthResponse response = new AuthResponse("01", errorNarration);
 
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
                     return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
@@ -1363,9 +1365,10 @@ public class ApiRequestController {
                     LOGGER.error("OTP SERVICE >>>>  OTP HAS EXPIRED: {} <<<<", serverOtp);
                     response.put("message", "OTP_EXPIRED");
                     // Note: The narration is the message that is displayed to the user, thus,
-                    // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
-                    String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpAuthFailed",
-                            "Sorry, OTP Authentication request has expired. Please Initiate a new request.");
+                    // you MUST include a user-friendly narration for "OTP_EXPIRED".
+                    String clientID = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+                    String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientID), "otpExpired",
+                            "Sorry, OTP has expired. Please Initiate a new request");
                     response.put("narration", errorNarration);
                     return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                             secretKey), HttpStatus.OK);
@@ -1418,8 +1421,10 @@ public class ApiRequestController {
             response.put("message", "OTP SERVICE ERROR");
             // Note: The narration is the message that is displayed to the user, thus,
             // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
-            response.put("narration",
-                    "Sorry, OTP Authentication failed. Please Try again later");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId),
+                    "otpAuthFailed", "Sorry, OTP Authentication failed. Please Try again later");
+            response.put("narration", errorNarration);
             return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                     secretKey), HttpStatus.OK);
         }

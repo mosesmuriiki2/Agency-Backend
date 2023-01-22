@@ -419,7 +419,7 @@ public class AuthApi {
 
         }
         catch (BadCredentialsException ex) {
-            //Handles an invalid InvalidPin
+            //Handles an InvalidPin
             LOGGER.error("ERrr: {}", ex.getLocalizedMessage());
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "invalidCredentials",
@@ -444,9 +444,16 @@ public class AuthApi {
         catch (Exception ex) {
             ex.printStackTrace();
             LOGGER.error("Error During login: {}", ex.getLocalizedMessage());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "authenticationFailure",
+                    "Sorry, Authentication Failed!");
+            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+            response.setErrorNarration(errorNarration);
         }
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        environment.getRequiredProperty("app.secretKey")));
     }
 
     @RequestMapping(value = "/initiateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
