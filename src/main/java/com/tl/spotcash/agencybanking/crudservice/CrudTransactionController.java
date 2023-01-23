@@ -3,6 +3,7 @@ package com.tl.spotcash.agencybanking.crudservice;
 import com.tl.spotcash.agencybanking.dao.Spotcashdaoimpl;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
+import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,9 @@ public class CrudTransactionController {
 
     @Autowired
     CrudService crudService;
+
+    @Autowired
+    ErrorMessageService errorMessageService;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CrudTransactionController.class);
 
@@ -979,12 +983,7 @@ public class CrudTransactionController {
     }
 
     public SpStoreUsers fetchStoreUserWithMsIdn(String msisdn) {
-//        try {
-//            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithMsIdn(msisdn);
-//        } catch (Exception e) {
-//            LOGGER.error("THERE WAS AN ERROR FETCHING STORE_USER DATA #" + e.getLocalizedMessage());
-//        }
-        return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithMsIdn(msisdn);
+        return new Spotcashdaoimpl(environment, crudService, errorMessageService).fetchStoreUserWithMsIdn(msisdn);
     }
     public String checkUniqueDeviceId(String storeId) {
         try {
@@ -1081,4 +1080,24 @@ public class CrudTransactionController {
             LOGGER.error("THERE WAS AN ERROR saving new device id: {}" + e.getLocalizedMessage());
         }
     }
+
+    public SpAgencyConfigMessages fetchAgencyConfigMessages(String clientId){
+        LOGGER.info("[ CRUD TRANSACTIONS ] Fetching agency config messages for client ID >><><><> " + clientId);
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchAgencyConfigMessages(clientId);
+        }catch (Exception e) {
+            LOGGER.error("ERROR FETCHING AGENCY CONFIG MESSAGES FOR CLIENT ID: {}. ERROR :: {}", clientId, e.getLocalizedMessage());
+            return null;
+        }
+    }
+
+    public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserWithPhoneNumber(msisdn);
+        } catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
+            return null;
+        }
+    }
+
 }

@@ -47,6 +47,10 @@ public class SpAgencyOtpLog {
     @Column(name = "TIME_UPDATED")
     private Timestamp timeUpdated;
 
+    @Basic
+    @Column(name = "STORE_USER_RETRY_COUNT")
+    private Integer storeUserRetryCount;
+
     public BigInteger getId() {
         return id;
     }
@@ -122,6 +126,10 @@ public class SpAgencyOtpLog {
     public void setTimeUpdated(Timestamp timeUpdated) {
         this.timeUpdated = timeUpdated;
     }
+
+    public Integer getStoreUserRetryCount() {return storeUserRetryCount;}
+
+    public void setStoreUserRetryCount(Integer storeUserRetryCount) {this.storeUserRetryCount = storeUserRetryCount;}
 
     @Override
     public boolean equals(Object o) {

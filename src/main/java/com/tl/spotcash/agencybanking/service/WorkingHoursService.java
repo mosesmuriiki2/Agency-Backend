@@ -131,4 +131,20 @@ public class WorkingHoursService {
         }
         return false;
     }
+
+    public boolean requestIsWithinWorkingHours(String agentStoreId) throws JSONException, IOException {
+        if(checkAgentIsSetToUseWorkingHours(new BigInteger(agentStoreId))){
+            String workingHours = fetchAgentWorkingHours(BigInteger.valueOf(Long.parseLong(agentStoreId)));
+            LOGGER.info("Agent Working hours: {}", workingHours);
+            JSONObject jsonObject = new JSONObject(workingHours);
+            String start = jsonObject.getString("start");
+            String end = jsonObject.getString("end");
+
+            return compareTime(start,end);
+        }else{
+            LOGGER.info("Agent is not set to use working Hours.");
+            return true;
+        }
+    }
+
 }

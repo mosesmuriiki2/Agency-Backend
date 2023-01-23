@@ -6,6 +6,7 @@ import com.tl.spotcash.agencybanking.custommodels.SpotcashUtilities;
 import com.tl.spotcash.agencybanking.custommodels.UtilityCodes;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
+import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.service.OtpService;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.utils.AesEncryption;
@@ -41,7 +42,7 @@ public class Spotcashdaoimpl {
 
     private CrudService databaseCrudService;
     private Environment environment;
-
+    private ErrorMessageService errorMessageService;
 
     public String fetchBMSdata(String query) {
         String responseData = "";
@@ -92,6 +93,13 @@ public class Spotcashdaoimpl {
     public Spotcashdaoimpl(Environment environment, CrudService databaseCrudService) {
         this.environment = environment;
         this.databaseCrudService = databaseCrudService;
+    }
+
+    public Spotcashdaoimpl(Environment environment, CrudService databaseCrudService,
+                           ErrorMessageService errorMessageService) {
+        this.environment = environment;
+        this.databaseCrudService = databaseCrudService;
+        this.errorMessageService = errorMessageService;
     }
 
     public BigDecimal createStageTransactions(SpTransTempTable tempTransactionsData) {
@@ -1255,7 +1263,7 @@ public class Spotcashdaoimpl {
 
     public Optional<List<SpAgencyOtpLog>> fetchWrongOtpLogEntriesUsingStoreUserId(String storeUserId, Timestamp timePeriod) {
         try {
-            String query = "select s from SpAgencyOtpLog s where s.storeUserId = :storeUserId and s.retryCount > 0 ";
+            String query = "select s from SpAgencyOtpLog s where s.storeUserId = :storeUserId and s.storeUserRetryCount > 0 ";
             query += "and s.timeCreated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
             query += "or s.timeUpdated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
             Map<String, Object> params = new HashMap<>();
@@ -1287,6 +1295,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setMsisdn(msisdn);
                 agencyOtpLog.setStatus(BigInteger.ZERO);
                 agencyOtpLog.setRetryCount(0);
+                agencyOtpLog.setStoreUserRetryCount(0);
                 agencyOtpLog.setTimeCreated(Timestamp.from(Instant.now()));
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
@@ -1322,6 +1331,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
                 agencyOtpLog.setStoreUserId(storeUserId);
+                agencyOtpLog.setStoreUserRetryCount(0);
                 databaseCrudService.save(agencyOtpLog);
             } else {
                 LOGGER.info("Otp Log found, updating otp ans msisdn :: {}, clientId :: {}, storeUserId :: {} to otpLog", msisdn, clientId, storeUserId);
@@ -1625,11 +1635,14 @@ public class Spotcashdaoimpl {
                 String storeUserId = String.valueOf(storeUser.getStoreUserId());
                 boolean isStoreUserDeleted = !storeUser.getIntrash().equals("NO");
                 boolean isStoreUserInActive = Objects.equals(storeUser.getActiveStatus(), BigInteger.ZERO);
+                String clientId = String.valueOf(storeUser.getClientId());
 
                 if(isStoreUserDeleted || isStoreUserInActive){
-                    String msg = isStoreUserDeleted ?
-                            "Invalid Phone Number or Pin" :
-                            "Dear Agent, your account is deactivated, please contact sacco for activation.";
+                    String msg = isStoreUserDeleted
+                            ? errorMessageService.getErrorMessage(clientId, "invalidCredentials",
+                            "Invalid Phone number or Pin!")
+                            : errorMessageService.getErrorMessage(clientId, "agentDeactivated",
+                            "Dear Agent, your account is deactivated, please contact sacco for activation");
 
                     String msgLog = isStoreUserDeleted
                             ? "THE STORE_USER :: " + storeUserName + ", STORE_USER_ID :: "+ storeUserId + "IS IN TRASH/DELETED!"
@@ -1654,7 +1667,6 @@ public class Spotcashdaoimpl {
         }
 
         throw new BadCredentialsException("Sorry, Authentication Failed. Please Try Again Later.");
-        //return null;
     }
     public String fetchUniqueDeviceId(String storeId){
         String id = "";
@@ -1787,4 +1799,19 @@ public class Spotcashdaoimpl {
 
         }
     }
+
+    public SpAgencyConfigMessages fetchAgencyConfigMessages(String clientId){
+        List<SpAgencyConfigMessages> serviceSubscriptionses = databaseCrudService.fetchWithHibernateQuery("Select r from SpAgencyConfigMessages r "
+                + "where clientId= '" + clientId + "' and inTrash='NO' ", Collections.EMPTY_MAP);
+        return serviceSubscriptionses.isEmpty() ? null : serviceSubscriptionses.get(0);
+    }
+
+    public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
+        LOGGER.info("Agent_Msisdn | " + msisdn);
+        List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
+                + "where contactMsisdn= " + msisdn + " and intrash='NO'", Collections.EMPTY_MAP);
+
+        return storeData.isEmpty() ? null : storeData.get(0);
+    }
+
 }
