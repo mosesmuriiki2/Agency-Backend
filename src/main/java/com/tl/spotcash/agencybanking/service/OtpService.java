@@ -100,7 +100,7 @@ public class OtpService {
 
     public HashMap<String, String> updateOtpEntries(String id, Long clientId, Long agentStoreId, String ipAddress) {
         int otpRetryCount = 3; // Default OTP retry count
-        int otpRetriesLeft = 0;
+        int otpRetriesLeft;
         HashMap<String, String> otpResult = new HashMap<>();
 
         // Fetching OTP retries from SP_AGENTS using the agent_store_id
@@ -118,7 +118,8 @@ public class OtpService {
             } else {
                 LOGGER.warn("AGENT WITH AGENT_ID :: {}, DOESN'T EXIST  ", agentId);
             }
-        } else {
+        }
+        else {
             LOGGER.warn("AGENT_STORE WITH AGENT_STORE_ID :: {}, DOESN'T EXIST  ", agentStoreId);
         }
 
@@ -139,7 +140,8 @@ public class OtpService {
                 clearKeyClientMap(id);
                 crudTransactions.lockCustomerDueToOtp(customer.getId(), otpRetries);
             }
-        } else {
+        }
+        else {
             LOGGER.warn("Customer not found...");
         }
 
@@ -159,10 +161,15 @@ public class OtpService {
 
             if (otpRetries < otpRetryCount) {
                 spAgencyOtpLog.setRetryCount(otpRetries);
+                // also set for agent
+                // Increment the storeUserRetry count based its previous count
+                spAgencyOtpLog.setStoreUserRetryCount(spAgencyOtpLog.getStoreUserRetryCount() + 1);
                 spAgencyOtpLog.setTimeUpdated(new Timestamp(currenttime.getTimeInMillis()));
                 crudTransactions.save(spAgencyOtpLog);
             } else {
                 spAgencyOtpLog.setRetryCount(otpRetries);
+                // Increment the storeUserRetry count based its previous count
+                spAgencyOtpLog.setStoreUserRetryCount(spAgencyOtpLog.getStoreUserRetryCount() + 1);
                 spAgencyOtpLog.setTimeUpdated(new Timestamp(currenttime.getTimeInMillis()));
                 crudTransactions.save(spAgencyOtpLog);
                 LOGGER.info("Otp retries exceeded, blacklisting... msisdn :: {}, nationalId :: {} | retryCount :: {} ", spAgencyOtpLog.getMsisdn(), id, otpRetries);
@@ -210,8 +217,8 @@ public class OtpService {
                     if(spAgencyOtpLogResults.isPresent()){
                         List<SpAgencyOtpLog> spAgencyOtpLogs = spAgencyOtpLogResults.get();
                         // Counts all the wrong OTP entries entered by agent
-                        for(SpAgencyOtpLog otpLogEntry: spAgencyOtpLogs){
-                            wrongOtpEntries += otpLogEntry.getRetryCount();
+                        for(SpAgencyOtpLog otpLogEntry  : spAgencyOtpLogs){
+                            wrongOtpEntries += otpLogEntry.getStoreUserRetryCount();
                         }
 
                         //Blacklist Agent if the limit has been exceeded.

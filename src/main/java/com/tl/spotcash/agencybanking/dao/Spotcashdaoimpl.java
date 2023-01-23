@@ -1263,7 +1263,7 @@ public class Spotcashdaoimpl {
 
     public Optional<List<SpAgencyOtpLog>> fetchWrongOtpLogEntriesUsingStoreUserId(String storeUserId, Timestamp timePeriod) {
         try {
-            String query = "select s from SpAgencyOtpLog s where s.storeUserId = :storeUserId and s.retryCount > 0 ";
+            String query = "select s from SpAgencyOtpLog s where s.storeUserId = :storeUserId and s.storeUserRetryCount > 0 ";
             query += "and s.timeCreated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
             query += "or s.timeUpdated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
             Map<String, Object> params = new HashMap<>();
@@ -1295,6 +1295,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setMsisdn(msisdn);
                 agencyOtpLog.setStatus(BigInteger.ZERO);
                 agencyOtpLog.setRetryCount(0);
+                agencyOtpLog.setStoreUserRetryCount(0);
                 agencyOtpLog.setTimeCreated(Timestamp.from(Instant.now()));
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
@@ -1330,6 +1331,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
                 agencyOtpLog.setStoreUserId(storeUserId);
+                agencyOtpLog.setStoreUserRetryCount(0);
                 databaseCrudService.save(agencyOtpLog);
             } else {
                 LOGGER.info("Otp Log found, updating otp ans msisdn :: {}, clientId :: {}, storeUserId :: {} to otpLog", msisdn, clientId, storeUserId);

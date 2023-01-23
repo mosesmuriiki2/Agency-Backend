@@ -1130,7 +1130,8 @@ public class ApiRequestController {
                 response.put("narration", errorNarration);
                 return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                         secretKey), HttpStatus.OK);
-            } else {
+            }
+            else {
                 // Generate the OTP
                 if (Integer.parseInt(cbs_auth) == 1) {//CBS Auth - Yes
                     if(optionalStoreUser.isPresent()){
@@ -1173,7 +1174,7 @@ public class ApiRequestController {
                                 if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
                                     if(optionalStoreUser.isPresent()){
                                         SpStoreUsers storeUser = optionalStoreUser.get();
-                                        int otp = otpService.generateOTP(id);
+                                        int otp = otpService.generateOTP(id, client_id);
                                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
                                         String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
                                         LOGGER.info(msg);
@@ -1200,7 +1201,8 @@ public class ApiRequestController {
                                     return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                             secretKey), HttpStatus.OK);
                                 }
-                            }else{
+                            }
+                            else{
                                 otpMessage = "Customer Locked";
                                 String errorNarration = errorMessageService.getErrorMessage(client_id,
                                         "customerLocked", "Customer Locked");
