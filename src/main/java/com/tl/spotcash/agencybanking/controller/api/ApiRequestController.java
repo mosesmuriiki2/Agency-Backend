@@ -185,7 +185,7 @@ public class ApiRequestController {
                         LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
                         String errorNarration = errorMessageService.getErrorMessage(
                                 requestBody.getHeader().getClientId(), "agentBlacklisted",
-                                "Agent blacklisted");
+                                "Dear Agent, your account is locked, please contact sacco for activation");
 
                         PosResponseMapper isoresponseData = new PosResponseMapper();
                         isoresponseData.setResponseCode("02");
@@ -217,7 +217,7 @@ public class ApiRequestController {
                         LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
                         String errorNarration = errorMessageService.getErrorMessage(
                                 requestBody.getHeader().getClientId(), "customerBlacklisted",
-                                "Customer blacklisted");
+                                "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
 
                         PosResponseMapper isoresponseData = new PosResponseMapper();
                         isoresponseData.setResponseCode("02");
@@ -488,7 +488,7 @@ public class ApiRequestController {
                                 LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
                                 String errorNarration = errorMessageService.getErrorMessage(
                                         requestBody.getHeader().getClientId(), "agentBlacklisted",
-                                        "Agent blacklisted");
+                                        "Dear Agent, your account is locked, please contact sacco for activation");
 
                                 isoresponseData = new PosResponseMapper();
                                 isoresponseData.setResponseCode("02");
@@ -520,7 +520,7 @@ public class ApiRequestController {
                                 LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
                                 String errorNarration = errorMessageService.getErrorMessage(
                                         requestBody.getHeader().getClientId(), "customerBlacklisted",
-                                        "Customer blacklisted");
+                                        "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
 
                                 isoresponseData = new PosResponseMapper();
                                 isoresponseData.setResponseCode("02");
@@ -1123,9 +1123,9 @@ public class ApiRequestController {
                 LOGGER.warn(otpMessage.toUpperCase() + " : NO NEED FOR SENDING AN OTP.");
                 String errorNarration = agentBlacklisted
                         ? errorMessageService.getErrorMessage(client_id,
-                        "agentBlacklisted", "Agent Blacklisted")
+                        "agentBlacklisted", "Dear Agent, your account is locked, please contact sacco for activation")
                         : errorMessageService.getErrorMessage(client_id,
-                        "customerBlacklisted", "Customer Blacklisted");
+                        "customerBlacklisted", "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
                 response.put("message", otpMessage);
                 response.put("narration", errorNarration);
                 return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
@@ -1329,8 +1329,7 @@ public class ApiRequestController {
                         if(otpResult.containsKey("agentBlacklisted") && otpResult.containsKey("agentWrongOtpEntries")){
                             //Agent has been blacklisted due to <<agentWrongOtpEntries>> wrong OTP entries
                             errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpAgentBlacklisted",
-                                    "Agent has been blacklisted due to "
-                                            + otpResult.get("agentWrongOtpEntries") +" wrong OTP entries");
+                                    "Transaction Incomplete. Wrong Otp entry retries exceeded. Agent Account locked. Contact sacco for assistance.");
                             //Set the response to indicate that the agent has been blacklisted
                             response.put("agentBlacklisted", otpResult.get("agentBlacklisted"));
                             response.put("agentWrongOtpEntries", otpResult.get("agentWrongOtpEntries"));
@@ -1338,7 +1337,7 @@ public class ApiRequestController {
                         else {
                             if(otpResult.get("otpRetriesLeft").equals("0")){
                                 errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpCustomerBlacklisted",
-                                        "Customer has been blacklisted due to " + otpResult.get("customerOtpRetries") + " wrong OTP entries");
+                                        "Transaction Incomplete. Wrong Otp entry retries exceeded. Customer Account locked. Contact sacco for assistance.");
                             }
                             else {
                                 errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "invalidOtp",
@@ -1384,8 +1383,7 @@ public class ApiRequestController {
                 if(otpResult.containsKey("agentBlacklisted") && otpResult.containsKey("agentWrongOtpEntries")){
                     //Agent has been blacklisted due to <<agentWrongOtpEntries>> wrong OTP entries
                     errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpAgentBlacklisted",
-                            "Agent has been blacklisted due to "
-                                    + otpResult.get("agentWrongOtpEntries") +" wrong OTP entries");
+                            "Transaction Incomplete. Wrong Otp entry retries exceeded. Agent Account locked. Contact sacco for assistance.");
                     //Set the response
                     response.put("agentBlacklisted", otpResult.get("agentBlacklisted"));
                     response.put("agentWrongOtpEntries", otpResult.get("agentWrongOtpEntries"));
@@ -1393,13 +1391,11 @@ public class ApiRequestController {
                 else {
                     if(otpResult.get("otpRetriesLeft").equals("0")){
                         errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpCustomerBlacklisted",
-                                "Customer has been blacklisted due to " + otpResult.get("customerOtpRetries") + " wrong OTP entries");
-
+                                "Transaction Incomplete. Wrong Otp entry retries exceeded. Customer Account locked. Contact sacco for assistance.");
                     }
                     else {
                         errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "invalidOtp",
                                 otpResult.get("otpRetriesLeft") +" OTP Retries left");
-
                     }
                 }
 
