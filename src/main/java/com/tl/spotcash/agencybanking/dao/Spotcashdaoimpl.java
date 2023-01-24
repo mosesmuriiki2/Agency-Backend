@@ -1816,7 +1816,7 @@ public class Spotcashdaoimpl {
 
     public void resetCustomerRetryCount(String nationalId, String clientId) {
         try{
-            databaseCrudService.executeNativeQuery("Update SP_CUSTOMERS set RETRY_COUNT = '0' "
+            databaseCrudService.executeNativeQuery("Update SP_CUSTOMERS set OTP_RETRIES = '0' "
                     + " where NATIONAL_ID = '" + nationalId + "' and CLIENT_ID = '" + clientId +"'", Collections.EMPTY_MAP);
 
         }catch(Exception e){
