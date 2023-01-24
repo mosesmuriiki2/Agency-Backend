@@ -1707,7 +1707,7 @@ public class Spotcashdaoimpl {
     public void deactivatedStoreUser(String msisdn) {
         try{
             databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set ACTIVE_STATUS=0"
-                    + "where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
 
         }catch(Exception e){
             LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
@@ -1809,7 +1809,7 @@ public class Spotcashdaoimpl {
     public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
         LOGGER.info("Agent_Msisdn | " + msisdn);
         List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
-                + "where contactMsisdn= " + msisdn + " and intrash='NO'", Collections.EMPTY_MAP);
+                + "where contactMsisdn= '" + msisdn + "' and intrash='NO'", Collections.EMPTY_MAP);
 
         return storeData.isEmpty() ? null : storeData.get(0);
     }
