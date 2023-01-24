@@ -1707,7 +1707,7 @@ public class Spotcashdaoimpl {
     public void deactivatedStoreUser(String msisdn) {
         try{
             databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set ACTIVE_STATUS=0"
-                    + "where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
 
         }catch(Exception e){
             LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
