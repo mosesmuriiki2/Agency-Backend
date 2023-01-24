@@ -56,6 +56,7 @@ public class OtpService {
         Random random = new Random();
         int otp = 1000 + random.nextInt(9000);
         otpCache.put(key, otp);
+        LOGGER.info("*** OTP INITIALLY SAVED IN CACHE. OTP :: {} ***", otp);
         return otp;
     }
 
