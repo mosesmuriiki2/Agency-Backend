@@ -1100,4 +1100,12 @@ public class CrudTransactionController {
         }
     }
 
+    public void resetCustomerRetryCount(String nationalId, String clientId) {
+        try  {
+            new Spotcashdaoimpl(environment, crudService).resetCustomerRetryCount(nationalId, clientId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
 }

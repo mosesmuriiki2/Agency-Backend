@@ -1311,6 +1311,8 @@ public class ApiRequestController {
                     if (otp == serverOtp) {
                         otpService.clearOTP(idNumber);
                         otpService.clearKeyClientMap(idNumber);
+                        //reset SP customers
+
                         LOGGER.info("Resetting OTP retries for customer... nationalId :: {}, clientId :: {}", idNumber, clientId);
                         //SHould be replaced by an independent that blacklists phones
 //                        try{
@@ -1322,6 +1324,7 @@ public class ApiRequestController {
 //                        }
 
                         crudTransactions.resetOtpLog(idNumber);
+                        crudTransactions.resetCustomerRetryCount(idNumber, String.valueOf(clientId));
 
                         response.put("message", "VALID");
                         response.put("narration", "VALID");
