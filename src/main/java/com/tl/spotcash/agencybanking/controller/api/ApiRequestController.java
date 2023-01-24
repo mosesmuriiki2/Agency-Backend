@@ -1305,6 +1305,7 @@ public class ApiRequestController {
             Long clientId = StringUtils.hasText(clientIdString) ? Long.valueOf(clientIdString) : null;
             if (otp > 0) {
                 int serverOtp = otpService.getOtp(idNumber);
+                LOGGER.info("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpService.getAllEntries());
                 LOGGER.info("*** OTP RETRIEVED FROM CACHE : {} ***", serverOtp);
                 if (serverOtp > 0) {
                     if (otp == serverOtp) {
