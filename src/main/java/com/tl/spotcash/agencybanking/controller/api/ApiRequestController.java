@@ -1305,14 +1305,12 @@ public class ApiRequestController {
             Long clientId = StringUtils.hasText(clientIdString) ? Long.valueOf(clientIdString) : null;
             if (otp > 0) {
                 int serverOtp = otpService.getOtp(idNumber);
-                LOGGER.info("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpService.getAllEntries());
-                LOGGER.info("*** OTP RETRIEVED FROM CACHE : {} ***", serverOtp);
+                LOGGER.debug("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpService.getAllEntries());
+                LOGGER.debug("*** OTP RETRIEVED FROM CACHE : {} ***", serverOtp);
                 if (serverOtp > 0) {
                     if (otp == serverOtp) {
                         otpService.clearOTP(idNumber);
                         otpService.clearKeyClientMap(idNumber);
-                        //reset SP customers
-
                         LOGGER.info("Resetting OTP retries for customer... nationalId :: {}, clientId :: {}", idNumber, clientId);
                         //SHould be replaced by an independent that blacklists phones
 //                        try{
