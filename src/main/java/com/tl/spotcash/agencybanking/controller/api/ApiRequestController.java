@@ -1153,13 +1153,15 @@ public class ApiRequestController {
                             response.put("narration", otpMessage);
                             return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     secretKey), HttpStatus.OK);
-                        } else {
+                        }
+                        else {
                             LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
                             //return otpMessage;
                             return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     secretKey), HttpStatus.OK);
                         }
-                    } else{
+                    }
+                    else{
                         LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
                         //return otpMessage;
                         return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
@@ -1293,6 +1295,7 @@ public class ApiRequestController {
         String otpString = otpRequest.get("otp");
         String idNumber = otpRequest.get("customerId");
         //String agentStoreId = otpRequest.get("agentStoreId");
+        LOGGER.info("CONFIRM_OTP PAYLOAD: OTP :: {}, CUSTOMER_ID :: {}", otpString, idNumber);
 
         Map<String, String> response = new HashMap<>();
 
@@ -1302,6 +1305,8 @@ public class ApiRequestController {
             Long clientId = StringUtils.hasText(clientIdString) ? Long.valueOf(clientIdString) : null;
             if (otp > 0) {
                 int serverOtp = otpService.getOtp(idNumber);
+                LOGGER.debug("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpService.getAllEntries());
+                LOGGER.debug("*** OTP RETRIEVED FROM CACHE : {} ***", serverOtp);
                 if (serverOtp > 0) {
                     if (otp == serverOtp) {
                         otpService.clearOTP(idNumber);
@@ -1317,6 +1322,7 @@ public class ApiRequestController {
 //                        }
 
                         crudTransactions.resetOtpLog(idNumber);
+                        crudTransactions.resetCustomerRetryCount(idNumber, String.valueOf(clientId));
 
                         response.put("message", "VALID");
                         response.put("narration", "VALID");

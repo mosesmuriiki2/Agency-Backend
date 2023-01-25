@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.*;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -56,6 +57,8 @@ public class OtpService {
         Random random = new Random();
         int otp = 1000 + random.nextInt(9000);
         otpCache.put(key, otp);
+        LOGGER.debug("*** OTP INITIALLY SAVED IN CACHE. OTP :: {} ***", otp);
+        LOGGER.debug("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpCache.asMap());
         return otp;
     }
 
@@ -96,6 +99,10 @@ public class OtpService {
 
     public void clearKeyClientMap(String key) {
         keyClientMapCache.invalidate(key);
+    }
+
+    public ConcurrentMap<String, Integer> getAllEntries(){
+        return otpCache.asMap();
     }
 
     public HashMap<String, String> updateOtpEntries(String id, Long clientId, Long agentStoreId, String ipAddress) {

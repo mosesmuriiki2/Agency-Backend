@@ -95,7 +95,7 @@ app:
     secret: SP0tcaSHM0VzE1nA
     accessTokenExpiration: 28800000   # time in ms which translates to 8h. 8 * 60 * 60 * 1000 = 28800000
     refreshTokenExpiration: 28800000 # time in ms which translates to 8h. 8 * 60 * 60 * 1000 = 28800000
-  otpTimeout: 1
+  otpTimeout: 4
 secret:
   key: SP0tcaSHM0VzE1nA
 #spring.jpa.database-platform: org.hibernate.dialect.Oracle10gDialect
