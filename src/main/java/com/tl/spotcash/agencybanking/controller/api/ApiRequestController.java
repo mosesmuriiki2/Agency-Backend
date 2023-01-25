@@ -1141,7 +1141,7 @@ public class ApiRequestController {
                         if (sharedFunctions.validPhoneNumber(msisdn)) {
                             String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
 
-                            LOGGER.info(msg);
+                            LOGGER.debug(msg);
                             if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
                                 LOGGER.info("SMS Successfully");
                             } else {
@@ -1179,7 +1179,7 @@ public class ApiRequestController {
                                         int otp = otpService.generateOTP(id, client_id);
                                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
                                         String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
-                                        LOGGER.info(msg);
+                                        LOGGER.debug(msg);
                                         if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
                                             LOGGER.info("SMS Successfully");
                                         } else {
