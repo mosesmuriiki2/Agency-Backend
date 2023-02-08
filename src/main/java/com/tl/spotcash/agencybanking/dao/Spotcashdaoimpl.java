@@ -1570,8 +1570,8 @@ public class Spotcashdaoimpl {
                 String agentId = String.valueOf(agentStore.getAgentId());
 
                 // Checks if the agentStore is active.
-                if(!agentStore.getIntrash().equals("NO") || Objects.equals(agentStore.getActiveStatus(), BigInteger.ZERO)){
-                    String msgLog = !agentStore.getIntrash().equals("NO")
+                if(!agentStore.getIntrash().trim().equalsIgnoreCase("NO") || Objects.equals(agentStore.getActiveStatus(), BigInteger.ZERO)){
+                    String msgLog = !agentStore.getIntrash().trim().equalsIgnoreCase("NO")
                             ? "THE AGENT_STORE :: " + agentStoreName + ", AGENT_ID :: "+ agentId + "IS IN TRASH/DELETED!"
                             : "THE AGENT_ID  :: " + agentId + ", AGENT_STORE :: "
                                 + agentStoreName + " HAS ACTIVE_STATUS " + agentStore.getActiveStatus();
@@ -1825,5 +1825,26 @@ public class Spotcashdaoimpl {
         }
     }
 
+    public void resetStoreUserPinRetry(String msisdn) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '0' "
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '" +retryCount
+                    + "' where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
 
 }

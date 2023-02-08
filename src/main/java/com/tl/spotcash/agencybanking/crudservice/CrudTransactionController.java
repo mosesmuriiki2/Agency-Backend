@@ -1108,4 +1108,20 @@ public class CrudTransactionController {
         }
     }
 
+    public void resetStoreUserPinRetry(String msisdn){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserPinRetry(msisdn);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount){
+        try {
+            new Spotcashdaoimpl(environment, crudService).updateStoreUserPinRetry(msisdn, retryCount);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
 }

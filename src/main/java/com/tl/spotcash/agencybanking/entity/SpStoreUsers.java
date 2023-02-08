@@ -72,6 +72,9 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	@Column(name = "AGENT_TYPE")
 	private BigInteger agent_type;
 
+	@Column(name = "PIN_RETRIES")
+	private int pinRetries;
+
 	public SpStoreUsers() {
 	}
 
@@ -164,7 +167,7 @@ public class SpStoreUsers implements Serializable, UserDetails {
 
 	@Override
 	public boolean isAccountNonExpired() {
-		return intrash.equals("NO");
+		return intrash.trim().equalsIgnoreCase("NO");
 	}
 
 	@Override
@@ -201,6 +204,10 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	public void setAgent_type(BigInteger agent_type) {
 		this.agent_type = agent_type;
 	}
+
+	public int getPinRetries() {return pinRetries;}
+
+	public void setPinRetries(int pinRetries) {this.pinRetries = pinRetries;}
 
 	@Override
 	public int hashCode() {

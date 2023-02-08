@@ -57,32 +57,35 @@ import java.util.*;
 @RestController
 @RequestMapping("spotcash/auth")
 public class AuthApi {
-    @Autowired
-    AuthenticationManager authManager;
-    @Autowired
-    CrudTransactionController crudTransactions;
-    @Autowired
-    Environment environment;
-    @Autowired
-    JwtTokenUtil jwtUtil;
-    @Autowired
-    JwtTokenFilter jwtFilter;
-    @Autowired
-    TransactionService transactionService;
-    @Autowired
-    WorkingHoursService workingHoursService;
-    @Autowired
-    OtpService otpService;
-    @Autowired
-    IMSIService imsiService;
-    @Autowired
-    GenericCrudService databaseCrudService;
-    @Autowired
-    ErrorMessageService errorMessageService;
+    private final AuthenticationManager authManager;
+    private final CrudTransactionController crudTransactions;
+    private final Environment environment;
+    private final JwtTokenUtil jwtUtil;
+    private final JwtTokenFilter jwtFilter;
+    private final TransactionService transactionService;
+    private final WorkingHoursService workingHoursService;
+    private final OtpService otpService;
+    private final IMSIService imsiService;
+    private final GenericCrudService databaseCrudService;
+    private final ErrorMessageService errorMessageService;
 
     SharedFunctions sharedFunctions = new SharedFunctions();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthApi.class);
+
+    public AuthApi(WorkingHoursService workingHoursService, AuthenticationManager authManager, CrudTransactionController crudTransactions, Environment environment, JwtTokenUtil jwtUtil, JwtTokenFilter jwtFilter, TransactionService transactionService, OtpService otpService, IMSIService imsiService, GenericCrudService databaseCrudService, ErrorMessageService errorMessageService) {
+        this.workingHoursService = workingHoursService;
+        this.authManager = authManager;
+        this.crudTransactions = crudTransactions;
+        this.environment = environment;
+        this.jwtUtil = jwtUtil;
+        this.jwtFilter = jwtFilter;
+        this.transactionService = transactionService;
+        this.otpService = otpService;
+        this.imsiService = imsiService;
+        this.databaseCrudService = databaseCrudService;
+        this.errorMessageService = errorMessageService;
+    }
 
     /**
      * Endpoint for fetching device configuration params using client ID.
@@ -280,6 +283,7 @@ public class AuthApi {
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     environment.getRequiredProperty("app.secretKey")));
                 }
+
                 BigInteger id = spAgentStore.getAgentId();
                 if (crudTransactions.fetchAgentWithId(id.toString()).getFence().equals(BigInteger.ONE)) {
                     String centralLocationJson = spAgentStore.getCentralLocation();
@@ -298,14 +302,13 @@ public class AuthApi {
                                         environment.getRequiredProperty("app.secretKey")));
                     }
                 }
+
                 //Gets the agentId using the agentStoreId and verifies if the agentStore and agent are active.
                 // If not, restrict access.
                 String agentId = crudTransactions.fetchAgentIdForAuthentication(String.valueOf(storeUser.getAgentStoreId()));
                 String storeId = String.valueOf(storeUser.getAgentStoreId());
                 boolean requireOTP = false;
-                if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
-                    requireOTP = transactionService.checkUniqueDeviceId(storeId, decodedUniqueID);
-                }
+
                 if (agentId == null) {
                     //Return Error Response
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
@@ -315,6 +318,11 @@ public class AuthApi {
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     environment.getRequiredProperty("app.secretKey")));
                 }
+
+                if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
+                    requireOTP = transactionService.checkUniqueDeviceId(storeId, decodedUniqueID);
+                }
+
                 String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
                 if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {
                     String errorNarration = errorMessageService.getErrorMessage(
@@ -421,6 +429,49 @@ public class AuthApi {
         catch (BadCredentialsException ex) {
             //Handles an InvalidPin
             LOGGER.error("ERrr: {}", ex.getLocalizedMessage());
+
+            //Check if agent has exceeded the pin retry count
+            //Fetch the configured retry count
+            SpStoreUsers storeUser = crudTransactions.fetchStoreUserWithPhoneNumber(decodedMsisdn);
+            int pinRetries = storeUser != null ? storeUser.getPinRetries() : 0;
+            BigInteger storeUserId = storeUser != null ? storeUser.getStoreUserId() : BigInteger.ZERO;
+
+            SpAgents spAgent = crudTransactions.fetchAgentData(BigInteger.valueOf(Long.parseLong(clientId)));
+            int retryCount = spAgent != null ?  spAgent.getLockCount().intValue() : 3;
+            String spAgentId = spAgent != null ? String.valueOf(spAgent.getAgentId())  : "0";
+
+            //update store user pin retries
+            crudTransactions.updateStoreUserPinRetry(decodedMsisdn, String.valueOf(++pinRetries));
+
+            if(pinRetries >= retryCount){
+                //Deactivate the store user
+                crudTransactions.deactivatedStoreUser(decodedMsisdn);
+                SpAgentDeactivations spAgentDeactivations = new SpAgentDeactivations();
+                spAgentDeactivations.setDateCreated(new Date(System.currentTimeMillis()));
+                spAgentDeactivations.setAgentId(BigInteger.valueOf(Long.parseLong(spAgentId)));
+                spAgentDeactivations.setClientId(BigInteger.valueOf(Long.parseLong(clientId)));
+                spAgentDeactivations.setDeactivationType("Store User Deactivation");
+                spAgentDeactivations.setStatus("Pending");
+                spAgentDeactivations.setStoreUserId(storeUserId);
+                spAgentDeactivations.setDeactivationReason("Deactivated after exceeding PIN retries.");
+                spAgentDeactivations.setAgentStoreId(storeUser.getAgentStoreId());
+                databaseCrudService.save(spAgentDeactivations);
+                LOGGER.info("Deactivated store user(Exceeded Pin retries): " +
+                                "msisdn :: {}, clientId :: {}, pinCount :: {}, storeUser pin retries :: {}",
+                        decodedMsisdn, clientId, pinRetries, retryCount);
+
+                //Reset the retry count to 0
+                crudTransactions.resetStoreUserPinRetry(decodedMsisdn);
+
+                response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                response.setErrorNarration("Pin retries exceeded. Your account has been deactivated!");
+
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                        Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                environment.getRequiredProperty("app.secretKey")));
+
+            }
+
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "invalidCredentials",
                     "Invalid Phone number or Pin!");
