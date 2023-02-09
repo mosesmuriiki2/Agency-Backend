@@ -182,7 +182,10 @@ public class AuthApi {
                                     environment.getRequiredProperty("app.secretKey")));
                 }
 
-                // checks if the agent is blacklisted
+                //Reset the pin retry count to 0 after successful authentication
+                crudTransactions.resetStoreUserPinRetry(decodedMsisdn);
+
+                //checks if the agent is blacklisted
                 if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUser.getStoreUserId().toString()))) {
                     LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUser.getStoreUserId());
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
