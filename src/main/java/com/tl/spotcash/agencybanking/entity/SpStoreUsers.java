@@ -75,6 +75,9 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	@Column(name = "PIN_RETRIES")
 	private int pinRetries;
 
+	@Column(name = "DEACTIVATION_COUNT")
+	private int deactivationCount;
+
 	public SpStoreUsers() {
 	}
 
@@ -208,6 +211,10 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	public int getPinRetries() {return pinRetries;}
 
 	public void setPinRetries(int pinRetries) {this.pinRetries = pinRetries;}
+
+	public int getDeactivationCount() {return deactivationCount;}
+
+	public void setDeactivationCount(int deactivationCount) {this.deactivationCount = deactivationCount;}
 
 	@Override
 	public int hashCode() {

@@ -1847,4 +1847,26 @@ public class Spotcashdaoimpl {
         }
     }
 
+    public void updateStoreUserDeactivationCount(String msisdn, String retryCount) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set DEACTIVATION_COUNT = '" +retryCount
+                    + "' where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+        }
+    }
+
+    public void resetStoreUserDeactivationCount(String msisdn) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set DEACTIVATION_COUNT = '0' "
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
+
+
 }
