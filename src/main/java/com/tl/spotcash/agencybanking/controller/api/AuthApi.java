@@ -42,6 +42,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -242,7 +243,7 @@ public class AuthApi {
                         }
                         else {
                             if (spAgentStore.getDeviceId().equals(deviceId)) {
-                                LOGGER.info(" ---------------- AGENT STORE DEVICE ID LOGIN SUCCESSFUL ---------------- ");
+                                LOGGER.info(" ---------------- AGENT STORE DEVICE ID VERIFIED SUCCESSFULLY ---------------- ");
 
                                 //Reset the deactivation count to 0 after successful check
                                 crudTransactions.resetStoreUserDeactivationCount(decodedMsisdn);
@@ -421,7 +422,8 @@ public class AuthApi {
 
                     headers.add("WatchDog", "Bearer " + accessToken);
                     headers.add("Refresh-Token", "Bearer " + refreshToken);
-                } catch (Exception ex) {
+                }
+                catch (Exception ex) {
                     LOGGER.error("Error Validating token and key: {}", ex.getLocalizedMessage());
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     response.setErrorNarration("");
@@ -448,7 +450,8 @@ public class AuthApi {
                     spLocationLog.setIpAddress(ipAddress);
                     spLocationLog.setTransactionType("Login");
                     crudTransactions.updateLocationLog(spLocationLog);
-                } catch (Exception ex) {
+                }
+                catch (Exception ex) {
                     LOGGER.error("Error saving Location record: {}", ex.getLocalizedMessage());
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     response.setErrorNarration("");
@@ -691,7 +694,7 @@ public class AuthApi {
         try {
             // Verify the Refresh Token. If it passes, generate a new Token.
             if (jwtFilter.hasRefreshTokenBearer(request)) { //checks if it has the 'Refresh-Token' Header.
-                String refreshToken = jwtFilter.getRefreshToken(request); // Gets the refresh Token
+                    String refreshToken = jwtFilter.getRefreshToken(request); // Gets the refresh Token
 
                 if (jwtUtil.validateAccessToken(refreshToken)) { // Validate the Token.
 
