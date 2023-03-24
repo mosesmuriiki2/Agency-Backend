@@ -1138,11 +1138,11 @@ public class ApiRequestController {
                         SpStoreUsers storeUser = optionalStoreUser.get();
                         int otp = otpService.generateOTP(id, client_id);
                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                        if (sharedFunctions.validPhoneNumber(msisdn)) {
+                        if (SharedFunctions.validPhoneNumber(msisdn)) {
                             String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
 
                             LOGGER.debug(msg);
-                            if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+                            if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
                                 LOGGER.info("SMS Successfully");
                             } else {
                                 LOGGER.info("SMS Sending Failed");
@@ -1171,52 +1171,44 @@ public class ApiRequestController {
                     Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData("nationalId", id));
                     if (optionalSpCustomer.isPresent()) {
                         SpCustomers spCustomer = optionalSpCustomer.get();
-                        if (spCustomer != null) {
-                            if(spCustomer.getSubscriptionStatus().toString().trim().equals("1")){
-                                if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
-                                    if(optionalStoreUser.isPresent()){
-                                        SpStoreUsers storeUser = optionalStoreUser.get();
-                                        int otp = otpService.generateOTP(id, client_id);
-                                        crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                                        String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
-                                        LOGGER.debug(msg);
-                                        if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
-                                            LOGGER.info("SMS Successfully");
-                                        } else {
-                                            LOGGER.info("SMS Sending Failed");
-                                        }
-                                        otpMessage = "OTP SENT";
-                                        //return otpMessage;
-                                        response.put("message", otpMessage);
-                                        response.put("narration", otpMessage);
-                                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                                secretKey), HttpStatus.OK);
+                        if (spCustomer.getSubscriptionStatus().toString().trim().equals("1")) {
+                            if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
+                                if (optionalStoreUser.isPresent()) {
+                                    SpStoreUsers storeUser = optionalStoreUser.get();
+                                    int otp = otpService.generateOTP(id, client_id);
+                                    crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
+                                    String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                                    LOGGER.debug(msg);
+                                    if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+                                        LOGGER.info("SMS Successfully");
                                     } else {
-                                        LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
-                                        //return otpMessage;
-                                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                                secretKey), HttpStatus.OK);
+                                        LOGGER.info("SMS Sending Failed");
                                     }
+                                    otpMessage = "OTP SENT";
+                                    //return otpMessage;
+                                    response.put("message", otpMessage);
+                                    response.put("narration", otpMessage);
+                                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                            secretKey), HttpStatus.OK);
                                 } else {
-                                    LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
+                                    LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
                                     //return otpMessage;
                                     return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                             secretKey), HttpStatus.OK);
                                 }
-                            }
-                            else{
-                                otpMessage = "Customer Locked";
-                                String errorNarration = errorMessageService.getErrorMessage(client_id,
-                                        "customerLocked", "Customer Locked");
+                            } else {
+                                LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
                                 //return otpMessage;
-                                response.put("message", otpMessage);
-                                response.put("narration", errorNarration);
                                 return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                         secretKey), HttpStatus.OK);
                             }
                         } else {
-                            LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
+                            otpMessage = "Customer Locked";
+                            String errorNarration = errorMessageService.getErrorMessage(client_id,
+                                    "customerLocked", "Customer Locked");
                             //return otpMessage;
+                            response.put("message", otpMessage);
+                            response.put("narration", errorNarration);
                             return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                                     secretKey), HttpStatus.OK);
                         }
@@ -1312,18 +1304,7 @@ public class ApiRequestController {
                         otpService.clearOTP(idNumber);
                         otpService.clearKeyClientMap(idNumber);
                         LOGGER.info("Resetting OTP retries for customer... nationalId :: {}, clientId :: {}", idNumber, clientId);
-                        //SHould be replaced by an independent that blacklists phones
-//                        try{
-//                            SpCustomers customers = crudTransactions
-//                                    .fetchCustomerByClientIdAndNationalId(clientId, id);
-//                            crudTransactions.resetOtpRetries(customers.getId());
-//                        }catch (Exception e){
-//                            LOGGER.error("id may not be registered in sp "+e.getMessage());
-//                        }
-
                         crudTransactions.resetOtpLog(idNumber);
-                        crudTransactions.resetCustomerRetryCount(idNumber, String.valueOf(clientId));
-
                         response.put("message", "VALID");
                         response.put("narration", "VALID");
                     }

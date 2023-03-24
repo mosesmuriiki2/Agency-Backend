@@ -919,9 +919,9 @@ public class CrudTransactionController {
         }
     }
 
-    public void blacklistStoreUserId(String storeUserId, String ipAddress) {
+    public void blacklistStoreUserId(String storeUserId, String ipAddress, long clientId, String msisdn) {
         try  {
-            new Spotcashdaoimpl(environment, crudService).blacklistStoreUserId(storeUserId, ipAddress);
+            new Spotcashdaoimpl(environment, crudService).blacklistStoreUserId(storeUserId, ipAddress, clientId, msisdn);
         } catch (Exception e) {
             e.printStackTrace();
         }

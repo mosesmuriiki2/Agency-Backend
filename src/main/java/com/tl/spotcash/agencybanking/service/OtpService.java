@@ -130,28 +130,6 @@ public class OtpService {
             LOGGER.warn("AGENT_STORE WITH AGENT_STORE_ID :: {}, DOESN'T EXIST  ", agentStoreId);
         }
 
-        Optional<SpCustomers> customerResult = Optional
-                .ofNullable(crudTransactions.fetchCustomerByClientIdAndNationalId(clientId, id));
-        if (customerResult.isPresent()) {
-            SpCustomers customer = customerResult.get();
-            Integer otpRetries = customer.getOtpRetries() == null ? 0 : customer.getOtpRetries();
-            ++otpRetries;
-            otpRetriesLeft = Math.max((otpRetryCount - otpRetries), 0);
-            LOGGER.info("OTP RETRY COUNT: {}, CUSTOMER OTP COUNT: {}, OTP RETRIES LEFT: {}", otpRetryCount, otpRetries, otpRetriesLeft);
-            if (otpRetries < otpRetryCount) {
-                crudTransactions.updateCustomerOtpRetries(customer.getId(), otpRetries);
-            } else {
-                crudTransactions.updateCustomerOtpRetries(customer.getId(), otpRetries);
-                LOGGER.info("Otp retries exceeded, locking account... | retryCount :: {} ", otpRetries);
-                clearOTP(id);
-                clearKeyClientMap(id);
-                crudTransactions.lockCustomerDueToOtp(customer.getId(), otpRetries);
-            }
-        }
-        else {
-            LOGGER.warn("Customer not found...");
-        }
-
         LOGGER.info("Updating otpLog - nationalId :: {}", id);
         Long storeUserid = null;
         Optional<SpAgencyOtpLog> spAgencyOtpLogResult = crudTransactions.fetchOtpLogByNationalIdNumber(id);
@@ -169,7 +147,7 @@ public class OtpService {
             if (otpRetries < otpRetryCount) {
                 spAgencyOtpLog.setRetryCount(otpRetries);
                 // also set for agent
-                // Increment the storeUserRetry count based its previous count
+                // Increment the storeUserRetry count based on its previous count
                 spAgencyOtpLog.setStoreUserRetryCount(spAgencyOtpLog.getStoreUserRetryCount() + 1);
                 spAgencyOtpLog.setTimeUpdated(new Timestamp(currenttime.getTimeInMillis()));
                 crudTransactions.save(spAgencyOtpLog);
@@ -232,7 +210,7 @@ public class OtpService {
                         if(wrongOtpEntries >= Integer.parseInt(String.valueOf(storeBlacklistCount))){
                             //Blacklist the Agent
                             LOGGER.info("OTP RETRIES EXCEEDED, BLACKLISTING AGENT WITH... AGENT_ID :: {}, STORE_USER_ID :: {}, | Wrong OTP Entries :: {} ", agentId, storeUserId, wrongOtpEntries);
-                            crudTransactions.blacklistStoreUserId(String.valueOf(storeUserId), ipAddress);
+                            crudTransactions.blacklistStoreUserId(String.valueOf(storeUserId), ipAddress, clientId, spStoreUser.getContactMsisdn());
                             otpResult.put("agentBlacklisted", "true");
                             otpResult.put("agentWrongOtpEntries", String.valueOf(wrongOtpEntries));
                         } else{

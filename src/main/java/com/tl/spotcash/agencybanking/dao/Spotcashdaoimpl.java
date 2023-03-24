@@ -1300,6 +1300,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
                 databaseCrudService.save(agencyOtpLog);
+
             } else {
                 LOGGER.info("Otp Log found, updating otp ans clientId :: {}, clientId :: {} to otpLog", msisdn, clientId);
                 SpAgencyOtpLog agencyOtpLog = otpLogs.get(0);
@@ -1433,14 +1434,17 @@ public class Spotcashdaoimpl {
                 SpAgencyBlacklist agencyBlacklist = null;
                 boolean blacklistForClientIdAlreadyExists = blacklistList.stream().anyMatch(blacklist -> blacklist.getClientId().equals(clientId));
                 if(!blacklistForClientIdAlreadyExists) {
+                    Timestamp currentTime = Timestamp.from(Instant.now());
                     LOGGER.info("Adding msisdn :: {}, clientId :: {}, storeUserId :: {} to blacklist", msisdn, clientId, storeUserId);
                     agencyBlacklist = new SpAgencyBlacklist();
                     agencyBlacklist.setMsisdn(msisdn);
                     agencyBlacklist.setClientId(clientId);
-                    agencyBlacklist.setDateCreated(Timestamp.from(Instant.now()));
+                    agencyBlacklist.setDateCreated(currentTime);
                     agencyBlacklist.setIpAddress(ipAddress);
                     agencyBlacklist.setStoreUserId(storeUserId);
                     databaseCrudService.save(agencyBlacklist);
+                    //Archive the blacklist record
+                    databaseCrudService.save(new SpAgencyBlacklistArchive(msisdn, currentTime, ipAddress, clientId, storeUserId));
 
                     boolean isGloballyBlacklisted = blacklistList.stream().anyMatch(blacklist -> blacklist.getClientId().equals(0L));
                     if(!isGloballyBlacklisted) {
@@ -1450,13 +1454,12 @@ public class Spotcashdaoimpl {
                         } else {
                             LOGGER.debug("This msisdn has been blacklisted {} times...", blacklistList.size());
                         }
-                    } else {
-                        LOGGER.debug("This msisdn has already been blacklisted globally...");
                     }
-                } else {
-                    LOGGER.info("This msisdn has already been blacklisted for this clientId...");
+                    else {LOGGER.debug("This msisdn has already been blacklisted globally...");}
                 }
+                else {LOGGER.info("This msisdn has already been blacklisted for this clientId...");}
             } else {
+                Timestamp currentTime = Timestamp.from(Instant.now());
                 LOGGER.info("Msisdn not in blacklist, Adding msisdn :: {}, clientId :: {} to blacklist", msisdn, clientId);
                 SpAgencyBlacklist agencyBlacklist = new SpAgencyBlacklist();
                 agencyBlacklist.setMsisdn(msisdn);
@@ -1465,13 +1468,15 @@ public class Spotcashdaoimpl {
                 agencyBlacklist.setIpAddress(ipAddress);
                 agencyBlacklist.setStoreUserId(storeUserId);
                 databaseCrudService.save(agencyBlacklist);
+                //Archive the blacklist record
+                databaseCrudService.save(new SpAgencyBlacklistArchive(msisdn, currentTime, ipAddress, clientId, storeUserId));
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    public void blacklistStoreUserId(String storeUserId, String ipAddress) {
+    public void blacklistStoreUserId(String storeUserId, String ipAddress, long clientId, String msisdn) {
         try {
             LOGGER.info("CHECKING IF ALREADY IN BLACKLIST - STORE_USER_ID :: {} TO BLACKLIST", storeUserId);
             Map<String, Object> params = new HashMap<>();
@@ -1482,12 +1487,16 @@ public class Spotcashdaoimpl {
                 Timestamp dateBlacklisted = storeUserBlacklistEntry.getDateCreated();
                 LOGGER.info("STORE USER WITH STORE_USER_ID :: {}, ALREADY BLACKLISTED  on DATE :: {}, IP_ADDRESS :: {}", storeUserId, dateBlacklisted, storeUserBlacklistEntry.getIpAddress());
             } else {
+                Timestamp currentTime = Timestamp.from(Instant.now());
                 LOGGER.info("StoreUserId not in blacklist, Adding storeUserId :: {}, to blacklist", storeUserId);
                 SpStoreUserBlacklist storeUserBlacklist = new SpStoreUserBlacklist();
                 storeUserBlacklist.setStoreUserId(Long.parseLong(storeUserId));
-                storeUserBlacklist.setDateCreated(Timestamp.from(Instant.now()));
+                storeUserBlacklist.setDateCreated(currentTime);
                 storeUserBlacklist.setIpAddress(ipAddress);
                 databaseCrudService.save(storeUserBlacklist);
+                //Archive the blacklist entry
+                databaseCrudService.save(new SpStoreUserBlacklistArchive(
+                        Long.parseLong(storeUserId.trim()), currentTime, ipAddress, clientId, msisdn));
             }
         } catch (Exception e) {
             e.printStackTrace();
