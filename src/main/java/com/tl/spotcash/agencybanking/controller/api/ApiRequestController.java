@@ -39,25 +39,31 @@ import java.util.*;
 @RestController
 @RequestMapping("spotcash/mobile")
 public class ApiRequestController {
-    @Autowired
-    CrudTransactionController crudTransactions;
-    @Autowired
-    TransactionService transactionService;
-    @Autowired
-    SpotcashCbsService cbsService;
-    @Autowired
-    public OtpService otpService;
-    @Autowired
-    public JwtTokenUtil jwtUtil;
-    @Autowired
-    public Environment environment;
-    @Autowired
-    WorkingHoursService workingHoursService;
-    @Autowired
-    ErrorMessageService errorMessageService;
+    private final CrudTransactionController crudTransactions;
+    private final TransactionService transactionService;
+    private final SpotcashCbsService cbsService;
+    public final OtpService otpService;
+    public final JwtTokenUtil jwtUtil;
+    public final Environment environment;
+    private final WorkingHoursService workingHoursService;
+    private final ErrorMessageService errorMessageService;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiRequestController.class);
     SharedFunctions sharedFunctions = new SharedFunctions();
+
+    public ApiRequestController(CrudTransactionController crudTransactions, TransactionService transactionService,
+                                SpotcashCbsService cbsService, OtpService otpService, JwtTokenUtil jwtUtil,
+                                Environment environment, WorkingHoursService workingHoursService,
+                                ErrorMessageService errorMessageService) {
+        this.crudTransactions = crudTransactions;
+        this.transactionService = transactionService;
+        this.cbsService = cbsService;
+        this.otpService = otpService;
+        this.jwtUtil = jwtUtil;
+        this.environment = environment;
+        this.workingHoursService = workingHoursService;
+        this.errorMessageService = errorMessageService;
+    }
 
     /**
      * This endpoint handles all transactions performed by an Agent excluding utility transactions.
@@ -164,126 +170,171 @@ public class ApiRequestController {
 
         if(clientSubscribed){
             LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " +serviceCode);
-            //.....do the transaction
             try {
-                if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
-                    PosResponseMapper isoresponseData = new PosResponseMapper();
-                    isoresponseData.setResponseCode("01");
-                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                    return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                boolean chargeableService = crudTransactions.isServiceChargeable(serviceCode);
+                JSONObject errorMessageObject  = new JSONObject();
+
+                SpServiceSubscriptions spServiceSubscriptions;
+                BigDecimal transactionAmt = new BigDecimal(amount);
+                BigDecimal minAmount = BigDecimal.ZERO;
+                BigDecimal maxAmount = BigDecimal.ZERO;
+                BigDecimal maxDaily = BigDecimal.ZERO;
+                BigDecimal totalTrxAmount = BigDecimal.ZERO;
+
+                //Fetch subscription data only when it is a chargeable service
+                if(chargeableService){
+                    spServiceSubscriptions = crudTransactions.fetchServicesubscriptionData(
+                            serviceCode,new BigInteger(clientID));
+
+                    try{ errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages()); }
+                    catch (JSONException e) {e.printStackTrace();}
+
+                    minAmount = spServiceSubscriptions.getMinAmount() == null
+                            ? BigDecimal.ZERO : spServiceSubscriptions.getMinAmount();
+                    maxAmount = spServiceSubscriptions.getMaxAmount()  == null
+                            ?  BigDecimal.ZERO : spServiceSubscriptions.getMaxAmount();
+                    maxDaily = spServiceSubscriptions.getMaxDaily() == null
+                            ? BigDecimal.ZERO : BigDecimal.valueOf(spServiceSubscriptions.getMaxDaily().longValue());
+                    totalTrxAmount = crudTransactions.getMaximumDailyAmount(
+                            clientID, requestBody.getHeader().getMsisdn(), serviceCode);
                 }
 
-                List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
-
-                boolean shouldCheckIfBlacklisted = blacklistExemptedServices
-                        .stream()
-                        .noneMatch(serviceCode::equalsIgnoreCase);
-
-                //checks if Agent is Blacklisted.
-                if(shouldCheckIfBlacklisted) {
-                    if (transactionService.agentIsBlacklisted(requestParams)) {
-                        LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
-                        String errorNarration = errorMessageService.getErrorMessage(
-                                requestBody.getHeader().getClientId(), "agentBlacklisted",
-                                "Dear Agent, your account is locked, please contact sacco for activation");
-
+                if(!chargeableService || (transactionAmt.compareTo(maxAmount) < 1 // Less than or equal to max Amount
+                        && totalTrxAmount.compareTo(maxDaily) < 1 // Less than or equal to max Daily
+                        && transactionAmt.compareTo(minAmount) >= 0)) { // Greater than or equal to min amount
+                    if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
                         PosResponseMapper isoresponseData = new PosResponseMapper();
-                        isoresponseData.setResponseCode("02");
-                        Map<String, String> header = new HashMap<String, String>(){{
-                            put("sc", "02");
-                            put("sd", errorNarration);
-                        }};
-                        isoresponseData.setHeader(header);
-                        Map<String, Object> responseData = new HashMap<String, Object>(){{
-                            put("msm", errorNarration);
-                            put("message", errorNarration);
-                        }};
-                        isoresponseData.setResponseData(responseData);
+                        isoresponseData.setResponseCode("01");
                         String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                        //encryptedResponse.setTransTemp(encryptedRes);
-                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                        return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                    }
+
+                    List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
+
+                    boolean shouldCheckIfBlacklisted = blacklistExemptedServices
+                            .stream()
+                            .noneMatch(serviceCode::equalsIgnoreCase);
+
+                    //checks if Agent is Blacklisted.
+                    if(shouldCheckIfBlacklisted) {
+                        if (transactionService.agentIsBlacklisted(requestParams)) {
+                            LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
+                            String errorNarration = errorMessageService.getErrorMessage(
+                                    requestBody.getHeader().getClientId(), "agentBlacklisted",
+                                    "Dear Agent, your account is locked, please contact sacco for activation");
+
+                            PosResponseMapper isoresponseData = new PosResponseMapper();
+                            isoresponseData.setResponseCode("02");
+                            Map<String, String> header = new HashMap<String, String>(){{
+                                put("sc", "02");
+                                put("sd", errorNarration);
+                            }};
+                            isoresponseData.setHeader(header);
+                            Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                put("msm", errorNarration);
+                                put("message", errorNarration);
+                            }};
+                            isoresponseData.setResponseData(responseData);
+                            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                            //encryptedResponse.setTransTemp(encryptedRes);
+                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                        }
+                        else{
+                            LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
+                        }
                     }
                     else{
-                        LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
+                        LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
                     }
-                }
-                else{
-                    LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
-                }
 
-                //checks if customer is Blacklisted.
-                if(shouldCheckIfBlacklisted) {
-                    if (transactionService.customerIsBlacklisted(requestParams)) {
-                        LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
-                        String errorNarration = errorMessageService.getErrorMessage(
-                                requestBody.getHeader().getClientId(), "customerBlacklisted",
-                                "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
+                    //checks if customer is Blacklisted.
+                    if(shouldCheckIfBlacklisted) {
+                        if (transactionService.customerIsBlacklisted(requestParams)) {
+                            LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
+                            String errorNarration = errorMessageService.getErrorMessage(
+                                    requestBody.getHeader().getClientId(), "customerBlacklisted",
+                                    "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
 
-                        PosResponseMapper isoresponseData = new PosResponseMapper();
-                        isoresponseData.setResponseCode("02");
-                        Map<String, String> header = new HashMap<String, String>(){{
-                            put("sc", "02");
-                            put("sd", errorNarration);
-                        }};
-                        isoresponseData.setHeader(header);
-                        Map<String, Object> responseData = new HashMap<String, Object>(){{
-                            put("msm", errorNarration);
-                            put("message", errorNarration);
-                        }};
-                        isoresponseData.setResponseData(responseData);
-                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                        //encryptedResponse.setTransTemp(encryptedRes);
-                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            PosResponseMapper isoresponseData = new PosResponseMapper();
+                            isoresponseData.setResponseCode("02");
+                            Map<String, String> header = new HashMap<String, String>(){{
+                                put("sc", "02");
+                                put("sd", errorNarration);
+                            }};
+                            isoresponseData.setHeader(header);
+                            Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                put("msm", errorNarration);
+                                put("message", errorNarration);
+                            }};
+                            isoresponseData.setResponseData(responseData);
+                            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                            //encryptedResponse.setTransTemp(encryptedRes);
+                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                        }
+                        else {
+                            LOGGER.info("Customer is not blacklisted, proceeding to process...");
+                        }
                     }
                     else {
-                        LOGGER.info("Customer is not blacklisted, proceeding to process...");
+                        LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
                     }
+
+                    //checking for a duplicate transaction before invoking the CBS.
+                    List<String> doubleTransactionExemptedServices = Arrays.asList("ZRPT", "AGBAL");
+                    boolean exemptedServicesStatus = doubleTransactionExemptedServices
+                            .stream()
+                            .noneMatch(serviceCode::equalsIgnoreCase);
+
+                    if(exemptedServicesStatus){
+                        LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
+                        if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                            PosResponseMapper isoresponseData = new PosResponseMapper();
+                            isoresponseData.setResponseCode("03");
+                            String errorNarration = errorMessageService.getErrorMessage(
+                                    requestBody.getHeader().getClientId(), "duplicateTransaction",
+                                    "A similar transaction is currently being processed. Please wait as we complete the transaction");
+
+                            Map<String, String> header = new HashMap<String, String>(){{
+                                put("sc", "03");
+                                put("sd", errorNarration);
+                            }};
+                            isoresponseData.setHeader(header);
+                            LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                        }
+                    }
+
+                    PosResponseMapper isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                    LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
+                    LOGGER.info("Archiving request logs...");
+                    transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
+
+                    LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
                 else {
-                    LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
-                }
-
-                //checking for a duplicate transaction before invoking the CBS.
-                List<String> doubleTransactionExemptedServices = Arrays.asList("ZRPT", "AGBAL");
-                boolean exemptedServicesStatus = doubleTransactionExemptedServices
-                        .stream()
-                        .noneMatch(serviceCode::equalsIgnoreCase);
-
-                if(exemptedServicesStatus){
-                    LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
-                    if(crudTransactions.checkForDuplicateTransactions(requestBody)){
-                        PosResponseMapper isoresponseData = new PosResponseMapper();
-                        isoresponseData.setResponseCode("03");
-                        String errorNarration = errorMessageService.getErrorMessage(
-                                requestBody.getHeader().getClientId(), "duplicateTransaction",
-                                "A similar transaction is currently being processed. Please wait as we complete the transaction");
-
-                        Map<String, String> header = new HashMap<String, String>(){{
-                            put("sc", "03");
-                            put("sd", errorNarration);
-                        }};
-                        isoresponseData.setHeader(header);
-                        LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
-                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    LOGGER.info("Error: Transaction out of the limits set in service subscription");
+                    PosResponseMapper isoresponseData = new PosResponseMapper();
+                    Map<String, String> header = new HashMap<>();
+                    header.put("sc", "01");
+                    try{
+                        header.put("sd", errorMessageObject.getString("limits"));
+                    }catch (Exception xx){
+                        header.put("sd", "Transaction amount out of the set limits");
                     }
+                    isoresponseData.setHeader(header);
+
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
+                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
-
-                PosResponseMapper isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
-                LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
-                LOGGER.info("Archiving request logs...");
-                transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
-
-                LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
-                String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
             }
             catch (Exception e) {
                 LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
                 e.printStackTrace();
                 return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
             }
-            //..... end do a transaction
         }
         else{
             LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
@@ -323,20 +374,6 @@ public class ApiRequestController {
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
-
-        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
-            // Transaction is outside working hours.
-            LOGGER.error("Transaction Request is outside working hours!");
-            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
-            String errorNarration = errorMessageService.getErrorMessage(
-                    clientId, "transactionOutsideWorkingHours",
-                    "Transaction is outside working hours");
-
-            AuthResponse response = new AuthResponse("01", errorNarration);
-
-            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
-        }*/
 
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
@@ -425,9 +462,16 @@ public class ApiRequestController {
             } catch (JSONException e) {
                 e.printStackTrace();
             }
-            BigDecimal minAmount = spServiceSubscriptions.getMinAmount();
-            BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount();
-            String maxDaily = String.valueOf(spServiceSubscriptions.getMaxDaily());
+
+            BigDecimal minAmount = spServiceSubscriptions.getMinAmount() == null
+                    ? BigDecimal.ZERO : spServiceSubscriptions.getMinAmount();
+            BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount() == null
+                    ? BigDecimal.ZERO : spServiceSubscriptions.getMaxAmount();
+            BigDecimal maxDaily = spServiceSubscriptions.getMaxDaily() == null
+                    ? BigDecimal.ZERO : BigDecimal.valueOf(spServiceSubscriptions.getMaxDaily().longValue());
+            BigDecimal totalTrxAmount = crudTransactions.getMaximumDailyAmount(
+                    clientID, requestBody.getHeader().getMsisdn(), serviceCode);
+
             //check whether there is some float in the service subscription account
             //using the amount account id for the floats
             SpAccounts spAccount =  crudTransactions.getAccountDetails(
@@ -459,9 +503,9 @@ public class ApiRequestController {
             LOGGER.info(new ObjectMapper().writeValueAsString(spAccount));
             BigDecimal availableBalance  = spAccount.getAvailBal() != null?spAccount.getAvailBal():new BigDecimal("0.00");
             if((totalAmount).compareTo(availableBalance) < 1){
-                if(totalAmount.compareTo(maxAmount) < 1 &&
-                        totalAmount.compareTo(new BigDecimal(maxDaily)) < 1
-                        && totalAmount.compareTo(minAmount) > 0){
+                if(transactionAmt.compareTo(maxAmount) < 1 &&
+                        totalTrxAmount.compareTo(maxDaily) < 1
+                        && transactionAmt.compareTo(minAmount) >= 0){
                     transactionService.updateUnclearedBalance(totalAmount, String.valueOf(spAccount.getId()));
                     LOGGER.info(" ---------------- AGENCY START TRANSACTION ------------------- ");
                     try {
@@ -599,24 +643,28 @@ public class ApiRequestController {
                 else {
                     LOGGER.info("error : transaction out of the limits set in service subscription");
                     isoresponseData = new PosResponseMapper();
-                    isoresponseData.setResponseCode("01");
+                    Map<String, String> header = new HashMap<>();
+                    header.put("sc", "01");
                     try{
-                        isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("limits")));
+                        header.put("sd", errorMessageObject.getString("limits"));
                     }catch (Exception xx){
-                        isoresponseData.setResponseData(Collections.singletonMap("message", "Transaction amount out of the set limits"));
+                        header.put("sd", "Transaction amount out of the set limits");
                     }
+                    isoresponseData.setHeader(header);
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                     return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
             }
             else{
                 isoresponseData = new PosResponseMapper();
-                isoresponseData.setResponseCode("01");
+                Map<String, String> header = new HashMap<>();
+                header.put("sc", "01");
                 try{
-                    isoresponseData.setResponseData(Collections.singletonMap("message", errorMessageObject.getString("balance")));
+                    header.put("sd", errorMessageObject.getString("balance"));
                 }catch (Exception xx){
-                    isoresponseData.setResponseData(Collections.singletonMap("message", "Float account does not have sufficient funds"));
+                    header.put("sd", "Float account does not have sufficient funds");
                 }
+                isoresponseData.setHeader(header);
                 String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                 return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
             }
@@ -760,16 +808,6 @@ public class ApiRequestController {
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
-
-        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
-            // Transaction is outside working hours.
-            LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
-                    "Sorry, the action cannot be performed as it is outside working hours");
-
-            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
-        }*/
 
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
@@ -1499,16 +1537,6 @@ public class ApiRequestController {
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
-
-        /*if(!workingHoursService.checkRequestIsWithinWorkingHours(token)){
-            // Transaction is outside working hours.
-            LOGGER.error("Action Request is outside working hours!");
-            AuthResponse response = new AuthResponse("01",
-                    "Sorry, the action cannot be performed as it is outside working hours");
-
-            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
-        }*/
 
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
