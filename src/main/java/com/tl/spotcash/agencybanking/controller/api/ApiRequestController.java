@@ -196,7 +196,7 @@ public class ApiRequestController {
                     maxDaily = spServiceSubscriptions.getMaxDaily() == null
                             ? BigDecimal.ZERO : BigDecimal.valueOf(spServiceSubscriptions.getMaxDaily().longValue());
                     totalTrxAmount = crudTransactions.getMaximumDailyAmount(
-                            clientID, requestBody.getHeader().getMsisdn(), serviceCode);
+                            clientID, requestBody.getHeader().getMsisdn(), serviceCode).add(transactionAmt);
                 }
 
                 if(!chargeableService || (transactionAmt.compareTo(maxAmount) < 1 // Less than or equal to max Amount
@@ -470,7 +470,7 @@ public class ApiRequestController {
             BigDecimal maxDaily = spServiceSubscriptions.getMaxDaily() == null
                     ? BigDecimal.ZERO : BigDecimal.valueOf(spServiceSubscriptions.getMaxDaily().longValue());
             BigDecimal totalTrxAmount = crudTransactions.getMaximumDailyAmount(
-                    clientID, requestBody.getHeader().getMsisdn(), serviceCode);
+                    clientID, requestBody.getHeader().getMsisdn(), serviceCode).add(transactionAmt);
 
             //check whether there is some float in the service subscription account
             //using the amount account id for the floats

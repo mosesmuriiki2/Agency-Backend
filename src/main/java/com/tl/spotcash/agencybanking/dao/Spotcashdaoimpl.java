@@ -1839,11 +1839,11 @@ public class Spotcashdaoimpl {
         if(serviceId.equalsIgnoreCase("706") || serviceId.equalsIgnoreCase("756")) {
             querry = "select nvl(sum(amount), 0) as amount from sp_trans_temp_table where (substr(msisdn,-9,9) = substr('" + msisdn + "',-9,9) or substr(source_msisdn,-9,9) = substr('" + msisdn + "',9,9) )\n"
                     + "    and to_char(request_time,'DD-MM-YYYY') = to_char(sysdate, 'DD-MM-YYYY') and trx_status<=4 and resp_code='00' and client_id = "
-                    + clientId + " and service_id  in (706,756) ";
+                    + clientId + " and service_id  in (706,756)  and accesschannel_id = 5";
         }else{
             querry = "select nvl(sum(amount), 0) as amount from sp_trans_temp_table where (substr(msisdn,-9,9) = substr('" + msisdn + "',-9,9) or substr(source_msisdn,-9,9) = substr('" + msisdn + "',9,9) )\n"
                     + "    and to_char(request_time,'DD-MM-YYYY') = to_char(sysdate, 'DD-MM-YYYY') and trx_status<=4 and resp_code='00' and client_id = "
-                    + clientId + " and service_id = " + serviceId + "";
+                    + clientId + " and service_id = " + serviceId + " and accesschannel_id = 5";
         }
         LOGGER.info("------------ GETTING MAXIMUM DAILY ALLOWABLE AMOUNT QUERRY AS " + querry + " ---------------");
         List<Object> spTransTemp = databaseCrudService.fetchWithNativeQuery(querry, Collections.EMPTY_MAP, 0, 1000);
