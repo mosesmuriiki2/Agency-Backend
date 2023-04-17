@@ -1123,14 +1123,46 @@ public class CrudTransactionController {
         }
     }
 
-    public boolean isServiceChargeable(String serviceCode){
-        try  {
+    public boolean isServiceChargeable(String serviceCode) {
+        try {
             return new Spotcashdaoimpl(environment, crudService).isServiceChargeable(serviceCode);
         } catch (Exception e) {
             e.printStackTrace();
             LOGGER.error("ERROR OCCURRED ON CHECKING IF THE SERVICE:'{}' IS  CHARGEABLE. ERROR :: {} ",
                     serviceCode, e.getMessage());
             return false;
+        }
+    }
+
+    public void resetStoreUserPinRetry(String msisdn){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserPinRetry(msisdn);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount){
+        try {
+            new Spotcashdaoimpl(environment, crudService).updateStoreUserPinRetry(msisdn, retryCount);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void updateStoreUserDeactivationCount(String msisdn, String retryCount){
+        try {
+            new Spotcashdaoimpl(environment, crudService).updateStoreUserDeactivationCount(msisdn, retryCount);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void resetStoreUserDeactivationCount(String msisdn){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserDeactivationCount(msisdn);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
         }
     }
 

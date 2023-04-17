@@ -21,8 +21,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +30,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URLEncoder;
@@ -74,12 +75,16 @@ public class ApiRequestController {
      * @throws Exception
      */
     @RequestMapping(value = "/service", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> processTransaction(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> processTransaction(@RequestBody String payload, HttpServletRequest request,
+                                                HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedData.getTransTemp();
 
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -206,7 +211,7 @@ public class ApiRequestController {
                         PosResponseMapper isoresponseData = new PosResponseMapper();
                         isoresponseData.setResponseCode("01");
                         String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                        return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
                     }
 
                     List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
@@ -236,8 +241,7 @@ public class ApiRequestController {
                             }};
                             isoresponseData.setResponseData(responseData);
                             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                            //encryptedResponse.setTransTemp(encryptedRes);
-                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                         }
                         else{
                             LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
@@ -254,7 +258,6 @@ public class ApiRequestController {
                             String errorNarration = errorMessageService.getErrorMessage(
                                     requestBody.getHeader().getClientId(), "customerBlacklisted",
                                     "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
-
                             PosResponseMapper isoresponseData = new PosResponseMapper();
                             isoresponseData.setResponseCode("02");
                             Map<String, String> header = new HashMap<String, String>(){{
@@ -269,7 +272,8 @@ public class ApiRequestController {
                             isoresponseData.setResponseData(responseData);
                             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                             //encryptedResponse.setTransTemp(encryptedRes);
-                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                         }
                         else {
                             LOGGER.info("Customer is not blacklisted, proceeding to process...");
@@ -301,7 +305,8 @@ public class ApiRequestController {
                             isoresponseData.setHeader(header);
                             LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
                             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                            return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                            //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                         }
                     }
 
@@ -312,7 +317,8 @@ public class ApiRequestController {
 
                     LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                 }
                 else {
                     LOGGER.info("Error: Transaction out of the limits set in service subscription");
@@ -327,13 +333,15 @@ public class ApiRequestController {
                     isoresponseData.setHeader(header);
 
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                    //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
             }
             catch (Exception e) {
                 LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
                 e.printStackTrace();
-                return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders).build();
+                //return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);00
             }
         }
         else{
@@ -342,7 +350,8 @@ public class ApiRequestController {
             isoresponseData.setResponseCode("01");
             isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
+            //return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
         }
     }
 
@@ -354,9 +363,13 @@ public class ApiRequestController {
      * @throws Exception
      */
     @RequestMapping(value = "/utilities", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> processUtilityTransaction(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> processUtilityTransaction(@RequestBody String payload, HttpServletRequest request,
+                                                       HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -517,7 +530,8 @@ public class ApiRequestController {
                             apiResponse.setMessage("ERROR");
                             apiResponse.setNarration(errorNarration);
                             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(apiResponse), secretKey);
-                            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+                            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
+                            //return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
                         }
 
                         List<String> blacklistExemptedServices = Arrays.asList("EXTD", "SDT", "ZRPT", "AGBAL");
@@ -548,7 +562,8 @@ public class ApiRequestController {
                                 isoresponseData.setResponseData(responseData);
                                 String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                                 //encryptedResponse.setTransTemp(encryptedRes);
-                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                                //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                             }
                             else{
                                 LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
@@ -580,7 +595,8 @@ public class ApiRequestController {
                                 isoresponseData.setResponseData(responseData);
                                 String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                                 //encryptedResponse.setTransTemp(encryptedRes);
-                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                                //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                             }
                             else {
                                 LOGGER.info("Customer is not blacklisted, proceeding to process...");
@@ -613,7 +629,8 @@ public class ApiRequestController {
                                 LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
                                 String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                                 //encryptedResponse.setTransTemp(encryptedRes);
-                                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                                //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                             }
                         }
 
@@ -634,11 +651,13 @@ public class ApiRequestController {
                         apiResponse.setMessage("ERROR");
                         apiResponse.setNarration(e.getMessage());
                         String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(apiResponse), secretKey);
-                        return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                        //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                     }
 
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                    return new ResponseEntity<>(encryptedRes, HttpStatus.valueOf(httpStatusCode));
+                    return ResponseEntity.status(HttpStatus.valueOf(httpStatusCode)).headers(responseHeaders).body(encryptedRes);
+                    //return new ResponseEntity<>(encryptedRes, HttpStatus.valueOf(httpStatusCode));
                 }
                 else {
                     LOGGER.info("error : transaction out of the limits set in service subscription");
@@ -652,7 +671,8 @@ public class ApiRequestController {
                     }
                     isoresponseData.setHeader(header);
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                    return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                    //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
             }
             else{
@@ -666,7 +686,8 @@ public class ApiRequestController {
                 }
                 isoresponseData.setHeader(header);
                 String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-                return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
+                //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
             }
         }
         else{
@@ -675,14 +696,19 @@ public class ApiRequestController {
             isoresponseData.setResponseCode("01");
             isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
-            return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
+            //return new ResponseEntity<>(encryptedRes, HttpStatus.FORBIDDEN);
         }
     }
 
     @PostMapping("/checksubscription")
-    public ResponseEntity<?> getserrvicesubscription(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> getserrvicesubscription(@RequestBody String payload, HttpServletRequest request,
+                                                     HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -707,7 +733,7 @@ public class ApiRequestController {
 
         // checks if the agent is blacklisted
         if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
-            LOGGER.info("STORE USER WITH ID :: {}, I BLACKLISTED!", storeUserId);
+            LOGGER.info("STORE USER WITH ID :: {}, IS BLACKLISTED!", storeUserId);
             String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "agentBlacklisted",
@@ -737,11 +763,13 @@ public class ApiRequestController {
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
-                tokenKey.getDataKey());
+                secretKey);
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         Map<String,Object> response = new HashMap<>();
         response.put("message", "You are not subscribed to this service.");
         response.put("code", "01");
+
+        //Todo: Generate a new access token if it is about to expire
 
         try{
             //deal with the status
@@ -760,7 +788,9 @@ public class ApiRequestController {
                     response.put("message", "subscription found");
                     response.put("code", "00");
                     response.put("entity", spServiceSubscriptions);
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                 }
                 else{
                     try{
@@ -769,18 +799,25 @@ public class ApiRequestController {
                         response.put("message","You are not subscribed to this service.");
                     }
                     //response.put("code","01");
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                 }
             }
             else {
                 //response.put("message","You are not subscribed to this service..");
                 //response.put("code","01");
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
             }
-        }catch (Exception e){
+        }
+        catch (Exception e){
             response.put("message", "You are not subscribed to this service...");
             response.put("code", "01");
-            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
         }
     }
 
@@ -788,9 +825,13 @@ public class ApiRequestController {
      * Get customer data for local authentication endpoint
      */
     @RequestMapping(value = "/customer", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> getSpCustomerData(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> getSpCustomerData(@RequestBody String payload, HttpServletRequest request,
+                                               HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -839,6 +880,8 @@ public class ApiRequestController {
             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
         }
+
+        //Todo: Generate a new access token if it is about to expire
 
         ApiResponse error = new ApiResponse();
         error.setMessage("Not found");
@@ -881,9 +924,11 @@ public class ApiRequestController {
 
                         error.setMessage("Error Occurred while trying to authenticate Customer");
                         error.setNarration(errorNarration);
-                        return new ResponseEntity<>(Crypt.encrypt(
+                        return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(
                                 new ObjectMapper().writeValueAsString(error),
-                                secretKey), HttpStatus.EXPECTATION_FAILED);
+                                secretKey), HttpStatus.EXPECTATION_FAILED);*/
                     }
                     if (cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode()) || cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
                         Member cbsMemberDetails = cbsMemberResponseMapper.getMemberDetails().getMember();
@@ -902,9 +947,11 @@ public class ApiRequestController {
                             spCustomer.setSubscriptionStatus(new BigInteger("1"));//todo  subject to confirmation from the cbs.. or verify whether its only active accounts that are returned
                             LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
 //                            LOGGER.info("the customer now "+spCustomer);
-                            return new ResponseEntity<>(Crypt.encrypt(
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                            /*return new ResponseEntity<>(Crypt.encrypt(
                                     new ObjectMapper().writeValueAsString(spCustomer),
-                                    secretKey), HttpStatus.OK);
+                                    secretKey), HttpStatus.OK);*/
                         } else {
                             LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ----------------3 ");
                             String errorNarration = errorMessageService.getErrorMessage(
@@ -912,9 +959,11 @@ public class ApiRequestController {
                                     "Required Registration Details Are Missing");
                             error.setMessage("Details Missing");
                             error.setNarration(errorNarration);
-                            return new ResponseEntity<>(Crypt.encrypt(
+                            return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                            /*return new ResponseEntity<>(Crypt.encrypt(
                                     new ObjectMapper().writeValueAsString(error),
-                                    secretKey), HttpStatus.NOT_FOUND);
+                                    secretKey), HttpStatus.NOT_FOUND);*/
                         }
                     }
                     else {
@@ -924,9 +973,11 @@ public class ApiRequestController {
                                 "Invalid Response from CBS");
                         error.setMessage(cbsMemberResponseMapper.getErrorString());
                         error.setNarration(errorNarration);
-                        return new ResponseEntity<>(Crypt.encrypt(
+                        return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(
                                 new ObjectMapper().writeValueAsString(error),
-                                secretKey), HttpStatus.EXPECTATION_FAILED);
+                                secretKey), HttpStatus.EXPECTATION_FAILED);*/
                     }
                 } else {
                     LOGGER.error(" ---------------- CBS CLIENT VERIFICATION FAILED ---------------- ");
@@ -935,9 +986,11 @@ public class ApiRequestController {
                             "Invalid Response from CBS");
                     error.setMessage("No Response");
                     error.setNarration(errorNarration);
-                    return new ResponseEntity<>(Crypt.encrypt(
+                    return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(
                             new ObjectMapper().writeValueAsString(error),
-                            secretKey), HttpStatus.EXPECTATION_FAILED);
+                            secretKey), HttpStatus.EXPECTATION_FAILED);*/
                 }
             }
             else {
@@ -966,14 +1019,18 @@ public class ApiRequestController {
                         } else {
                             if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
                                 LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                                return new ResponseEntity<>(Crypt.encrypt(
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                                /*return new ResponseEntity<>(Crypt.encrypt(
                                         new ObjectMapper().writeValueAsString(spCustomer),
-                                        secretKey), HttpStatus.OK);
+                                        secretKey), HttpStatus.OK);*/
                             }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
                                 LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                                return new ResponseEntity<>(Crypt.encrypt(
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                                /*return new ResponseEntity<>(Crypt.encrypt(
                                         new ObjectMapper().writeValueAsString(spCustomer),
-                                        secretKey), HttpStatus.OK);
+                                        secretKey), HttpStatus.OK);*/
                             } else {
                                 LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ---------------- 4");
                                 String errorNarration = errorMessageService.getErrorMessage(
@@ -981,9 +1038,11 @@ public class ApiRequestController {
                                         "Customer is Inactive in Spotcash");
                                 error.setMessage("Inactive");
                                 error.setNarration(errorNarration);
-                                return new ResponseEntity<>(Crypt.encrypt(
+                                return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                                /*return new ResponseEntity<>(Crypt.encrypt(
                                         new ObjectMapper().writeValueAsString(error),
-                                        secretKey), HttpStatus.NOT_FOUND);
+                                        secretKey), HttpStatus.NOT_FOUND);*/
                             }
                         }
                     } else {
@@ -1017,14 +1076,18 @@ public class ApiRequestController {
                             } else {
                                 if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
                                     LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                                    return new ResponseEntity<>(Crypt.encrypt(
+                                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                                    /*return new ResponseEntity<>(Crypt.encrypt(
                                             new ObjectMapper().writeValueAsString(spCustomer),
-                                            secretKey), HttpStatus.OK);
+                                            secretKey), HttpStatus.OK);*/
                                 }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
                                     LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                                    return new ResponseEntity<>(Crypt.encrypt(
+                                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                                    /*return new ResponseEntity<>(Crypt.encrypt(
                                             new ObjectMapper().writeValueAsString(spCustomer),
-                                            secretKey), HttpStatus.OK);
+                                            secretKey), HttpStatus.OK);*/
                                 } else {
                                     LOGGER.error(" ---------------- SPOTCASH CLIENT VERIFICATION FAILED ----------------1 ");
                                     String errorNarration = errorMessageService.getErrorMessage(
@@ -1032,9 +1095,11 @@ public class ApiRequestController {
                                             "Customer is Inactive in Spotcash");
                                     error.setMessage("Inactive");
                                     error.setNarration(errorNarration);
-                                    return new ResponseEntity<>(Crypt.encrypt(
+                                    return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(responseHeaders)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                                    /*return new ResponseEntity<>(Crypt.encrypt(
                                             new ObjectMapper().writeValueAsString(error),
-                                            secretKey), HttpStatus.NOT_FOUND);
+                                            secretKey), HttpStatus.NOT_FOUND);*/
                                 }
                             }
                         } else {
@@ -1043,22 +1108,28 @@ public class ApiRequestController {
                     }else{
                         error.setMessage("Missing");
                         error.setNarration("Customer with the Id Number was not found in Spotcash");
-                        return new ResponseEntity<>(Crypt.encrypt(
+                        return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(
                                 new ObjectMapper().writeValueAsString(error),
-                                secretKey), HttpStatus.BAD_REQUEST);
+                                secretKey), HttpStatus.BAD_REQUEST);*/
                     }
                 }
                 LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION ---------------- ");
                 if (spCustomer.getSubscriptionStatus() == BigInteger.ONE) {//if customer is active
                     LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                    return new ResponseEntity<>(Crypt.encrypt(
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(
                             new ObjectMapper().writeValueAsString(spCustomer),
-                            secretKey), HttpStatus.OK);
+                            secretKey), HttpStatus.OK);*/
                 }else if (spCustomer.getSubscriptionStatus() == BigInteger.ZERO) {//if customer is active
                     LOGGER.info(" ---------------- SPOTCASH CLIENT VERIFICATION SUCCESSFUL ---------------- ");
-                    return new ResponseEntity<>(Crypt.encrypt(
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(spCustomer), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(
                             new ObjectMapper().writeValueAsString(spCustomer),
-                            secretKey), HttpStatus.OK);
+                            secretKey), HttpStatus.OK);*/
                 }else{
 
                 }
@@ -1068,9 +1139,11 @@ public class ApiRequestController {
             LOGGER.error("FETCHING CUSTOMER EXCEPTION CAUGHT " + e.getMessage());
             e.printStackTrace();
         }
-        return new ResponseEntity<>(Crypt.encrypt(
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        /*return new ResponseEntity<>(Crypt.encrypt(
                 new ObjectMapper().writeValueAsString(error),
-                secretKey), HttpStatus.NOT_FOUND);
+                secretKey), HttpStatus.NOT_FOUND);*/
     }
 
     /**
@@ -1081,9 +1154,13 @@ public class ApiRequestController {
      * @throws Exception
      */
     @RequestMapping(value = "/initiateOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> initiateOtp(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> initiateOtp(@RequestBody String payload, HttpServletRequest request,
+                                         HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1141,6 +1218,8 @@ public class ApiRequestController {
         response.put("message", otpMessage);
         response.put("narration", otpFailed);
 
+        //Todo: Generate a new access token if it is about to expire
+
         try {
             Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(client_id)));
             Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(agentStoreId));
@@ -1166,8 +1245,10 @@ public class ApiRequestController {
                         "customerBlacklisted", "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
                 response.put("message", otpMessage);
                 response.put("narration", errorNarration);
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                        secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        secretKey), HttpStatus.OK);*/
             }
             else {
                 // Generate the OTP
@@ -1189,21 +1270,27 @@ public class ApiRequestController {
                             //return otpMessage;
                             response.put("message", otpMessage);
                             response.put("narration", otpMessage);
-                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    secretKey), HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                            /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);*/
                         }
                         else {
                             LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
                             //return otpMessage;
-                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    secretKey), HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                            /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);*/
                         }
                     }
                     else{
                         LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
                         //return otpMessage;
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                secretKey), HttpStatus.OK);*/
                     }
                 } else {
                     Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData("nationalId", id));
@@ -1226,19 +1313,27 @@ public class ApiRequestController {
                                     //return otpMessage;
                                     response.put("message", otpMessage);
                                     response.put("narration", otpMessage);
-                                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                            secretKey), HttpStatus.OK);
+                                    /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                            secretKey), HttpStatus.OK);*/
+                                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
                                 } else {
                                     LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
                                     //return otpMessage;
-                                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                            secretKey), HttpStatus.OK);
+                                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                                    /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                            secretKey), HttpStatus.OK);*/
                                 }
                             } else {
                                 LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
                                 //return otpMessage;
-                                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                        secretKey), HttpStatus.OK);
+                                response.put("message", otpMessage);
+                                //response.put("narration", errorNarration);
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                                /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                        secretKey), HttpStatus.OK);*/
                             }
                         } else {
                             otpMessage = "Customer Locked";
@@ -1247,16 +1342,20 @@ public class ApiRequestController {
                             //return otpMessage;
                             response.put("message", otpMessage);
                             response.put("narration", errorNarration);
-                            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    secretKey), HttpStatus.OK);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                            /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                    secretKey), HttpStatus.OK);*/
                         }
                     } else {
                         otpMessage = "Customer with the id was not found";
                         //return otpMessage;
                         response.put("message", otpMessage);
                         response.put("narration", "Customer not Found");
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                secretKey), HttpStatus.OK);*/
                     }
                 }
             }
@@ -1266,8 +1365,10 @@ public class ApiRequestController {
         }
         LOGGER.info(otpMessage);
         //return otpMessage;
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+        /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                secretKey), HttpStatus.OK);*/
     }
 
     /**
@@ -1278,9 +1379,13 @@ public class ApiRequestController {
      * @throws Exception
      */
     @RequestMapping(value = "/confirmOtp", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> confirmOtp(@RequestBody String payload, HttpServletRequest servletRequest) throws Exception {
+    public ResponseEntity<?> confirmOtp(@RequestBody String payload, HttpServletRequest servletRequest,
+                                        HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = servletRequest.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1328,6 +1433,8 @@ public class ApiRequestController {
         LOGGER.info("CONFIRM_OTP PAYLOAD: OTP :: {}, CUSTOMER_ID :: {}", otpString, idNumber);
 
         Map<String, String> response = new HashMap<>();
+
+        //Todo: Generate a new access token if it is about to expire
 
         try {
             int otp = Integer.parseInt(otpString);
@@ -1381,8 +1488,10 @@ public class ApiRequestController {
                         LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
                     }
 
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                            secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                            secretKey), HttpStatus.OK);*/
                 }
                 else {
 //                    int otpRetriesLeft = updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
@@ -1396,8 +1505,10 @@ public class ApiRequestController {
                     String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientID), "otpExpired",
                             "Sorry, OTP has expired. Please Initiate a new request");
                     response.put("narration", errorNarration);
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                            secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                            secretKey), HttpStatus.OK);*/
                 }
             }
             else {
@@ -1434,8 +1545,10 @@ public class ApiRequestController {
                 response.put("narration", errorNarration);
                 LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
 
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                        secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        secretKey), HttpStatus.OK);*/
             }
         }
         catch (Exception e) {
@@ -1448,8 +1561,10 @@ public class ApiRequestController {
             String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId),
                     "otpAuthFailed", "Sorry, OTP Authentication failed. Please Try again later");
             response.put("narration", errorNarration);
-            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    secretKey), HttpStatus.OK);*/
         }
     }
 
@@ -1457,9 +1572,13 @@ public class ApiRequestController {
      * Lock customer's accounts as a security measure
      */
     @RequestMapping(value = "/lockaccount", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> lockAccount(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> lockAccount(@RequestBody String payload, HttpServletRequest request,
+                                         HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1493,6 +1612,8 @@ public class ApiRequestController {
         String accountNumber = requestMap.get("accountNumber");
         String idNumber = requestMap.get("idNumber");
 
+        //Todo: Generate a new access token if it is about to expire
+
         try {
             Optional<CbsResponseMapper> optionalResponseDetails = Optional.ofNullable(cbsService.lockCustomerAccount(accountNumber,idNumber, requestMap.get("clientId")));
             if (optionalResponseDetails.isPresent()) {
@@ -1502,24 +1623,35 @@ public class ApiRequestController {
                 LOGGER.info(" ---------------- Error on Lock Account ---------------- ");
                 error.setMessage("Lock Account Failed");
                 error.setNarration("Error Occurred while trying to Lock Account");
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.EXPECTATION_FAILED);
+                return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error),
+                        secretKey), HttpStatus.EXPECTATION_FAILED);*/
             }
 
-            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(cbsResponseMapper), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(cbsResponseMapper), secretKey));
+            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(cbsResponseMapper), secretKey), HttpStatus.OK);
         } catch (Exception e) {
             LOGGER.error("LOCK ACCOUNT EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.EXPECTATION_FAILED);
+        return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.EXPECTATION_FAILED);
     }
 
     /**
      * trying to authenticate the agent using their phone number and pin
      */
     @RequestMapping(value = "/pinauthenticationnew", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> authenticateWithPhoneAndPinNew(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> authenticateWithPhoneAndPinNew(@RequestBody String payload, HttpServletRequest request,
+                                                            HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1583,17 +1715,22 @@ public class ApiRequestController {
         //store the clientId to be used when fetching agency config messages.
         String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
 
+        //Todo: Generate a new access token if it is about to expire
+
         ApiResponse error = new ApiResponse();
         error.setMessage("Agent does not Exist!");
-        error.setNarration("Invalid Agent Phone Number or Pin.");
+        error.setNarration("Invalid Agent Phone Number or Pin."); //Todo: correct msg
         error.setSuccessStatus("01");
         SpAgentStores spAgentStore;
         ConfigurationResponseMapper configurationResponseMapper = new ConfigurationResponseMapper();
+
         try {
             SpStoreUsers agentStoreUser = crudTransactions.fetchAgentStoreUserDataWithMsiSdnAndPin(msisdn.trim(), pin.trim());
             if (agentStoreUser == null) {
                 LOGGER.error(" ---------------- SPOTCASH AGENT USER VERIFICATION FAILED ---------------- ");
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
             }
             else {
                 configurationResponseMapper.setAgentStoreUsers(agentStoreUser);
@@ -1609,23 +1746,30 @@ public class ApiRequestController {
                         error.setMessage("Agent app version deprecated");
                         error.setSuccessStatus("01");
                         error.setNarration(errorNarration);
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
                     }
                     else {
                         LOGGER.info(" ---------------- AGENT STORE SUCCESSFUL LOGIN ---------------- ");
                         spAgentStore.setContactMsisdn(agentStoreUser.getContactMsisdn());
                         spAgentStore.setContactName(agentStoreUser.getContactName());
-                            configurationResponseMapper.setAgentStores(spAgentStore);
-                        return new ResponseEntity<>(Crypt.encrypt(
+                        configurationResponseMapper.setAgentStores(spAgentStore);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(configurationResponseMapper), secretKey));
+
+                        /*return new ResponseEntity<>(Crypt.encrypt(
                                 new ObjectMapper().writeValueAsString(configurationResponseMapper),
-                                secretKey), HttpStatus.OK);
+                                secretKey), HttpStatus.OK);*/
                     }
                 } else {
                     LOGGER.error(" ---------------- AGENT STORE CONFIGURATION MISSING ---------------- ");
                     error.setMessage("Agent Store Details for Logged In User does not Exist!");
                     error.setNarration("Invalid Agent.");
                     error.setSuccessStatus("01");
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
                 }
             }
         }
@@ -1635,16 +1779,22 @@ public class ApiRequestController {
             error.setNarration("An error occurred during authentication");
             error.setSuccessStatus("01");
         }
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
     }
 
     /**
      * @return Validating the customer's pin before processing any transaction.
      */
     @RequestMapping(value = "/isPinCorrect", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> isPinCorrect(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> isPinCorrect(@RequestBody String payload, HttpServletRequest request,
+                                          HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1694,6 +1844,8 @@ public class ApiRequestController {
         response.setNarration("WRONG PIN");
         response.setSuccessStatus("01");
 
+        //Todo: Generate a new access token if it is about to expire
+
         if(clientid != null){
             try {
                 Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerByPin(pin, nationalId,clientid));
@@ -1701,7 +1853,9 @@ public class ApiRequestController {
                     LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
                     response.setSuccessStatus("00");
                     //response.setMessage("PIN CORRECT");
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                 }
                 else {
                     LOGGER.info("getting pin from secondary connection");
@@ -1710,12 +1864,16 @@ public class ApiRequestController {
                         LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
                         response.setSuccessStatus("00");
                         //response.setMessage("PIN CORRECT");
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                     }
                     else{
                         LOGGER.info("...............CUSTOMER ENTERED THE WRONG PIN NUMBER...............");
                         response.setSuccessStatus("01");
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                     }
                 }
             } catch (Exception e) {
@@ -1730,7 +1888,9 @@ public class ApiRequestController {
                     LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
                     //response.setMessage("PIN CORRIspinCorrectECT");
                     response.setSuccessStatus("00");
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                 }
                 else {
                     LOGGER.info("getting pin from secondary connection");
@@ -1739,13 +1899,17 @@ public class ApiRequestController {
                         LOGGER.info("..............PIN VERIFICATION SUCCESSFUL...............");
                         //response.setMessage("PIN CORRECT");
                         response.setSuccessStatus("00");
-                        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
                     }
                     else{
                         LOGGER.info("...............CUSTOMER ENTERED THE WRONG PIN NUMBER...............");
                         response.setSuccessStatus("01");
-                        return new ResponseEntity<>(Crypt.encrypt(
-                                new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        /*return new ResponseEntity<>(Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);*/
                     }
                 }
             } catch (Exception e) {
@@ -1753,16 +1917,22 @@ public class ApiRequestController {
                 e.printStackTrace();
             }
         }
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
     }
 
     /**
      * Fetching the customer's accounts from the Core Banking System.
      */
     @RequestMapping(value = "/accounts", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> getSpCustomerAccounts(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> getSpCustomerAccounts(@RequestBody String payload, HttpServletRequest request,
+                                                   HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1812,6 +1982,8 @@ public class ApiRequestController {
         String clientId = requestMap.get("clientId");
         String idNumber = requestMap.get("idNumber");
 
+        //Todo: Generate a new access token if it is about to expire
+
         try {
             CbsAccountsResponseMapper accountsResponseMapper;
             Optional<CbsAccountsResponseMapper> optionalCustomerAccounts = Optional.ofNullable(
@@ -1819,8 +1991,10 @@ public class ApiRequestController {
             if (optionalCustomerAccounts.isPresent()) {
                 accountsResponseMapper = optionalCustomerAccounts.get();
             }else {
-                return new ResponseEntity<>(Crypt.encrypt
-                        (new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt
+                        (new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
             }
 
             LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
@@ -1834,14 +2008,20 @@ public class ApiRequestController {
                 LOGGER.info(" ---------------- CBS RESPONSE FAIL ---------------- ");
                 error.setSuccessStatus("01");
                 error.setNarration(accountsResponseMapper.getErrorString());
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
             }
-            return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey));
+            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
         } catch (Exception e) {
             LOGGER.error("FETCHING ACCOUNTS EXCEPTION CAUGHT " + e.getMessage());
             e.printStackTrace();
         }
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
     }
 
 
@@ -1849,9 +2029,13 @@ public class ApiRequestController {
      * Fetching the customer's accounts for local verification
      */
     @RequestMapping(value = "/verifyaccount", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> verifyAccountDetails(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> verifyAccountDetails(@RequestBody String payload, HttpServletRequest request,
+                                                  HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1900,6 +2084,8 @@ public class ApiRequestController {
         error.setSuccessStatus("01");
         error.setNarration(errorNarration);
 
+        //Todo: Generate a new access token if it is about to expire
+
         ValidateAccountResponseMapper accountsResponseMapper;
         try {
             Optional<ValidateAccountResponseMapper> optionalAccountDetails = Optional.ofNullable(
@@ -1908,31 +2094,43 @@ public class ApiRequestController {
                 accountsResponseMapper = optionalAccountDetails.get();
                 if (accountsResponseMapper.getResponseCode() == null) {
                     LOGGER.info(" ---------------- Error on Validate Account ---------------- ");
-                    return new ResponseEntity<>(Crypt.encrypt(
-                            new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                    /*return new ResponseEntity<>(Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
                 }
             }
             else {
-                return new ResponseEntity<>(Crypt.encrypt(
-                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
             }
 
-            return new ResponseEntity<>(Crypt.encrypt(
-                    new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey));
+            /*return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);*/
         } catch (Exception e) {
             LOGGER.error("VERIFY ACCOUNT EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
     }
 
     /**
      * Fetching the agent's transactions Z-Report from the Core Banking System.
      */
     @RequestMapping(value = "/transactions", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> getTransactions(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> getTransactions(@RequestBody String payload, HttpServletRequest request,
+                                             HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -1990,6 +2188,8 @@ public class ApiRequestController {
                 tokenKey.getDataKey());
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         String clientId = requestMap.get("clientId");
+
+        //Todo: Generate a new access token if it is about to expire
 
         LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
         try {
@@ -2035,28 +2235,38 @@ public class ApiRequestController {
             if (optionalTransactions.isPresent()) {
                 transactionsResponseMapper = optionalTransactions.get();
             } else {
-                return new ResponseEntity<>(Crypt.encrypt(
-                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
             }
             LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
             LOGGER.info("transactionsResponseMapper " + transactionsResponseMapper);
-            return new ResponseEntity<>(Crypt.encrypt(
-                    new ObjectMapper().writeValueAsString(transactionsResponseMapper), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(transactionsResponseMapper), secretKey));
+            /*return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(transactionsResponseMapper), secretKey), HttpStatus.OK);*/
         } catch (Exception e) {
             LOGGER.error("FETCH Z-REPORT EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
-        return new ResponseEntity<>(Crypt.encrypt(
-                new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+        /*return new ResponseEntity<>(Crypt.encrypt(
+                new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
     }
 
     /**
      * Registering a new member
      */
     @RequestMapping(value = "/register", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> registerNewMember(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> registerNewMember(@RequestBody String payload, HttpServletRequest request,
+                                               HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -2114,6 +2324,8 @@ public class ApiRequestController {
                 tokenKey.getDataKey());
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
 
+        //Todo: Generate a new access token if it is about to expire
+
         ApiResponse error = new ApiResponse();
         error.setSuccessStatus("01");
         error.setNarration("Customer registration Failed");
@@ -2123,16 +2335,22 @@ public class ApiRequestController {
             if (member == null) {
                 LOGGER.error(" ---------------- Error on registration ---------------- ");
                 error.setNarration("Invalid response from CBS");
-                return new ResponseEntity<>(Crypt.encrypt(
-                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+                /*return new ResponseEntity<>(Crypt.encrypt(
+                        new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
             }
-            return new ResponseEntity<>(Crypt.encrypt(
-                    new ObjectMapper().writeValueAsString(member), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(member), secretKey));
+            /*return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(member), secretKey), HttpStatus.OK);*/
         } catch (Exception ex) {
             LOGGER.error("Error occurred during registration {}", ex.getMessage(), ex);
             ex.printStackTrace();
-            return new ResponseEntity<>(Crypt.encrypt(
-                    new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
+            /*return new ResponseEntity<>(Crypt.encrypt(
+                    new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
         }
     }
 
@@ -2141,9 +2359,13 @@ public class ApiRequestController {
      * @return String
      */
     @PostMapping(value = "/resetPin", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> resetPin(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> resetPin(@RequestBody String payload, HttpServletRequest request,
+                                      HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -2205,20 +2427,24 @@ public class ApiRequestController {
         response.setSuccessStatus("01");
         response.setNarration("Pin reset Failed");
 
+        //Todo: Generate a new access token if it is about to expire
+
         try {
             String resetPin = crudTransactions.resetAgentStorePin(requestMap.get("msisdn").trim());
             LOGGER.info("Reset Pin Result: " + resetPin);
             if (resetPin == null) {
                 LOGGER.error(" ---------------- SPOTCASH AGENT RESET PIN FAILED---------------- ");
                 String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+                //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
             }
 
             response.setSuccessStatus("00");
             response.setNarration("Pin reset is successful");
             String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
 
-            return ResponseEntity.status(200).body(encryptedResponse);
+            return ResponseEntity.status(200).headers(responseHeaders).body(encryptedResponse);
         } catch (Exception e) {
             LOGGER.error("RESET PIN EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
@@ -2227,7 +2453,9 @@ public class ApiRequestController {
         }
 
         String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-        return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+        //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
     }
 
     /**
@@ -2236,9 +2464,13 @@ public class ApiRequestController {
      * @Co-author Polycarp
      */
     @RequestMapping(value = "/nmAccounts", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> getNonMemberAccounts(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> getNonMemberAccounts(@RequestBody String payload, HttpServletRequest request,
+                                                  HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -2282,6 +2514,9 @@ public class ApiRequestController {
         ApiResponse error = new ApiResponse();
         error.setSuccessStatus("01");
         error.setNarration("Invalid Response from CBS");
+
+        //Todo: Generate a new access token if it is about to expire
+
         CbsNonMemberAccountsResponseMapper nmaccountsResponseMapper;
         try {
             Optional<CbsNonMemberAccountsResponseMapper> optionalnonMemberAccounts =
@@ -2295,7 +2530,9 @@ public class ApiRequestController {
             }
             else {
                 String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
-                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+                //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
             }
             LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
             LOGGER.info("nm accounts ResponseMapper " + nmaccountsResponseMapper);
@@ -2306,10 +2543,14 @@ public class ApiRequestController {
                 error.setSuccessStatus("01");
                 error.setNarration(nmaccountsResponseMapper.getErrorString());
                 String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
-                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+                //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
             }
             String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(nmaccountsResponseMapper), secretKey);
-            return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+            //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
         } catch (Exception e) {
             LOGGER.error("NON MEMBER ACCOUNTS EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
@@ -2317,17 +2558,23 @@ public class ApiRequestController {
             error.setNarration("Error Fetching accounts");
         }
         String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey);
-        return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+        //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
     }
 
     /**
      * Agent Pin change request
      */
     @PostMapping(value = "/pinChange", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> agentPinChangeRequest(@RequestBody String payload, HttpServletRequest request) throws Exception {
+    public ResponseEntity<?> agentPinChangeRequest(@RequestBody String payload, HttpServletRequest request,
+                                                   HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
         LOGGER.info("Change Pin Transaction");
         // Fetch dataKey from the DB using the received token
-        String token = request.getHeader("WatchDog").split(" ")[1];
+        String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
@@ -2387,6 +2634,8 @@ public class ApiRequestController {
         String msisdn = requestMap.get("msisdn");
         String pin = requestMap.get("newPin");
 
+        //Todo: Generate a new access token if it is about to expire
+
         //ArrayList<Map<String, Object>> myList = new ArrayList<>();
         //myList.add(transactionService.failedSpTransaction(900));
         HashMap<String, Object> response = transactionService.failedSpTransaction(900);
@@ -2395,17 +2644,21 @@ public class ApiRequestController {
             ArrayList<Map<String, Object>> respResult = crudTransactions.updateAgentStorePin(msisdn.trim(), pin.trim());
             if (respResult.size() == 0) {
                 LOGGER.error(" ---------------- SPOTCASH AGENT STORE PIN CHANGE FAILED ---------------- ");
-                return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+                //return new ResponseEntity<>(encryptedResponse, HttpStatus.OK);
             }
 
             String encryptedResult = Crypt.encrypt(new ObjectMapper().writeValueAsString(respResult.get(0)), secretKey);
-            return ResponseEntity.status(200).body(encryptedResult);
+            return ResponseEntity.status(200).headers(responseHeaders).body(encryptedResult);
         } catch (Exception e) {
             LOGGER.error("PIN CHANGE EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
 
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+        //return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
 }

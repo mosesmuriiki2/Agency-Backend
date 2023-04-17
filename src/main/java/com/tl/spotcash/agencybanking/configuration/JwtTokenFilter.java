@@ -1,12 +1,22 @@
 package com.tl.spotcash.agencybanking.configuration;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tl.spotcash.agencybanking.controller.api.ApiRequestController;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
+import com.tl.spotcash.agencybanking.entity.SpTokenKey;
+import com.tl.spotcash.agencybanking.enums.ResponseCodes;
 import com.tl.spotcash.agencybanking.enums.StoreUser;
+import com.tl.spotcash.agencybanking.service.TransactionService;
 import com.tl.spotcash.agencybanking.utils.Crypt;
 import com.tl.spotcash.agencybanking.utils.JwtTokenUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,18 +30,25 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.math.BigInteger;
+import java.util.Date;
+import java.util.Objects;
 
 @Component
 public class JwtTokenFilter extends OncePerRequestFilter {
+    private final JwtTokenUtil jwtUtil;
+    private final CrudTransactionController crudTransactions;
+    private final Environment environment;
+    private final TransactionService transactionService;
+    private static final Logger LOGGER = LoggerFactory.getLogger(JwtTokenFilter.class);
 
-    @Autowired
-    private JwtTokenUtil jwtUtil;
-
-    @Autowired
-    CrudTransactionController crudTransactions;
-
-    @Autowired
-    Environment environment;
+    public JwtTokenFilter(JwtTokenUtil jwtUtil, CrudTransactionController crudTransactions,
+                          Environment environment, TransactionService transactionService) {
+        this.jwtUtil = jwtUtil;
+        this.crudTransactions = crudTransactions;
+        this.environment = environment;
+        this.transactionService = transactionService;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
@@ -42,9 +59,62 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
         String token = getAccessToken(request);
 
+        //Get the token headers from the request and add them to the response
+        response.setHeader("WatchDog", request.getHeader("WatchDog"));
+        response.setHeader("Refresh-Token", request.getHeader("Refresh-Token"));
+
         if (!jwtUtil.validateAccessToken(token)) {
-            filterChain.doFilter(request, response);
-            return;
+            //If the refresh-Token is still valid generate a new Token
+            String refreshToken = getRefreshToken(request);
+            if(jwtUtil.validateAccessToken(refreshToken)){
+                try {
+                    //First check if the Token wasn't invalidated from the DB
+                    SpTokenKey spToken = crudTransactions.fetchTokenAndKeyWithToken(token);
+                    if(Objects.equals(spToken.getValidToken(), BigInteger.ONE)){
+                        //NOTE: Reuse the secretKey of the expired token inorder to be able,
+                        // to decrypt the body of the request as it was encrypted using that secretKey
+                        String secretKey =  spToken.getDataKey();
+
+                        String agentId = jwtUtil.getClaim(refreshToken, StoreUser.AGENT_ID.getValue());
+                        String storeUserId = jwtUtil.getClaim(refreshToken, StoreUser.STORE_USER_ID.getValue());
+                        SpStoreUsers storeUser = crudTransactions.fetchStoreUserWithId(storeUserId);
+
+                        // Update the token with the new generated token
+                        token = jwtUtil.generateAccessToken(storeUser, agentId, secretKey);
+
+                        //Generate a Refresh-Token
+                        String newRefreshToken = jwtUtil.generateRefreshToken(storeUser, agentId);
+
+                        //Save the new token to the DB
+                        SpTokenKey spTokenKey = new SpTokenKey();
+                        spTokenKey.setStoreUserId(storeUser.getStoreUserId());
+                        spTokenKey.setJwtToken(token);
+                        spTokenKey.setDataKey(secretKey);
+                        spTokenKey.setValidToken(BigInteger.ONE);
+                        spTokenKey.setRequestTime(new Date(System.currentTimeMillis()));
+                        crudTransactions.saveUpdateTokenAndKey(spTokenKey);
+
+                        //Update the token response headers with the updated tokens
+                        response.setHeader("WatchDog", "Bearer " + token);
+                        response.setHeader("Refresh-Token", "Bearer " + newRefreshToken);
+                        LOGGER.info("A NEW JWT HAS BEEN CREATED!");
+                    }
+                    else{
+                        // The token was invalidated from the DB
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
+                }
+                catch (Exception e) {
+                    LOGGER.error("ERROR GENERATING A NEW JWT :: {}", e.getMessage());
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+            }
+            else {
+                filterChain.doFilter(request, response);
+                return;
+            }
         }
 
         setAuthenticationContext(token, request);
