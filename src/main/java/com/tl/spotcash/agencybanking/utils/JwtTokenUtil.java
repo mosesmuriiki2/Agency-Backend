@@ -4,15 +4,15 @@ import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
 import com.tl.spotcash.agencybanking.enums.StoreUser;
 import com.tl.spotcash.agencybanking.service.WorkingHoursService;
 import io.jsonwebtoken.*;
-import org.json.JSONException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
+import javax.servlet.http.HttpServletResponse;
 import java.util.Date;
 import java.util.HashMap;
 
@@ -63,13 +63,13 @@ public class JwtTokenUtil {
                 .compact();
     }
 
-    public String generateRefreshToken(SpStoreUsers storeUser, String agentId) {
+    public String generateRefreshToken(SpStoreUsers storeUser, String agentId) throws Exception {
         HashMap<String, Object> claims = new HashMap<>();
-        claims.put(StoreUser.STORE_USER_ID.getValue(), String.valueOf(storeUser.getStoreUserId()));
-        //claims.put(StoreUser.AGENT_STORE_ID.getValue(), String.valueOf(storeUser.getAgentStoreId()));
+        String storeUserId = Crypt.encrypt(String.valueOf(storeUser.getStoreUserId()), SECRET_KEY);
+        agentId = Crypt.encrypt(agentId, SECRET_KEY);
+
+        claims.put(StoreUser.STORE_USER_ID.getValue(), storeUserId);
         claims.put(StoreUser.AGENT_ID.getValue(), agentId);
-        //claims.put(StoreUser.CLIENT_ID.getValue(), String.valueOf(storeUser.getClientId()));
-        claims.put(StoreUser.CONTACT_MSISDN.getValue(), String.valueOf(storeUser.getContactMsisdn()));
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -117,4 +117,39 @@ public class JwtTokenUtil {
                 SECRET_KEY);
     }
 
+    public boolean HasTokenExpired(String token){
+        try {
+            Claims claims = Jwts.parser().setSigningKey(SECRET_KEY).parseClaimsJws(token).getBody();
+            long expireTime = claims.getExpiration().getTime();
+            long currentTime = new Date().getTime();
+            long timeToExpiry = expireTime - currentTime;
+
+            //2 min leeway
+            return timeToExpiry <= 120000;
+
+        } catch (ExpiredJwtException ex) {
+            LOGGER.error("JWT expired", ex.getMessage());
+        } catch (IllegalArgumentException ex) {
+            LOGGER.error("Token is null, empty or only whitespace", ex.getMessage());
+        } catch (MalformedJwtException ex) {
+            LOGGER.error("JWT is invalid", ex);
+        } catch (UnsupportedJwtException ex) {
+            LOGGER.error("JWT is not supported", ex);
+        } catch (SignatureException ex) {
+            LOGGER.error("Signature validation failed");
+        }
+
+        return true;
+    }
+
+    public HttpHeaders getUpdatedTokenHeaders(HttpServletResponse response) {
+        HttpHeaders headers = new HttpHeaders();
+        String accessToken = response.getHeader("WatchDog");
+        String refreshToken = response.getHeader("Refresh-Token");
+
+        if(accessToken != null) headers.add("WatchDog", accessToken);
+        if(refreshToken != null) headers.add("Refresh-Token", refreshToken);
+
+        return headers;
+    }
 }

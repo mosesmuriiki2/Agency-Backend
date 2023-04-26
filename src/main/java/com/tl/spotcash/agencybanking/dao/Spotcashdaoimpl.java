@@ -1300,6 +1300,7 @@ public class Spotcashdaoimpl {
                 agencyOtpLog.setClientId(clientId);
                 agencyOtpLog.setNationalId(nationalId);
                 databaseCrudService.save(agencyOtpLog);
+
             } else {
                 LOGGER.info("Otp Log found, updating otp ans clientId :: {}, clientId :: {} to otpLog", msisdn, clientId);
                 SpAgencyOtpLog agencyOtpLog = otpLogs.get(0);
@@ -1433,14 +1434,17 @@ public class Spotcashdaoimpl {
                 SpAgencyBlacklist agencyBlacklist = null;
                 boolean blacklistForClientIdAlreadyExists = blacklistList.stream().anyMatch(blacklist -> blacklist.getClientId().equals(clientId));
                 if(!blacklistForClientIdAlreadyExists) {
+                    Timestamp currentTime = Timestamp.from(Instant.now());
                     LOGGER.info("Adding msisdn :: {}, clientId :: {}, storeUserId :: {} to blacklist", msisdn, clientId, storeUserId);
                     agencyBlacklist = new SpAgencyBlacklist();
                     agencyBlacklist.setMsisdn(msisdn);
                     agencyBlacklist.setClientId(clientId);
-                    agencyBlacklist.setDateCreated(Timestamp.from(Instant.now()));
+                    agencyBlacklist.setDateCreated(currentTime);
                     agencyBlacklist.setIpAddress(ipAddress);
                     agencyBlacklist.setStoreUserId(storeUserId);
                     databaseCrudService.save(agencyBlacklist);
+                    //Archive the blacklist record
+                    databaseCrudService.save(new SpAgencyBlacklistArchive(msisdn, currentTime, ipAddress, clientId, storeUserId));
 
                     boolean isGloballyBlacklisted = blacklistList.stream().anyMatch(blacklist -> blacklist.getClientId().equals(0L));
                     if(!isGloballyBlacklisted) {
@@ -1450,13 +1454,12 @@ public class Spotcashdaoimpl {
                         } else {
                             LOGGER.debug("This msisdn has been blacklisted {} times...", blacklistList.size());
                         }
-                    } else {
-                        LOGGER.debug("This msisdn has already been blacklisted globally...");
                     }
-                } else {
-                    LOGGER.info("This msisdn has already been blacklisted for this clientId...");
+                    else {LOGGER.debug("This msisdn has already been blacklisted globally...");}
                 }
+                else {LOGGER.info("This msisdn has already been blacklisted for this clientId...");}
             } else {
+                Timestamp currentTime = Timestamp.from(Instant.now());
                 LOGGER.info("Msisdn not in blacklist, Adding msisdn :: {}, clientId :: {} to blacklist", msisdn, clientId);
                 SpAgencyBlacklist agencyBlacklist = new SpAgencyBlacklist();
                 agencyBlacklist.setMsisdn(msisdn);
@@ -1465,13 +1468,15 @@ public class Spotcashdaoimpl {
                 agencyBlacklist.setIpAddress(ipAddress);
                 agencyBlacklist.setStoreUserId(storeUserId);
                 databaseCrudService.save(agencyBlacklist);
+                //Archive the blacklist record
+                databaseCrudService.save(new SpAgencyBlacklistArchive(msisdn, currentTime, ipAddress, clientId, storeUserId));
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    public void blacklistStoreUserId(String storeUserId, String ipAddress) {
+    public void blacklistStoreUserId(String storeUserId, String ipAddress, long clientId, String msisdn) {
         try {
             LOGGER.info("CHECKING IF ALREADY IN BLACKLIST - STORE_USER_ID :: {} TO BLACKLIST", storeUserId);
             Map<String, Object> params = new HashMap<>();
@@ -1482,12 +1487,16 @@ public class Spotcashdaoimpl {
                 Timestamp dateBlacklisted = storeUserBlacklistEntry.getDateCreated();
                 LOGGER.info("STORE USER WITH STORE_USER_ID :: {}, ALREADY BLACKLISTED  on DATE :: {}, IP_ADDRESS :: {}", storeUserId, dateBlacklisted, storeUserBlacklistEntry.getIpAddress());
             } else {
+                Timestamp currentTime = Timestamp.from(Instant.now());
                 LOGGER.info("StoreUserId not in blacklist, Adding storeUserId :: {}, to blacklist", storeUserId);
                 SpStoreUserBlacklist storeUserBlacklist = new SpStoreUserBlacklist();
                 storeUserBlacklist.setStoreUserId(Long.parseLong(storeUserId));
-                storeUserBlacklist.setDateCreated(Timestamp.from(Instant.now()));
+                storeUserBlacklist.setDateCreated(currentTime);
                 storeUserBlacklist.setIpAddress(ipAddress);
                 databaseCrudService.save(storeUserBlacklist);
+                //Archive the blacklist entry
+                databaseCrudService.save(new SpStoreUserBlacklistArchive(
+                        Long.parseLong(storeUserId.trim()), currentTime, ipAddress, clientId, msisdn));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -1570,8 +1579,8 @@ public class Spotcashdaoimpl {
                 String agentId = String.valueOf(agentStore.getAgentId());
 
                 // Checks if the agentStore is active.
-                if(!agentStore.getIntrash().equals("NO") || Objects.equals(agentStore.getActiveStatus(), BigInteger.ZERO)){
-                    String msgLog = !agentStore.getIntrash().equals("NO")
+                if(!agentStore.getIntrash().trim().equalsIgnoreCase("NO") || Objects.equals(agentStore.getActiveStatus(), BigInteger.ZERO)){
+                    String msgLog = !agentStore.getIntrash().trim().equalsIgnoreCase("NO")
                             ? "THE AGENT_STORE :: " + agentStoreName + ", AGENT_ID :: "+ agentId + "IS IN TRASH/DELETED!"
                             : "THE AGENT_ID  :: " + agentId + ", AGENT_STORE :: "
                                 + agentStoreName + " HAS ACTIVE_STATUS " + agentStore.getActiveStatus();
@@ -1818,6 +1827,79 @@ public class Spotcashdaoimpl {
         try{
             databaseCrudService.executeNativeQuery("Update SP_CUSTOMERS set OTP_RETRIES = '0' "
                     + " where NATIONAL_ID = '" + nationalId + "' and CLIENT_ID = '" + clientId +"'", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
+
+    public BigDecimal getMaximumDailyAmount(String clientId, String msisdn, String serviceId) {
+        String querry  = " ";
+        if(serviceId.equalsIgnoreCase("706") || serviceId.equalsIgnoreCase("756")) {
+            querry = "select nvl(sum(amount), 0) as amount from sp_trans_temp_table where (substr(msisdn,-9,9) = substr('" + msisdn + "',-9,9) or substr(source_msisdn,-9,9) = substr('" + msisdn + "',9,9) )\n"
+                    + "    and to_char(request_time,'DD-MM-YYYY') = to_char(sysdate, 'DD-MM-YYYY') and trx_status<=4 and resp_code='00' and client_id = "
+                    + clientId + " and service_id  in (706,756)  and accesschannel_id = 5";
+        }else{
+            querry = "select nvl(sum(amount), 0) as amount from sp_trans_temp_table where (substr(msisdn,-9,9) = substr('" + msisdn + "',-9,9) or substr(source_msisdn,-9,9) = substr('" + msisdn + "',9,9) )\n"
+                    + "    and to_char(request_time,'DD-MM-YYYY') = to_char(sysdate, 'DD-MM-YYYY') and trx_status<=4 and resp_code='00' and client_id = "
+                    + clientId + " and service_id = " + serviceId + " and accesschannel_id = 5";
+        }
+        LOGGER.info("------------ GETTING MAXIMUM DAILY ALLOWABLE AMOUNT QUERRY AS " + querry + " ---------------");
+        List<Object> spTransTemp = databaseCrudService.fetchWithNativeQuery(querry, Collections.EMPTY_MAP, 0, 1000);
+        LOGGER.info(" ---------- FETCHING MAXIMUM DAILY AMOUNT RESPONSE AS " + spTransTemp.get(0) + " FOR CLIENT ID "
+                + clientId + " SERVICE ID " + serviceId + " MSISDN " + msisdn + " ------- ");
+        return BigDecimal.valueOf(Long.parseLong(String.valueOf(spTransTemp.get(0))));
+    }
+
+    public boolean isServiceChargeable(String serviceCode) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("serviceCode", serviceCode);
+        List<SpServices> spServices = databaseCrudService.fetchWithNamedQuery(
+                "SpServices.findByServiceCode", params);
+        SpServices spService = spServices.isEmpty() ? null : spServices.get(0);
+        if (spService == null) return false;
+        else {
+            return Objects.equals(spService.getIsAmntChargeable(), BigInteger.ONE);
+        }
+    }
+
+    public void resetStoreUserPinRetry(String msisdn) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '0' "
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '" +retryCount
+                    + "' where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+
+        }
+    }
+
+    public void updateStoreUserDeactivationCount(String msisdn, String retryCount) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set DEACTIVATION_COUNT = '" +retryCount
+                    + "' where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
+
+        }catch(Exception e){
+            LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());
+        }
+    }
+
+    public void resetStoreUserDeactivationCount(String msisdn) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set DEACTIVATION_COUNT = '0' "
+                    + " where CONTACT_MSISDN = '" + msisdn + "' ", Collections.EMPTY_MAP);
 
         }catch(Exception e){
             LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());

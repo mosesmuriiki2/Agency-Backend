@@ -4,6 +4,7 @@ import com.tl.spotcash.agencybanking.dao.Spotcashdaoimpl;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
 import com.tl.spotcash.agencybanking.service.ErrorMessageService;
+import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -919,9 +920,9 @@ public class CrudTransactionController {
         }
     }
 
-    public void blacklistStoreUserId(String storeUserId, String ipAddress) {
+    public void blacklistStoreUserId(String storeUserId, String ipAddress, long clientId, String msisdn) {
         try  {
-            new Spotcashdaoimpl(environment, crudService).blacklistStoreUserId(storeUserId, ipAddress);
+            new Spotcashdaoimpl(environment, crudService).blacklistStoreUserId(storeUserId, ipAddress, clientId, msisdn);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -1105,6 +1106,63 @@ public class CrudTransactionController {
             new Spotcashdaoimpl(environment, crudService).resetCustomerRetryCount(nationalId, clientId);
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    public BigDecimal getMaximumDailyAmount(String clientId, String msisdn, String serviceCode){
+        try  {
+            Class serviceMappingsClass = SpotcashserviceMap.class;
+            String xip_service_id = (String) serviceMappingsClass.getMethod("get" + serviceCode)
+                    .invoke(serviceMappingsClass.newInstance());
+            return new Spotcashdaoimpl(environment, crudService).getMaximumDailyAmount(clientId, msisdn, xip_service_id);
+        } catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.error("ERROR OCCURRED FETCHING MAXIMUM ALLOWED DAILY TRANSACTION FOR " + msisdn + " OF CLIENT ID "
+                    + clientId + " FOR SERVICE ID " + serviceCode + "  >> " + e.getLocalizedMessage());
+            return BigDecimal.ZERO;
+        }
+    }
+
+    public boolean isServiceChargeable(String serviceCode) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).isServiceChargeable(serviceCode);
+        } catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.error("ERROR OCCURRED ON CHECKING IF THE SERVICE:'{}' IS  CHARGEABLE. ERROR :: {} ",
+                    serviceCode, e.getMessage());
+            return false;
+        }
+    }
+
+    public void resetStoreUserPinRetry(String msisdn){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserPinRetry(msisdn);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount){
+        try {
+            new Spotcashdaoimpl(environment, crudService).updateStoreUserPinRetry(msisdn, retryCount);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void updateStoreUserDeactivationCount(String msisdn, String retryCount){
+        try {
+            new Spotcashdaoimpl(environment, crudService).updateStoreUserDeactivationCount(msisdn, retryCount);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void resetStoreUserDeactivationCount(String msisdn){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserDeactivationCount(msisdn);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
         }
     }
 

@@ -34,7 +34,8 @@ import java.util.Date;
     @NamedQuery(name = "SpServices.findByServiceType", query = "SELECT s FROM SpServices s WHERE s.serviceType = :serviceType"),
     @NamedQuery(name = "SpServices.findByRequireApproval", query = "SELECT s FROM SpServices s WHERE s.requireApproval = :requireApproval"),
     @NamedQuery(name = "SpServices.findBySpCommAcId", query = "SELECT s FROM SpServices s WHERE s.spCommAcId = :spCommAcId"),
-    @NamedQuery(name = "SpServices.findByIsAmntChargeable", query = "SELECT s FROM SpServices s WHERE s.isAmntChargeable = :isAmntChargeable")})
+    @NamedQuery(name = "SpServices.findByIsAmntChargeable", query = "SELECT s FROM SpServices s WHERE s.isAmntChargeable = :isAmntChargeable"),
+    @NamedQuery(name = "SpServices.findByServiceCode", query = "SELECT s FROM SpServices s WHERE s.serviceCode = :serviceCode")})
 public class SpServices implements Serializable {
 
     private static final long serialVersionUID = 1L;
