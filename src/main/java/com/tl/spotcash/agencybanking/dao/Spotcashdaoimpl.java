@@ -1907,5 +1907,13 @@ public class Spotcashdaoimpl {
         }
     }
 
+    public SpAgencyEncryptionKey fetchEncryptionKey(String deviceId, String clientId) {
+        LOGGER.info("FETCHING ENCRYPTION KEY FOR DEVICE_ID:{}, CLIENT_ID:{} :: ", deviceId, clientId);
+        List<SpAgencyEncryptionKey> encryptionKeys = databaseCrudService.fetchWithHibernateQuery("Select r from SpAgencyEncryptionKey r "
+                + "where deviceId= '" + deviceId + "' and clientId= '" +clientId +"'" , Collections.EMPTY_MAP);
+
+        return encryptionKeys.isEmpty() ? null : encryptionKeys.get(0);
+    }
+
 
 }

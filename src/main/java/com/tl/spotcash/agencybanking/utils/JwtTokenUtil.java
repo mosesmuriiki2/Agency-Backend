@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import javax.servlet.http.HttpServletResponse;
+import java.security.SecureRandom;
 import java.util.Date;
 import java.util.HashMap;
 
@@ -152,4 +153,19 @@ public class JwtTokenUtil {
 
         return headers;
     }
+
+    public String generateRandomKey(int length) {
+        final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+[]{}|;:,.<>?";
+        SecureRandom random = new SecureRandom();
+        StringBuilder key = new StringBuilder(length);
+
+        for (int i = 0; i < length; i++) {
+            int randomIndex = random.nextInt(CHARACTERS.length());
+            char randomChar = CHARACTERS.charAt(randomIndex);
+            key.append(randomChar);
+        }
+
+        return key.toString();
+    }
+
 }

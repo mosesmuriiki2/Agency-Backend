@@ -12,6 +12,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import java.math.BigInteger;
+import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.util.*;
 import java.util.concurrent.ConcurrentMap;
@@ -54,7 +55,7 @@ public class OtpService {
     //This method is used to push the opt number against Key. Rewrite the OTP if it exists
     //Using user id  as key
     public int generateOTP(String key) {
-        Random random = new Random();
+        SecureRandom random = new SecureRandom();
         int otp = 1000 + random.nextInt(9000);
         otpCache.put(key, otp);
         LOGGER.debug("*** OTP INITIALLY SAVED IN CACHE. OTP :: {} ***", otp);
@@ -86,10 +87,9 @@ public class OtpService {
     }
 
     public static String generatePin() {
-        Random random = new Random();
+        SecureRandom random = new SecureRandom();
         int pin_ = 1000 + random.nextInt(9000);
-        String pin = String.valueOf(pin_);
-        return pin;
+        return String.valueOf(pin_);
     }
 
     //This method is used to clear the OTP catched already

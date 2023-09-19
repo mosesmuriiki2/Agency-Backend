@@ -2,6 +2,7 @@ package com.tl.spotcash.agencybanking.controller.api;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.reflect.TypeToken;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.tl.spotcash.agencybanking.configuration.JwtTokenFilter;
@@ -14,6 +15,7 @@ import com.tl.spotcash.agencybanking.enums.ResponseCodes;
 import com.tl.spotcash.agencybanking.pojo.AuthRequest;
 import com.tl.spotcash.agencybanking.pojo.AuthResponse;
 import com.tl.spotcash.agencybanking.pojo.EncryptedData;
+import com.tl.spotcash.agencybanking.pojo.EncryptionKey;
 import com.tl.spotcash.agencybanking.repository.CrudService;
 import com.tl.spotcash.agencybanking.repository.GenericCrudService;
 import com.tl.spotcash.agencybanking.service.*;
@@ -39,6 +41,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
@@ -94,18 +97,37 @@ public class AuthApi {
     @PostMapping(value = "/deviceConfig", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> fetchDeviceConfiguration(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
-        String encryptedPayload = encryptedRequest.getData();
-        String decryptedPayload = Crypt.decrypt(
-                encryptedPayload.replace("\n", ""),
-                environment.getRequiredProperty("app.secretKey"));
-        HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
-        String clientId = requestMap.get("clientId");
+
+        String encryptionKey = "";
+        HashMap<String, String> requestMap = new HashMap<>();
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            String deviceId = encryptedRequest.getDeviceId();
+            String clientId = encryptedRequest.getClientId();
+
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        else{
+            //Support older APK which use a hardcoded encryption Key in the APP
+            String encryptedPayload = encryptedRequest.getData();
+            String decryptedPayload = Crypt.decrypt(
+                    encryptedPayload.replace("\n", ""),
+                    environment.getRequiredProperty("app.secretKey"));
+            requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+        }
+
+        String clientId = !requestMap.isEmpty() ? requestMap.get("clientId") : encryptedRequest.getClientId();
         //String serialNo = requestMap.get("serialNo");
         LOGGER.error("GETTING DEVICE CONFIGURATION ---------------- " + clientId);
         ApiResponse error = new ApiResponse();
         error.setMessage("Device Configuration does not Exist!");
         error.setNarration("Invalid Device.");
         ConfigurationResponseMapper configurationResponseMapper = new ConfigurationResponseMapper();
+
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         SpAgents spAgent;
         List<SpAgentAuthentication> agentAuthenticationList;
         try {
@@ -126,7 +148,7 @@ public class AuthApi {
                 LOGGER.info("Device configs successfully fetched.");
                 return new ResponseEntity<>(Crypt.encrypt(
                         new ObjectMapper().writeValueAsString(configurationResponseMapper),
-                        environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                        encryptionKey), HttpStatus.OK);
             }
             else {
                 LOGGER.error(" ---------------- AGENT CONFIGURATION MISSING ---------------- ");
@@ -137,23 +159,37 @@ public class AuthApi {
                 error.setNarration(errorNarration);
                 return new ResponseEntity<>(Crypt.encrypt(
                         new ObjectMapper().writeValueAsString(error),
-                        environment.getRequiredProperty("app.secretKey")), HttpStatus.EXPECTATION_FAILED);
+                        encryptionKey), HttpStatus.EXPECTATION_FAILED);
             }
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             LOGGER.error("DEVICE CONFIGURATION EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
         return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(configurationResponseMapper),
-                environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                encryptionKey), HttpStatus.OK);
     }
 
     @PostMapping(value = "/agentLogin", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> authenticateAgent(@RequestBody @Valid String payload, HttpServletRequest request) throws Exception {
         AuthResponse response = new AuthResponse();
 
-        String encryptedPayload = new JSONObject(payload).getString("data");
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
+
+        String encryptedPayload = encryptedRequest.getData(); //new JSONObject(payload).getString("data");
         String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""),
-                environment.getRequiredProperty("app.secretKey"));
+                encryptionKey);
         HashMap<String, String> requestMap = new ObjectMapper().readValue(requestParams, HashMap.class);
         //Decrypt msisdn and password from the payload
         String decodedMsisdn = requestMap.get("msisdn");
@@ -180,7 +216,7 @@ public class AuthApi {
                     response.setErrorNarration("Invalid Agent!");
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    environment.getRequiredProperty("app.secretKey")));
+                                    encryptionKey));
                 }
 
                 //Reset the pin retry count to 0 after successful authentication
@@ -198,7 +234,7 @@ public class AuthApi {
 
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    environment.getRequiredProperty("app.secretKey")));
+                                    encryptionKey));
                 }
 
                 Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
@@ -216,7 +252,7 @@ public class AuthApi {
                         response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                        environment.getRequiredProperty("app.secretKey")));
+                                        encryptionKey));
                     }
 
                     if (crudTransactions.fetchforceUpdateStatus(spAgentStore.getClientId()).equals("1")) {
@@ -230,7 +266,7 @@ public class AuthApi {
                         response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                        environment.getRequiredProperty("app.secretKey")));
+                                        encryptionKey));
 
                     }
                     else {
@@ -295,7 +331,7 @@ public class AuthApi {
 
                                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                                                 Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                                        environment.getRequiredProperty("app.secretKey")));
+                                                        encryptionKey));
                                     }
                                 }
 
@@ -307,7 +343,7 @@ public class AuthApi {
                                 response.setErrorNarration(errorNarration);
                                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                         .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                                environment.getRequiredProperty("app.secretKey")));
+                                                encryptionKey));
                             }
                         }
                     }
@@ -321,7 +357,7 @@ public class AuthApi {
                     response.setErrorNarration(errorNarration);
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    environment.getRequiredProperty("app.secretKey")));
+                                    encryptionKey));
                 }
 
                 BigInteger id = spAgentStore.getAgentId();
@@ -339,7 +375,7 @@ public class AuthApi {
                         response.setErrorNarration(errorNarration);
                         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                        environment.getRequiredProperty("app.secretKey")));
+                                        encryptionKey));
                     }
                 }
 
@@ -356,7 +392,7 @@ public class AuthApi {
 
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    environment.getRequiredProperty("app.secretKey")));
+                                    encryptionKey));
                 }
 
                 if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
@@ -372,7 +408,7 @@ public class AuthApi {
                     response.setErrorNarration(errorNarration);
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    environment.getRequiredProperty("app.secretKey")));
+                                    encryptionKey));
                 }
 
                 //Check if agent allows imsi-check and if true return imsi-check-interval
@@ -390,7 +426,7 @@ public class AuthApi {
                             response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                             response.setErrorNarration(errorNarration);
 
-                            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                         }
                         //No record in IMSI table, create one
                     } else if (daysPastImsiCheck == -1) { // First time calling imsiCheck
@@ -401,7 +437,7 @@ public class AuthApi {
                 if (requireOTP) {
                     response.setRequireOTP(requireOTP);
                     return ResponseEntity.ok().body(
-                            Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                            Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
                 String sec = transactionService.generateRandomString();
 
@@ -427,7 +463,7 @@ public class AuthApi {
                     LOGGER.error("Error Validating token and key: {}", ex.getLocalizedMessage());
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     response.setErrorNarration("");
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
                 LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
                 try {
@@ -455,9 +491,9 @@ public class AuthApi {
                     LOGGER.error("Error saving Location record: {}", ex.getLocalizedMessage());
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     response.setErrorNarration("");
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
-                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
             }
             else {
                 String errorNarration = errorMessageService.getErrorMessage(
@@ -510,7 +546,7 @@ public class AuthApi {
 
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                         Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                environment.getRequiredProperty("app.secretKey")));
+                                encryptionKey));
 
             }
 
@@ -522,7 +558,7 @@ public class AuthApi {
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(
                     new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey")));
+                    encryptionKey));
         }
         catch (InternalAuthenticationServiceException e) {
             //Handles an invalid phoneNumber
@@ -532,7 +568,7 @@ public class AuthApi {
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(
                     new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey")));
+                    encryptionKey));
         }
         catch (Exception ex) {
             ex.printStackTrace();
@@ -546,12 +582,26 @@ public class AuthApi {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
                 Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                        environment.getRequiredProperty("app.secretKey")));
+                        encryptionKey));
     }
 
     @RequestMapping(value = "/initiateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> initiateLoginOtp(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+
+        //TOdo: continue from here
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
+
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -798,6 +848,48 @@ public class AuthApi {
         return ResponseEntity.status(HttpStatus.OK).body(
                 Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
                         environment.getRequiredProperty("app.secretKey")));
+    }
+
+    @PostMapping(value = "/getKey", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<EncryptionKey> getKey(@RequestBody EncryptionKey encryptionKeyReq, HttpServletRequest servletRequest){
+        String deviceId = encryptionKeyReq.getDeviceId();
+        String clientId = encryptionKeyReq.getClientId();
+        ResponseEntity<EncryptionKey> responseEntity = new ResponseEntity<>(encryptionKeyReq, HttpStatus.OK);
+
+        try{
+            if(!ObjectUtils.isEmpty(deviceId) && !ObjectUtils.isEmpty(clientId)){
+                //Step 1: generate a random Key
+                String encryptionKey = jwtUtil.generateRandomKey(32);
+
+                //Step 2: Save the key in DB
+                SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+                if(spAgencyEncryptionKey != null){
+                    //Update the encryptionKey, ipAddress and Date created
+                    spAgencyEncryptionKey.setEncryptionKey(encryptionKey);
+                    spAgencyEncryptionKey.setDateCreated(new Date());
+                    spAgencyEncryptionKey.setIpAddress(SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+                }
+                else{
+                    //Create a new Record
+                    spAgencyEncryptionKey = new SpAgencyEncryptionKey();
+                    spAgencyEncryptionKey.setClientId(BigInteger.valueOf(Long.parseLong(clientId)));
+                    spAgencyEncryptionKey.setDeviceId(deviceId);
+                    spAgencyEncryptionKey.setIpAddress(SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+                    spAgencyEncryptionKey.setEncryptionKey(encryptionKey);
+                    spAgencyEncryptionKey.setDateCreated(new Date());
+                }
+
+                crudTransactions.save(spAgencyEncryptionKey);
+                encryptionKeyReq.setKey(encryptionKey);
+            }
+            else { responseEntity = new ResponseEntity<>(encryptionKeyReq, HttpStatus.BAD_REQUEST);}
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO GENERATE AN ENCRYPTION KEY FOR REQUEST BODY :: {}", encryptionKeyReq);
+            responseEntity = new ResponseEntity<>(encryptionKeyReq, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+
+        return responseEntity;
     }
 
 }

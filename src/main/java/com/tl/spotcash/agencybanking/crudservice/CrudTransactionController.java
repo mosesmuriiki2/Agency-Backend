@@ -1166,4 +1166,13 @@ public class CrudTransactionController {
         }
     }
 
+    public SpAgencyEncryptionKey fetchEncryptionKey(String deviceId, String clientId) {
+        try { return new Spotcashdaoimpl(environment, crudService).fetchEncryptionKey(deviceId, clientId); }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+
 }

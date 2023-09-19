@@ -112,3 +112,6 @@ integrator:
   base_url: http://10.10.0.101:8087/
   auth_username: alex.muriithi@tangazoletu.com
   auth_password: password
+
+agencyBanking:
+  encryptionKey: SPo0tcaSHAgEncYBAVzZ9Is
