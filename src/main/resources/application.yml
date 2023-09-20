@@ -95,6 +95,7 @@ app:
     secret: SP0tcaSHM0VzE1nA
     accessTokenExpiration: 600000   # time in ms(600000) which translates to 10min.
     refreshTokenExpiration: 900000 # time in ms(900000) which translates to 15min.
+    signingKey: 4mEYVBZDk2bODbwG|NMsN6twISZ+XJ>A
   otpTimeout: 4
 secret:
   key: SP0tcaSHM0VzE1nA
@@ -112,6 +113,3 @@ integrator:
   base_url: http://10.10.0.101:8087/
   auth_username: alex.muriithi@tangazoletu.com
   auth_password: password
-
-agencyBanking:
-  encryptionKey: SPo0tcaSHAgEncYBAVzZ9Is

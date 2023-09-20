@@ -8,7 +8,8 @@ public enum StoreUser {
     AGENT_ID("agentId"),
     CLIENT_ID("clientId"),
     WORKING_HOURS("workingHours"),
-    DATA_KEY("dataKey");
+    DATA_KEY("dataKey"),
+    DEVICE_ID("deviceId");
 
     private String value;
     StoreUser(String value){this.value = value; }

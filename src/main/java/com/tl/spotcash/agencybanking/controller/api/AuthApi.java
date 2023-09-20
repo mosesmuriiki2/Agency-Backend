@@ -407,8 +407,7 @@ public class AuthApi {
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     response.setErrorNarration(errorNarration);
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                    encryptionKey));
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
 
                 //Check if agent allows imsi-check and if true return imsi-check-interval
@@ -439,11 +438,11 @@ public class AuthApi {
                     return ResponseEntity.ok().body(
                             Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
-                String sec = transactionService.generateRandomString();
+                String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
 
                 String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
                 String refreshToken = jwtUtil.generateRefreshToken(storeUser, agentId);
-                LOGGER.info("Random String++++++++++++++:   " + sec);
+                //LOGGER.info("Random String++++++++++++++:   " + sec);
                 HttpHeaders headers = new HttpHeaders();
                 try {
                     SpTokenKey spTokenKey = new SpTokenKey();
@@ -589,7 +588,6 @@ public class AuthApi {
     public ResponseEntity<?> initiateLoginOtp(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
 
-        //TOdo: continue from here
         String encryptionKey = "";
         if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
             //Fetch the encryption key from DB
@@ -598,14 +596,12 @@ public class AuthApi {
             if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
             else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
         }
-
         if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
-
 
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
-                environment.getRequiredProperty("app.secretKey"));
+                encryptionKey);
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         String clientId = requestMap.get("clientId");
         String msisdn = requestMap.get("msisdn");
@@ -645,16 +641,16 @@ public class AuthApi {
                     otpSend = true;
                     //return otpSend;
                     response.setOtpResponse(otpSend);
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey), HttpStatus.OK);
                 } else {
                     LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
                     //return otpSend;
-                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                    return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey), HttpStatus.OK);
                 }
             } else {
                 LOGGER.info("SpStoreUser with agentStoreID not Found."); //Todo:
                 //return otpSend;
-                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+                return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey), HttpStatus.OK);
             }
 
 
@@ -663,16 +659,25 @@ public class AuthApi {
             e.printStackTrace();
         }
         LOGGER.info(String.valueOf(otpSend));
-        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")), HttpStatus.OK);
+        return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey), HttpStatus.OK);
     }
 
     @RequestMapping(value = "/validateAgentOTP", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> validateAgentOTP(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         String encryptedPayload = encryptedRequest.getData();
-        String decryptedPayload = Crypt.decrypt(
-                encryptedPayload.replace("\n", ""),
-                environment.getRequiredProperty("app.secretKey"));
+        String decryptedPayload = Crypt.decrypt(encryptedPayload.replace("\n", ""), encryptionKey);
         HashMap<String, String> request = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         //get agentStoreId, agentId, msisdn, otp
         //Add Agent and agentStore
@@ -700,9 +705,10 @@ public class AuthApi {
                     response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
                     //response.setErrorNarration("Invalid Agent!");
                     response.setErrorNarration("OTP Validation Error!");
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                            encryptionKey));
                 }
-                String sec = transactionService.generateRandomString();
+                String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
 
                 String accessToken = jwtUtil.generateAccessToken(spStoreUser, String.valueOf(spAgentStore.getAgentId()), sec);
                 LOGGER.info("Random String++++++++++++++:   " + sec);
@@ -721,21 +727,26 @@ public class AuthApi {
 
                 crudTransactions.updateAppUniqueId(String.valueOf(spStoreUser.getAgentStoreId()), request.get("uniqueId"));
 
-                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        encryptionKey));
             } catch (Exception ex) {
                 response.setErrorNarration("");
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                        encryptionKey));
             }
 
         } else {
             response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
             response.setErrorNarration("OTP Validation Error!");
 
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                    encryptionKey));
         }
 
     }
 
+
+    @Deprecated
     @RequestMapping(value = "/refreshToken", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> generateRefreshToken(HttpServletRequest request) throws Exception {
         LOGGER.info("INITIALIZATION FOR GENERATING A NEW TOKEN USING A REFRESH TOKEN.");
@@ -748,7 +759,7 @@ public class AuthApi {
 
                 if (jwtUtil.validateAccessToken(refreshToken)) { // Validate the Token.
 
-                    UserDetails userDetails = jwtFilter.getUserDetails(refreshToken);
+                    UserDetails userDetails = jwtFilter.getUserDetails(refreshToken, "");
 
                     UsernamePasswordAuthenticationToken
                             authentication = new UsernamePasswordAuthenticationToken(userDetails, null, null);
@@ -770,7 +781,7 @@ public class AuthApi {
                     }
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
-                    String sec = transactionService.generateRandomString();
+                    String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
                     // Create a new access Token
                     String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
                     response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
@@ -821,10 +832,19 @@ public class AuthApi {
     @RequestMapping(value = "/deactivateStoreUser", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> deactivateStoreUser(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         String encryptedPayload = encryptedRequest.getData();
-        String decryptedPayload = Crypt.decrypt(
-                encryptedPayload.replace("\n", ""),
-                environment.getRequiredProperty("app.secretKey"));
+        String decryptedPayload = Crypt.decrypt(encryptedPayload.replace("\n", ""), encryptionKey);
         HashMap<String, String> request = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         AuthResponse response = new AuthResponse();
         String clientId = request.get("clientId");
@@ -845,9 +865,7 @@ public class AuthApi {
         response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
         response.setErrorNarration("Pin retries exceeded. Your account has been deactivated!");
 
-        return ResponseEntity.status(HttpStatus.OK).body(
-                Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                        environment.getRequiredProperty("app.secretKey")));
+        return ResponseEntity.status(HttpStatus.OK).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
     }
 
     @PostMapping(value = "/getKey", produces = MediaType.APPLICATION_JSON_VALUE)

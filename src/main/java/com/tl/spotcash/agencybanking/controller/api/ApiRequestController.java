@@ -26,6 +26,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
@@ -81,24 +82,31 @@ public class ApiRequestController {
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
         EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedData.getDeviceId()) && !ObjectUtils.isEmpty(encryptedData.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedData.getDeviceId(), encryptedData.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         String encryptedPayload = encryptedData.getTransTemp();
 
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response is encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -368,22 +376,31 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedData.getDeviceId()) && !ObjectUtils.isEmpty(encryptedData.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedData.getDeviceId(), encryptedData.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -420,7 +437,8 @@ public class ApiRequestController {
         }
 
         PosResponseMapper isoresponseData;
-        EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+
+
         String encryptedPayload = encryptedData.getTransTemp();
         String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""), secretKey);
 
@@ -707,6 +725,17 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
@@ -720,9 +749,8 @@ public class ApiRequestController {
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -759,7 +787,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -830,22 +857,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -888,7 +923,6 @@ public class ApiRequestController {
         error.setNarration("Customer Details Not Found");
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1159,13 +1193,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -1173,8 +1216,7 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -1195,7 +1237,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1384,22 +1425,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -1420,7 +1469,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1577,13 +1625,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -1591,14 +1648,12 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1650,13 +1705,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -1664,8 +1728,7 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -1702,7 +1765,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1793,22 +1855,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -1829,7 +1899,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1931,22 +2000,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -1967,7 +2044,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -1981,8 +2057,6 @@ public class ApiRequestController {
         error.setNarration("Invalid Response from CBS");
         String clientId = requestMap.get("clientId");
         String idNumber = requestMap.get("idNumber");
-
-        //Todo: Generate a new access token if it is about to expire
 
         try {
             CbsAccountsResponseMapper accountsResponseMapper;
@@ -2015,7 +2089,8 @@ public class ApiRequestController {
             return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                     .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey));
             //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(accountsResponseMapper), secretKey), HttpStatus.OK);
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             LOGGER.error("FETCHING ACCOUNTS EXCEPTION CAUGHT " + e.getMessage());
             e.printStackTrace();
         }
@@ -2034,22 +2109,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2070,7 +2153,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -2129,13 +2211,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -2143,8 +2234,7 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2181,7 +2271,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -2265,22 +2354,30 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2317,7 +2414,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -2364,13 +2460,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -2378,8 +2483,7 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2416,7 +2520,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -2469,13 +2572,22 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
@@ -2483,8 +2595,7 @@ public class ApiRequestController {
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
             //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2505,7 +2616,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),
@@ -2572,23 +2682,31 @@ public class ApiRequestController {
         //Get the updated(or not) headers containing the JWTs if they had expired
         HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptionKey = "";
+        if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
+            //Fetch the encryption key from DB
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                    encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
+
         LOGGER.info("Change Pin Transaction");
         // Fetch dataKey from the DB using the received token
         String token = resp.getHeader("WatchDog").split(" ")[1];
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){
-            secretKey = tokenKey.getDataKey();
-        }
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
         else{
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
                     "Your current session has been invalidated due to app configuration changes. Please Login again.");
 
-            //Note: The response has been encrypted using the static secretKey.
-            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                    environment.getRequiredProperty("app.secretKey"));
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
 
             return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
         }
@@ -2625,7 +2743,6 @@ public class ApiRequestController {
         }
 
         // Decrypt the request
-        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(
                 encryptedPayload.replace("\n", ""),

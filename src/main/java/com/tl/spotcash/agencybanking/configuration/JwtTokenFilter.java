@@ -3,6 +3,8 @@ package com.tl.spotcash.agencybanking.configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tl.spotcash.agencybanking.controller.api.ApiRequestController;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
+import com.tl.spotcash.agencybanking.entity.SpAgencyEncryptionKey;
+import com.tl.spotcash.agencybanking.entity.SpAgentStores;
 import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
 import com.tl.spotcash.agencybanking.entity.SpTokenKey;
 import com.tl.spotcash.agencybanking.enums.ResponseCodes;
@@ -13,6 +15,7 @@ import com.tl.spotcash.agencybanking.utils.JwtTokenUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -62,6 +65,18 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         //Get the token headers from the request and add them to the response
         response.setHeader("WatchDog", request.getHeader("WatchDog"));
         response.setHeader("Refresh-Token", request.getHeader("Refresh-Token"));
+
+        String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+
+        //If the deviceId is not empty, then the token belongs to APK's version 1.9+ and thus you need
+        // to fetch the dynamic encryption key that signed the token and also encrypted its claims.
+        if(!deviceId.isEmpty()){
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null) encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+        }
 
         if (!jwtUtil.validateAccessToken(token)) {
             //If the refresh-Token is still valid generate a new Token
@@ -117,7 +132,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
             }
         }
 
-        setAuthenticationContext(token, request);
+        setAuthenticationContext(token, request, encryptionKey);
         filterChain.doFilter(request, response);
     }
 
@@ -149,8 +164,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         return request.getHeader("Refresh-Token").split(" ")[1].trim();
     }
 
-    public void setAuthenticationContext(String token, HttpServletRequest request) {
-        UserDetails userDetails = getUserDetails(token);
+    public void setAuthenticationContext(String token, HttpServletRequest request, String encryptionKey) {
+        UserDetails userDetails = getUserDetails(token, encryptionKey);
 
         UsernamePasswordAuthenticationToken
                 authentication = new UsernamePasswordAuthenticationToken(userDetails, null, null);
@@ -161,15 +176,12 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 
-    public UserDetails getUserDetails(String token) {
+    public UserDetails getUserDetails(String token, String encryptionKey) {
         //String[] jwtSubject = jwtUtil.getSubject(token).split(",");
 
         String jwtSubject = jwtUtil.getSubject(token);
-        String storeUserId = Crypt.decrypt(jwtSubject.replace("\n",""),
-                environment.getRequiredProperty("app.secretKey"));
+        String storeUserId = Crypt.decrypt(jwtSubject.replace("\n",""), encryptionKey);
         //Fetch the user from the DB.
-        SpStoreUsers userDetails = crudTransactions.fetchStoreUserWithId(storeUserId.trim());
-
-        return userDetails;
+        return crudTransactions.fetchStoreUserWithId(storeUserId.trim());
     }
 }
