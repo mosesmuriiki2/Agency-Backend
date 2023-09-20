@@ -70,12 +70,16 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
 
         String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        boolean includeDeviceId = false;
 
         //If the deviceId is not empty, then the token belongs to APK's version 1.9+ and thus you need
         // to fetch the dynamic encryption key that signed the token and also encrypted its claims.
         if(!deviceId.isEmpty()){
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
-            if(spAgencyEncryptionKey != null) encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            if(spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+                includeDeviceId = true;
+            }
         }
 
         if (!jwtUtil.validateAccessToken(token)) {
@@ -95,7 +99,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                         SpStoreUsers storeUser = crudTransactions.fetchStoreUserWithId(storeUserId);
 
                         // Update the token with the new generated token
-                        token = jwtUtil.generateAccessToken(storeUser, agentId, secretKey);
+                        token = jwtUtil.generateAccessToken(storeUser, agentId, secretKey, encryptionKey, includeDeviceId);
 
                         //Generate a Refresh-Token
                         String newRefreshToken = jwtUtil.generateRefreshToken(storeUser, agentId);

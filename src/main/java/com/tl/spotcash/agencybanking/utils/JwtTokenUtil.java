@@ -43,16 +43,17 @@ public class JwtTokenUtil {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JwtTokenUtil.class);
 
-    public String generateAccessToken(SpStoreUsers storeUser, String agentId1, String dataKey1) throws Exception {
+    public String generateAccessToken(SpStoreUsers storeUser, String agentId1, String dataKey1,
+                                      String encryptionKey, boolean includeDeviceId) throws Exception {
         //Fetch the created dynamic encryption key and use it to encrypt the claims of the token
         SpAgentStores agentStore = crudTransactions.fetchAgentWithStoreId(storeUser.getAgentStoreId());
         if(agentStore != null){
-            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+            /*SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
                     agentStore.getDeviceId(), storeUser.getClientId().toString());
             //If the dynamic key was not created, use the static key inorder to support older APK which were using the static key
             String encryptionKey = spAgencyEncryptionKey != null
                     ? spAgencyEncryptionKey.getEncryptionKey()
-                    : SECRET_KEY;
+                    : SECRET_KEY;*/
 
             String workingHours1 = workingHoursService.fetchAgentWorkingHours(storeUser.getAgentStoreId());
             String storeUserId = Crypt.encrypt(String.valueOf(storeUser.getStoreUserId()), encryptionKey);
@@ -71,7 +72,7 @@ public class JwtTokenUtil {
             claims.put(StoreUser.CONTACT_MSISDN.getValue(), contactMsisdn);
             claims.put(StoreUser.WORKING_HOURS.getValue(), workingHours);
             claims.put(StoreUser.DATA_KEY.getValue(), dataKey);
-            if(spAgencyEncryptionKey != null){
+            if(includeDeviceId/*spAgencyEncryptionKey != null*/){
                 //DeviceID and clientId are not encrypted if a dynamic encryption key is used
                 claims.put(StoreUser.CLIENT_ID.getValue(), storeUser.getClientId());
                 claims.put(StoreUser.DEVICE_ID.getValue(), agentStore.getDeviceId());

@@ -175,16 +175,18 @@ public class AuthApi {
         AuthResponse response = new AuthResponse();
 
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
-        String encryptionKey = "";
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        boolean includeDeviceId = false;
         if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
             //Fetch the encryption key from DB
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
                     encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
-            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            if(spAgencyEncryptionKey != null){
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+                includeDeviceId = true;
+            }
             else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
         }
-
-        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
 
 
         String encryptedPayload = encryptedRequest.getData(); //new JSONObject(payload).getString("data");
@@ -440,7 +442,7 @@ public class AuthApi {
                 }
                 String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
 
-                String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
+                String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec, encryptionKey, includeDeviceId);
                 String refreshToken = jwtUtil.generateRefreshToken(storeUser, agentId);
                 //LOGGER.info("Random String++++++++++++++:   " + sec);
                 HttpHeaders headers = new HttpHeaders();
@@ -666,15 +668,18 @@ public class AuthApi {
     public ResponseEntity<?> validateAgentOTP(@RequestBody String payload) throws Exception {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
 
-        String encryptionKey = "";
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        boolean includeDeviceId = false;
         if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
             //Fetch the encryption key from DB
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
                     encryptedRequest.getDeviceId(), encryptedRequest.getClientId());
-            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            if(spAgencyEncryptionKey != null){
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+                includeDeviceId = true;
+            }
             else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
         }
-        if(encryptionKey.isEmpty()) encryptionKey = environment.getRequiredProperty("app.secretKey");
 
         String encryptedPayload = encryptedRequest.getData();
         String decryptedPayload = Crypt.decrypt(encryptedPayload.replace("\n", ""), encryptionKey);
@@ -710,7 +715,8 @@ public class AuthApi {
                 }
                 String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
 
-                String accessToken = jwtUtil.generateAccessToken(spStoreUser, String.valueOf(spAgentStore.getAgentId()), sec);
+                String accessToken = jwtUtil.generateAccessToken(spStoreUser, String.valueOf(spAgentStore.getAgentId()),
+                        sec, encryptionKey, includeDeviceId);
                 LOGGER.info("Random String++++++++++++++:   " + sec);
                 SpTokenKey spTokenKey = new SpTokenKey();
                 spTokenKey.setStoreUserId(spStoreUser.getStoreUserId());
@@ -783,7 +789,7 @@ public class AuthApi {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                     String sec = jwtUtil.generateRandomKey(32);//transactionService.generateRandomString();
                     // Create a new access Token
-                    String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec);
+                    String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec, "" , false);
                     response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
 
                     LOGGER.info("Random String++++++++++++++:   " + sec);
