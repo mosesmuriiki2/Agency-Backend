@@ -231,7 +231,7 @@ public class JwtTokenUtil {
     }
 
     public String generateRandomKey(int length) {
-        final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+[]{}|;:,.<>?";
+        final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"; //!@#$%^&*()_+[]{}|;:,.<>?
         SecureRandom random = new SecureRandom();
         StringBuilder key = new StringBuilder(length);
 

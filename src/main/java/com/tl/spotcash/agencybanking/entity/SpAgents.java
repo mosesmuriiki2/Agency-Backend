@@ -179,6 +179,9 @@ public class SpAgents implements Serializable {
     @Column(name = "DEACTIVATION_COUNT")
     private int deactivationCount;
 
+    @Column(name = "CUSTOMER_PIN_RETRIES")
+    private Integer customerPinRetries;
+
     public BigInteger getFence() {
         return fence;
     }
@@ -602,6 +605,10 @@ public class SpAgents implements Serializable {
     public int getDeactivationCount() {return deactivationCount;}
 
     public void setDeactivationCount(int deactivationCount) {this.deactivationCount = deactivationCount;}
+
+    public Integer getCustomerPinRetries() { return customerPinRetries; }
+
+    public void setCustomerPinRetries(Integer customerPinRetries) { this.customerPinRetries = customerPinRetries; }
 
     @Override
     public int hashCode() {

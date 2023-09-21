@@ -1915,5 +1915,36 @@ public class Spotcashdaoimpl {
         return encryptionKeys.isEmpty() ? null : encryptionKeys.get(0);
     }
 
+    public SpStoreUsers fetchStoreUser(String msisdn, String clientId) {
+        LOGGER.info("Agent_Msisdn | " + msisdn);
+        List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
+                + "where contactMsisdn= '" + msisdn + "' and intrash='NO' and clientId='" +clientId +"'", Collections.EMPTY_MAP);
+
+        return storeData.isEmpty() ? null : storeData.get(0);
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount, String clientId) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '" +retryCount
+                    + "' where CONTACT_MSISDN = '" + msisdn + "' and CLIENT_ID = '" +clientId +"' " , Collections.EMPTY_MAP);
+        }
+        catch(Exception e){ LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());}
+    }
+
+    public void deactivatedStoreUser(String msisdn, String clientId) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set ACTIVE_STATUS=0"
+                    + " where CONTACT_MSISDN = '" + msisdn + "' and CLIENT_ID='" +clientId +"' ", Collections.EMPTY_MAP);
+        }
+        catch(Exception e){ LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());}
+    }
+
+    public void resetStoreUserPinRetry(String msisdn, String clientId) {
+        try{
+            databaseCrudService.executeNativeQuery("Update SP_STORE_USERS set PIN_RETRIES = '0' "
+                    + " where CONTACT_MSISDN = '" + msisdn + "' and CLIENT_ID = '" +clientId +"' ", Collections.EMPTY_MAP);
+        }
+        catch(Exception e){ LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());}
+    }
 
 }

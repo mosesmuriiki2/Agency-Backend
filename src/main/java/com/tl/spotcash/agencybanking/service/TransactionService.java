@@ -327,4 +327,62 @@ public class TransactionService {
         myMap.put("response_description", msg);
         return myMap;
     }
+
+
+    public HashMap<String, Integer> updateCustomerPinEntries(String nationalId, Long clientId, Long agentStoreId, String ipAddress) {
+        int pinRetryCount = 3; // Default Pin retry count
+        int pinRetriesLeft;
+        HashMap<String, Integer> pinResult = new HashMap<>();
+
+        // Fetching PIN retries from SP_AGENTS using the agent_store_id
+        Optional<SpAgentStores> agentStoreOutcome = Optional.ofNullable(crudTransactions.fetchAgentWithStoreId(BigInteger.valueOf(agentStoreId)));
+        if(agentStoreOutcome.isPresent()) {
+            SpAgentStores agentStore = agentStoreOutcome.get();
+            BigInteger agentId = agentStore.getAgentId();
+
+            Optional<SpAgents> spAgentResult = Optional.ofNullable(crudTransactions.fetchAgentWithId(String.valueOf(agentId)));
+            if (spAgentResult.isPresent()) {
+                SpAgents spAgent = spAgentResult.get();
+                pinRetryCount = spAgent.getCustomerPinRetries(); // update default pin retries with the configured pin retires
+                pinResult.put("pinRetryCount", pinRetryCount);
+                LOGGER.info("PIN RETRIES COUNT FROM SP_AGENTS: {}", pinRetryCount);
+            } else { LOGGER.warn("AGENT WITH AGENT_ID :: {}, DOESN'T EXIST  ", agentId);}
+
+            SpCustomers spCustomer =  crudTransactions.fetchCustomerByClientIdAndNationalId(clientId, nationalId);
+            if(spCustomer != null){
+                Integer wrongPinEntries = spCustomer.getWrongPinEntries();
+                ++wrongPinEntries;
+
+                pinRetriesLeft = Math.max((pinRetryCount - wrongPinEntries), 0);
+                LOGGER.info("PIN RETRY COUNT: {}, CUSTOMER PIN COUNT: {}, PIN RETRIES LEFT: {}",
+                        pinRetryCount, wrongPinEntries, pinRetriesLeft);
+                pinResult.put("wrongPinEntries", wrongPinEntries);
+                pinResult.put("pinRetriesLeft", pinRetriesLeft);
+                LOGGER.info("pinResult: {}", pinResult);
+
+                if (wrongPinEntries >= pinRetryCount) {
+                    //Blacklist the customer
+                    SpStoreUsers storeUser = crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(
+                            String.valueOf(agentStore.getAgentStoreId())
+                    );
+                    if(storeUser != null){
+                        LOGGER.info("PIN retries exceeded, blacklisting... msisdn :: {}, nationalId :: {} | retryCount :: {} ",
+                                spCustomer.getMsisdn(), nationalId, wrongPinEntries);
+                        crudTransactions.blacklistMsisdnForClient(
+                                spCustomer.getMsisdn(), clientId,
+                                storeUser.getStoreUserId().longValue(), ipAddress);
+
+                        //Reset the pin retries to 0 after blacklisting the customer
+                        spCustomer.setWrongPinEntries(0);
+                    }
+                    else {LOGGER.error("STORE USER WITH AGENT_STORE_ID :: {} DOESN'T EXIST  ", agentStore.getAgentStoreId());}
+                } else { spCustomer.setWrongPinEntries(wrongPinEntries); }
+                crudTransactions.save(spCustomer);
+            }
+            else {LOGGER.warn("CUSTOMER NATIONAL_ID :: {}, CLIENT_ID :: {} DOESN'T EXIST  ", nationalId, clientId);}
+        }
+        else {LOGGER.warn("AGENT_STORE WITH AGENT_STORE_ID :: {}, DOESN'T EXIST  ", agentStoreId);}
+
+        return pinResult;
+    }
 }

@@ -73,7 +73,7 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	private BigInteger agent_type;
 
 	@Column(name = "PIN_RETRIES")
-	private int pinRetries;
+	private Integer pinRetries;
 
 	@Column(name = "DEACTIVATION_COUNT")
 	private int deactivationCount;
@@ -208,9 +208,9 @@ public class SpStoreUsers implements Serializable, UserDetails {
 		this.agent_type = agent_type;
 	}
 
-	public int getPinRetries() {return pinRetries;}
+	public Integer getPinRetries() {return pinRetries;}
 
-	public void setPinRetries(int pinRetries) {this.pinRetries = pinRetries;}
+	public void setPinRetries(Integer pinRetries) {this.pinRetries = pinRetries;}
 
 	public int getDeactivationCount() {return deactivationCount;}
 
