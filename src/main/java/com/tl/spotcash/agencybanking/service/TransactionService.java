@@ -149,7 +149,7 @@ public class TransactionService {
                     || requestLog.getUrl().toLowerCase().contains("confirmotp")) {
                 hasValidateOtp = true;
             }
-            if (requestLog.getUrl().toLowerCase().contains("ispincorrect")) {
+            if (requestLog.getUrl().toLowerCase().contains("ispincorrect") || requestLog.getUrl().toLowerCase().contains("verifycustomerpin")) {
                 hasPin = true;
             }
         }
