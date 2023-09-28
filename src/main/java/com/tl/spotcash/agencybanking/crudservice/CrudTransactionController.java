@@ -1166,4 +1166,41 @@ public class CrudTransactionController {
         }
     }
 
+    public SpAgencyEncryptionKey fetchEncryptionKey(String deviceId, String clientId) {
+        try { return new Spotcashdaoimpl(environment, crudService).fetchEncryptionKey(deviceId, clientId); }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    public SpStoreUsers fetchStoreUser(String msisdn, String clientId) {
+        try { return new Spotcashdaoimpl(environment, crudService).fetchStoreUser(msisdn, clientId); }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
+            return null;
+        }
+    }
+
+    public void updateStoreUserPinRetry(String msisdn, String retryCount, String clientId){
+        try { new Spotcashdaoimpl(environment, crudService).updateStoreUserPinRetry(msisdn, retryCount, clientId); }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
+    public void deactivatedStoreUser(String msisdn, String clientId){
+        try { new Spotcashdaoimpl(environment, crudService).deactivatedStoreUser(msisdn, clientId); }
+        catch (Exception e) { LOGGER.error("THERE WAS AN ERROR DEACTIVATING USER: {}" + e.getLocalizedMessage());}
+    }
+
+    public void resetStoreUserPinRetry(String msisdn, String clientId){
+        try {
+            new Spotcashdaoimpl(environment, crudService).resetStoreUserPinRetry(msisdn, clientId);
+        }catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR RE-SETTING STORE_USER PIN_RETRIES: {}" + e.getLocalizedMessage());
+        }
+    }
+
 }

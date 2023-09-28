@@ -19,6 +19,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Random;
 
 /**
@@ -206,9 +207,8 @@ public class SpotcashUtilities {
     }
 
     public int randInt(int min, int max) {
-        Random rand = new Random();
-        int randomNum = rand.nextInt((max - min) + 1) + min;
-        return randomNum;
+        SecureRandom rand = new SecureRandom();
+        return rand.nextInt((max - min) + 1) + min;
     }
 
     public String md5password(String password){// throws CustomException {

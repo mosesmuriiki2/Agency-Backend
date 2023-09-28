@@ -10,11 +10,12 @@ import java.util.List;
  */
 public class ConfigurationResponseMapper {
 
-    SpAgents agent;
-    SpAgentStores spAgentStores;
-    List<SpAgentAuthentication> agentAuthenticationList;
-    SpClients spClient;
-    SpStoreUsers spAgentStoreUser;
+    private SpAgents agent;
+    private SpAgentStores spAgentStores;
+    private List<SpAgentAuthentication> agentAuthenticationList;
+    private SpClients spClient;
+    private SpStoreUsers spAgentStoreUser;
+    private String key;
 
     public SpAgents getAgent() {
         return agent;
@@ -55,4 +56,8 @@ public class ConfigurationResponseMapper {
     public void setAgentStoreUsers(SpStoreUsers spAgentStoreUser) {
         this.spAgentStoreUser = spAgentStoreUser;
     }
+
+    public String getKey() { return key; }
+
+    public void setKey(String key) { this.key = key; }
 }

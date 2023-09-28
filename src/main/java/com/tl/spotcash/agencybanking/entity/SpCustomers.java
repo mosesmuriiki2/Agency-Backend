@@ -102,6 +102,9 @@ public class SpCustomers implements Serializable {
     @Column(name = "NEW_PIN_NO")
     private String newPinNo;
 
+    @Column(name = "WRONG_PIN_ENTRIES")
+    private Integer wrongPinEntries;
+
     public SpCustomers() {
     }
 
@@ -276,6 +279,10 @@ public class SpCustomers implements Serializable {
     public void setNewEncrypt(BigInteger newEncrypt) {
         this.newEncrypt = newEncrypt;
     }
+
+    public Integer getWrongPinEntries() { return wrongPinEntries; }
+
+    public void setWrongPinEntries(Integer wrongPinEntries) { this.wrongPinEntries = wrongPinEntries; }
 
     @Override
     public int hashCode() {
