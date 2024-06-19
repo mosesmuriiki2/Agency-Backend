@@ -172,7 +172,8 @@ public class WebserviceResponseProcessor {
 
 				if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 					corebankingresponse.setPOSresponsecode("0000");
-				} else {
+				}
+				else {
 					corebankingresponse.setPOSresponsecode("9942");
 					switch (response_code) {
 						case MEMBER_FUNDS_INSUFFICIENT:
@@ -539,7 +540,8 @@ public class WebserviceResponseProcessor {
 							break;
 					}
 					crudTransactions.insertAgencyMsgs(msgObject);
-				} else {
+				}
+				else {
 					LOGGER.info("Persisting messages for mst or client balance | 3");
 					LOGGER.info("CBS Response: " + cbsResponse.getResponse());
 					if (ResponseCodes.AGENT_FUNDS_INSUFFICIENT.getResponsecode().equals(cbsResponse.getResponse())) {
@@ -567,10 +569,19 @@ public class WebserviceResponseProcessor {
 					msgObject.setTrxId(cbsrequestdata.getTransactionId());
 					crudTransactions.insertAgencyMsgs(msgObject);
 				}
+
 				transatempObj.setTrxStatus(BigInteger.valueOf(2));
-				crudTransactions.updateTransTempTable(transatempObj);
-				//Record Agency Banking Transaction
-				crudTransactions.createAgencyTransaction(transatempObj);
+				if(crudTransactions.updateTransTempTable(transatempObj) != null){
+					//Record Agency Banking Transaction
+					crudTransactions.createAgencyTransaction(transatempObj);
+				}
+				else{
+					corebankingresponse.setPOSresponsecode("9942");
+					corebankingresponse.setCorebankingResponseDescription("Failed to process request. Please try again!");
+					corebankingresponse.setCorebankingResponseCode(ResponseCodes.SYSTEM_ERROR.getResponsecode());
+					corebankingresponse.setCorebankingResponseMessage("Failed to process request. Please try again!");
+				}
+
 				return corebankingresponse;
 			}
 		} catch (Exception e) {
