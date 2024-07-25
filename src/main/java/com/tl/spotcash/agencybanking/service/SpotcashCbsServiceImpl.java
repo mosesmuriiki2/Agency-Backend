@@ -7,6 +7,8 @@ import com.tl.spotcash.agencybanking.custommodels.NewMember;
 import com.tl.spotcash.agencybanking.custommodels.SOACbsAuthParams;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
+import com.tl.spotcash.agencybanking.custommodels.event.*;
+import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
 import com.tl.spotcash.agencybanking.entity.SpAgentStores;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
@@ -306,4 +308,192 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		}
 		return responseMapper;
 	}
+
+	@Override
+	public GetMemberCbsResponse getMember(GetMemberRequest request) {
+		GetMemberCbsResponse getMemberCbsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getMemberCbsResponse = stubsresults.getMember(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.info("...........................Id Number " + request.getIdNumber());
+			LOG.error("An error occurred during fetch image for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return getMemberCbsResponse;
+	}
+
+
+	@Override
+	public GetMemberCbsResponse getMemberImage(GetMemberRequest request) {
+		GetMemberCbsResponse getMemberCbsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getMemberCbsResponse = stubsresults.getMemberImage(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.info("...........................Id Number " + request.getIdNumber());
+			LOG.error("An error occurred during fetch image for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return getMemberCbsResponse;
+	}
+
+
+	@Override
+	public GetEventsCbsResponse getEvents(GetEventsRequest request) {
+		GetEventsCbsResponse getEventsrCbsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getEventsrCbsResponse = stubsresults.getEvents(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching events for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return getEventsrCbsResponse;
+	}
+
+	@Override
+	public EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request) {
+		EventRegistrationCbsResponse cbsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+						cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+						new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				cbsResponse = stubsresults.registerMemberToEvent(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching events for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return cbsResponse;
+	}
+
+
+	//method handling response from cbs for the available redeemable items
+	@Override
+	public RedeemItemCbsResponse getRedeemItems(RedeemItemsRequest request) {
+		RedeemItemCbsResponse redeemItemCbsResponse = null;
+		try{
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				redeemItemCbsResponse = stubsresults.redeemableItems(request);
+			}else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching items to redeem" + ex);
+		}
+		return redeemItemCbsResponse;
+	}
+
+
+	//method handling response from cbs for customer's selected items to be redeemed
+	public GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData) {
+
+		GetCustomerRewardsCbsResponse getCustomerRewardsCbsResponse = null;
+		try {
+			if (null != cbsClientConfigData) {
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(), new BigInteger(clientId));
+				stubsresults.authenticate_to_corebanking();
+				getCustomerRewardsCbsResponse = stubsresults.selectedCustomerRewards(redeemItem, clientId, eventId, customerId);
+			} else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		} catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred while redeeming customer rewards" + ex);
+		}
+		return getCustomerRewardsCbsResponse;
+	}
+
+
+	//method handling cbs response for all redeemed customer rewards fetched
+	public GetRedeemedCustomerRewardsCbsResponse getAllRedeemedRewards(RedeemedCustomerRewardsRequest request) {
+		GetRedeemedCustomerRewardsCbsResponse getRedeemedCustomerRewardsCbsResponse = null;
+		try{
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getRedeemedCustomerRewardsCbsResponse = stubsresults.redeemedCustomerRewards(request);
+			}else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching items to redeem" + ex);
+		}
+		return getRedeemedCustomerRewardsCbsResponse;
+	}
+
 }

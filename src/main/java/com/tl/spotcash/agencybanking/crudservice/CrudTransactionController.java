@@ -1203,4 +1203,14 @@ public class CrudTransactionController {
         }
     }
 
+    public String fetchStoreUserMsisdn(String id) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserMsisdn(id);
+        } catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING STORE USER MSISDN #" + e.getLocalizedMessage());
+            return null;
+        }
+    }
+
+
 }

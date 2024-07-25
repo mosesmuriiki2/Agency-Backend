@@ -418,4 +418,9 @@ public class SharedFunctions {
             return null;
         }
     }
+
+    public String getSecretKey(Environment environment) {
+        return Crypt.encodeKey(environment.getRequiredProperty("bridgeEncryptionKey.key"));
+    }
+
 }

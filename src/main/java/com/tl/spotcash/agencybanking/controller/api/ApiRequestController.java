@@ -1,12 +1,17 @@
 package com.tl.spotcash.agencybanking.controller.api;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.ApiRequestProcessor;
+import com.tl.spotcash.agencybanking.ApiResponseCodes;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.*;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes;
+import com.tl.spotcash.agencybanking.custommodels.event.*;
+import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
+import com.tl.spotcash.agencybanking.custommodels.member.GetMemberResponse;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.enums.StoreUser;
 import com.tl.spotcash.agencybanking.pojo.AuthResponse;
@@ -3103,6 +3108,793 @@ public class ApiRequestController {
 
         return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(encryptedResponse), secretKey));
+    }
+
+
+    @RequestMapping(value = "/getMember", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getMember(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        GetMemberRequest request = new Gson().fromJson(decryptedPayload, GetMemberRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        GetMemberResponse response = new GetMemberResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if memberId and ClientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getIdNumber())){
+                //Fetch VPN Configs
+                Optional<GetMemberCbsResponse> optionalCbsMemberDetails = Optional.ofNullable(cbsService.getMember(request));
+                if (optionalCbsMemberDetails.isPresent()) {
+                    GetMemberCbsResponse cbsResponse = optionalCbsMemberDetails.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setMember(cbsResponse.getResponseMessage().getMember());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                ? cbsResponse.getErrorMessage() : "Member not found";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Member does not exist");
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO GET MEMBER. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Error occurred on fetching member details.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    @RequestMapping(value = "/getMemberImage", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getMemberImage(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        GetMemberRequest request = new Gson().fromJson(decryptedPayload, GetMemberRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        GetMemberResponse response = new GetMemberResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if memberId and ClientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getIdNumber())){
+                //Fetch VPN Configs
+                Optional<GetMemberCbsResponse> optionalCbsMemberDetails = Optional.ofNullable(cbsService.getMemberImage(request));
+                if (optionalCbsMemberDetails.isPresent()) {
+                    GetMemberCbsResponse cbsResponse = optionalCbsMemberDetails.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setMember(cbsResponse.getResponseMessage().getMember());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                ? cbsResponse.getErrorMessage() : "Member image not available";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Error occurred on fetching member image");
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO GET MEMBER. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Error occurred on fetching member image");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    @RequestMapping(value = "/getEvents", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getEvents(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        GetEventsRequest request = new Gson().fromJson(decryptedPayload, GetEventsRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        GetEventsResponse response = new GetEventsResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if storeUserId and ClientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getStoreUserId())){
+                //Fetch VPN Configs
+                Optional<GetEventsCbsResponse> optionalCbsEvents = Optional.ofNullable(cbsService.getEvents(request));
+                if (optionalCbsEvents.isPresent()) {
+                    GetEventsCbsResponse cbsResponse = optionalCbsEvents.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setEvents(cbsResponse.getResponseMessage().getEvent());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                ? cbsResponse.getErrorMessage() : "No open events";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Failed to fetch events");
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO GET EVENTS. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Failed to fetch events.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    @RequestMapping(value = "/registerMemberToEvent", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> registerMemberToEvent(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        RegisterMemberRequest request = new Gson().fromJson(decryptedPayload, RegisterMemberRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        RegisterMemberResponse response = new RegisterMemberResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if idNumber, eventId and have been provided.
+            if(!ObjectUtils.isEmpty(request.getIdNumber()) && !ObjectUtils.isEmpty(request.getEventId())
+                    && !ObjectUtils.isEmpty(request.getStoreUserId()) && !ObjectUtils.isEmpty(request.getClientId())
+                    && !ObjectUtils.isEmpty(request.getAuthenticationMode())) {
+
+                if(request.getAuthenticationMode().equals("1") && request.getRegComment().isEmpty()){
+                    //bad request
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Bad Request");
+                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                            .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+                }
+                else{
+                    //Fetch VPN Configs
+                    Optional<EventRegistrationCbsResponse> optionalCbsResponse = Optional.ofNullable(cbsService.registerMemberToEvent(request));
+                    if (optionalCbsResponse.isPresent()) {
+                        EventRegistrationCbsResponse cbsResponse = optionalCbsResponse.get();
+                        if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                            response.setResponseMessage(cbsResponse.getResponseMessage());
+                        }
+                        else{
+                            String errMsg = !ObjectUtils.isEmpty(cbsResponse.getResponseMessage())
+                                    ? cbsResponse.getResponseMessage() : "Event Registration Failed";
+                            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                            response.setErrorMessage(errMsg);
+                        }
+                    }
+                    else {
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage("Event Registration Failed. Please Try again later.");
+                    }
+
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+                }
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO REGISTER MEMBER TO AN EVENT. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Event registration failed.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    //endpoint fetching redeemable items for a specific event
+    @RequestMapping(value = "/getItemsToRedeem", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getItemsToRedeem(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        RedeemItemsRequest request = new Gson().fromJson(decryptedPayload, RedeemItemsRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        RedeemItemsResponse response = new RedeemItemsResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if clientId, eventId and customerId have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getEventId()) && !ObjectUtils.isEmpty(request.getCustomerId())){
+                //Fetch VPN Configs
+                Optional<RedeemItemCbsResponse> optionalRedeemItemCbsResponse = Optional.ofNullable(cbsService.getRedeemItems(request));
+                if (optionalRedeemItemCbsResponse.isPresent()) {
+                    RedeemItemCbsResponse cbsResponse = optionalRedeemItemCbsResponse.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setRedeemedItems(cbsResponse.getResponseMessage().getRedeemedItems());
+                        LOGGER.info("Response from cbs >>>>>>>", cbsResponse);
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                ? cbsResponse.getErrorMessage() : "No items to redeem";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Failed to fetch items");//todo:
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO GET ITEMS TO REDEEM. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Failed to fetch items to redeem.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    //endpoint handling specific customer's selected items for redeeming
+    @RequestMapping(value = "/customerRewards", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> customerSelectedItems(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        CustomerRewardsRequest request = new Gson().fromJson(decryptedPayload, CustomerRewardsRequest.class);
+
+        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        CustomerRewardsResponse response = new CustomerRewardsResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+        //ResponseEntity<CustomerRewardsResponse> responseEntity = new ResponseEntity<>(response, HttpStatus.OK);
+
+        try {
+            // Fetch VPN Configs
+            String clientId = request.getClientId();
+            SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(clientId));
+
+            //Check if clientId, eventId, customerId and quantity have been provided.
+            if (!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getEventId()) && !ObjectUtils.isEmpty(request.getCustomerId()) &&
+                    !ObjectUtils.isEmpty(request.getSelectedItems()) && cbsClientConfigData != null) {
+
+                String eventId = request.getEventId();
+                String customerId = request.getCustomerId();
+
+                List<RedeemItem> failedItems = new ArrayList<>();
+                StringBuilder failedMsg = new StringBuilder();
+
+                for (RedeemItem redeemItem : request.getSelectedItems()) {
+                    // Call the method with VPN configs passed as a parameter
+                    Optional<GetCustomerRewardsCbsResponse> optionalGetCustomerRewardsCbsResponse =
+                            Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData));
+
+                    if (optionalGetCustomerRewardsCbsResponse.isPresent()) {
+                        GetCustomerRewardsCbsResponse cbsResponse = optionalGetCustomerRewardsCbsResponse.get();
+
+                        // Check status of the CBS Response
+                        if (!cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                            failedItems.add(redeemItem);
+                            failedMsg.append(cbsResponse.getErrorMessage());
+                            LOGGER.info("Response from cbs >>>>>>>", response);
+                        }
+
+                    } else {
+                        failedItems.add(redeemItem);
+                    }
+                }
+
+                //request.getSelectedItems().stream().filter(failedItems::contains).collect(Collectors.toList());
+
+                //handling failedItems state
+                if (!failedItems.isEmpty()) {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage(failedMsg.toString());
+                    response.setFailedItems(failedItems);
+                } else {
+                    response.setResponseMessage("Items redeemed successfully");
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            } else {
+                //bad request or missing VPN configs
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request or Missing VPN Configs");
+                response.setFailedItems(request.getSelectedItems());
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("FAILED TO REDEEM CUSTOMER REWARDS. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " + e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Redeeming customer rewards unsuccessful.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
+    }
+
+    //endpoint to fetch all redeemed customer rewards
+    @RequestMapping(value = "/getRedeemedCustomerRewards", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getRedeemedCustomerRewards(@RequestBody String payload, HttpServletRequest
+            httpServletRequest, HttpServletResponse resp) throws Exception{
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        RedeemedCustomerRewardsRequest request = new Gson().fromJson(decryptedPayload, RedeemedCustomerRewardsRequest.class);
+
+        LOGGER.info("GET REQUEST :: " + new Gson().toJson(request));
+        RedeemedCustomerRewardsResponse response = new RedeemedCustomerRewardsResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try{
+            //Check if memberId and CLientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getCustomerId())){
+                //Fetch VPN Configs
+                Optional<GetRedeemedCustomerRewardsCbsResponse> optionalGetRedeemedCustomerRewardsCbsResponse = Optional.ofNullable(cbsService.getAllRedeemedRewards(request));
+                if (optionalGetRedeemedCustomerRewardsCbsResponse.isPresent()) {
+                    GetRedeemedCustomerRewardsCbsResponse cbsResponse = optionalGetRedeemedCustomerRewardsCbsResponse.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setRedeemedCustomerRewards(cbsResponse.getResponseMessage().getRedeemedCustomerRewards());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                ? cbsResponse.getErrorMessage() : "Redeemed Rewards not found";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Rewards not found");
+                }
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO FETCH REDEEMED REWARDS. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Error occurred on fetching member details.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
+                    .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+        }
     }
 
 }

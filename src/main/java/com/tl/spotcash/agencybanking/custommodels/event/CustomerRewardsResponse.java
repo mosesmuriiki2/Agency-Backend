@@ -1,0 +1,13 @@
+package com.tl.spotcash.agencybanking.custommodels.event;
+
+import lombok.Data;
+
+import java.util.List;
+
+@Data
+public class CustomerRewardsResponse {
+    private String responseCode;
+    private String responseMessage;
+    private String errorMessage;
+    List<RedeemItem> failedItems;
+}

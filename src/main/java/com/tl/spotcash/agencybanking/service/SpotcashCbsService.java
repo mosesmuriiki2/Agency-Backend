@@ -3,7 +3,10 @@ package com.tl.spotcash.agencybanking.service;
 import com.tl.spotcash.agencybanking.custommodels.NewMember;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
+import com.tl.spotcash.agencybanking.custommodels.event.*;
+import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
+import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
 
 import java.util.HashMap;
 
@@ -32,4 +35,18 @@ public interface SpotcashCbsService {
     CbsNonMemberAccountsResponseMapper fetchNonMemberAccounts(String cbs_client_id);
 
     ReversalResponseMapper reverseTransaction(SpTransTempTable trx, SpTransTempTable originalTransaction);
+
+    GetMemberCbsResponse getMember(GetMemberRequest request);
+
+    GetMemberCbsResponse getMemberImage(GetMemberRequest request);
+
+    GetEventsCbsResponse getEvents(GetEventsRequest request);
+
+    EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request);
+
+    RedeemItemCbsResponse getRedeemItems(RedeemItemsRequest request);
+
+    GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData);
+
+    GetRedeemedCustomerRewardsCbsResponse getAllRedeemedRewards(RedeemedCustomerRewardsRequest request);
 }

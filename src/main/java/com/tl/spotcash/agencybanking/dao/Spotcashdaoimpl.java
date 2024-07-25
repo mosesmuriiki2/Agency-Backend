@@ -1947,4 +1947,12 @@ public class Spotcashdaoimpl {
         catch(Exception e){ LOGGER.error("Exception occurred: {}",e.getLocalizedMessage());}
     }
 
+    public String fetchStoreUserMsisdn(String id) {
+        LOGGER.info("Store user ID | " + id);
+        List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
+                + "where id= '" + id + "'", Collections.EMPTY_MAP);
+
+        return storeData.isEmpty() ? null : storeData.get(0).getContactMsisdn();
+    }
+
 }

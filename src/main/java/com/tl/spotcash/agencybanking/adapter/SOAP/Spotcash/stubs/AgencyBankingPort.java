@@ -279,4 +279,112 @@ public interface AgencyBankingPort {
             @WebParam(mode = WebParam.Mode.INOUT, name = "agent_phone_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
                     javax.xml.ws.Holder<java.lang.String> agentPhoneNo
     );
+
+    @WebMethod(operationName = "FetchMemberDetails", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchMemberDetails")
+    @RequestWrapper(localName = "FetchMemberDetails", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchMemberDetails")
+    @ResponseWrapper(localName = "FetchMemberDetails_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchMemberDetails")
+    public void getMember(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
+    @WebMethod(operationName = "GetImage", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetImage")
+    @RequestWrapper(localName = "GetImage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetImage")
+    @ResponseWrapper(localName = "GetImage_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetImage")
+    public void getMemberImage(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "errorMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> errorMessage
+    );
+
+    @WebMethod(operationName = "FetchEvents", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchEvents")
+    @RequestWrapper(localName = "FetchEvents", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchEvents")
+    @ResponseWrapper(localName = "FetchEvents_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchEvents")
+    public void getEvents(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "devicePhoneNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> devicePhone,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
+
+    @WebMethod(operationName = "RegisterMember", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RegisterMember")
+    @RequestWrapper(localName = "RegisterMember", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RegisterMember")
+    @ResponseWrapper(localName = "RegisterMember_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RegisterMember")
+    public void registerMemberToEvent(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "authenticationMode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> authenticationMode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "agentDevicePhone", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> agentDevicePhone,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "regComment", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> regComment,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
+
+    @WebMethod(operationName = "RedeemRewards", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RedeemRewards")
+    @RequestWrapper(localName = "RedeemRewards", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RedeemRewards")
+    @ResponseWrapper(localName = "RedeemRewards_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RedeemRewards")
+    public void RedeemRewards(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
+    @WebMethod(operationName = "RedeemItemsSelected", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RedeemItemsSelected")
+    @RequestWrapper(localName = "RedeemItemsSelected", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RedeemItemsSelected")
+    @ResponseWrapper(localName = "RedeemItemsSelected_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RedeemItemsSelected")
+    public void RedeemItemsSelected(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "event_id", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> event_id,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "quantity", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.Double> quantity,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "rewardName", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> rewardName,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
+    @WebMethod(operationName = "ViewDetails", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:ViewDetails")
+    @RequestWrapper(localName = "ViewDetails", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.ViewDetails")
+    @ResponseWrapper(localName = "ViewDetails_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.ViewDetails")
+    public void ViewDetails(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
 }
