@@ -15,14 +15,12 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
+import org.springframework.util.ObjectUtils;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @author babaliam
@@ -80,6 +78,51 @@ public class WebserviceResponseProcessor {
 			}
 			else{
 				LOGGER.info("CBS_CLIENT_CONFIG_DATA IS NULL");
+			}
+
+			//TODO: Many of the
+			boolean useMobileBanking = true;
+
+			if(useMobileBanking){
+				MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+						cbs_client_config_data.getHostUrl(), env, crudTransactions, cbs_client_config_data.getHostUrl(),
+						new BigInteger(cbsrequestdata.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(cbsrequestdata.getServiceId());
+
+				//Balnce Agent ID and responseMessage
+				if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
+					LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
+
+					cbsrequestdata.setServiceId("701"); //Changing service ID to 701 for balance enquiry
+					cbsrequestdata.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+					cbsrequestdata.setAccount_number("01101010039"); //TODO: GET THE ACCOUNT NUMBER
+					cbsrequestdata.setAmount("0");
+					cbsrequestdata.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+
+					CbsResponseData responseData = stubsresults.spotcash_cbs_call(cbsrequestdata);
+
+					AgentIdAndBalanceResponseMapper agentResponseMapper = new AgentIdAndBalanceResponseMapper();
+					corebankingresponse.setPOSresponsecode("0000");
+					corebankingresponse.setCorebankingResponseCode("00");
+
+					if (null != responseData && !ObjectUtils.isEmpty(responseData.getResponse())
+							&& responseData.getResponse().trim().equals("00")
+							&& !ObjectUtils.isEmpty(responseData.getResponseMessage())) {
+						//corebankingresponse.setCorebankingResponseMessage(balance.toString());
+						corebankingresponse.setCorebankingResponseMessage(responseData.getResponseMessage());
+						//corebankingresponse.setSpotcash_agent_id(agentResponseMapper.getAgentId()); //TODO: No Agent ID is returned
+						corebankingresponse.setSpotcash_agent_id("OL-300");
+					} else {
+						LOGGER.info("BALANCE IS NULL");
+						corebankingresponse.setCorebankingResponseMessage("00");
+						corebankingresponse.setSpotcash_agent_id("Agent Not Found.");
+					}
+					corebankingresponse.setSpotcash_transaction_id("AGBAL");
+
+					return corebankingresponse;
+				}
+
 			}
 
 			WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
