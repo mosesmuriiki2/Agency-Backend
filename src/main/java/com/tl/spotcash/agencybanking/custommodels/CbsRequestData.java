@@ -26,6 +26,7 @@ public class CbsRequestData {
     private String newPrintDesign;
     private String accountName;
     private String withdrawal_sms;
+    private String mobileServiceId;
 
 
     public void setAgent_store_code(String agent_store_code) {
@@ -175,6 +176,10 @@ public class CbsRequestData {
     public String getWithdrawal_sms() { return withdrawal_sms; }
 
     public void setWithdrawal_sms(String withdrawal_sms) { this.withdrawal_sms = withdrawal_sms; }
+
+    public String getMobileServiceId() { return mobileServiceId; }
+
+    public void setMobileServiceId(String mobileServiceId) { this.mobileServiceId = mobileServiceId; }
 
 
 

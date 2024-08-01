@@ -80,15 +80,13 @@ public class WebserviceResponseProcessor {
 				LOGGER.info("CBS_CLIENT_CONFIG_DATA IS NULL");
 			}
 
-			//TODO: Many of the
-			boolean useMobileBanking = true;
+			SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(cbsrequestdata.getServiceId());
 
-			if(useMobileBanking){
+			if(cbs_client_config_data.getUseMobileBanking() == 1){
 				MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
 						cbs_client_config_data.getHostUrl(), env, crudTransactions, cbs_client_config_data.getHostUrl(),
 						new BigInteger(cbsrequestdata.getClientId()));
 				stubsresults.authenticate_to_corebanking();
-				SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(cbsrequestdata.getServiceId());
 
 				//Balnce Agent ID and responseMessage
 				if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
@@ -123,38 +121,44 @@ public class WebserviceResponseProcessor {
 					return corebankingresponse;
 				}
 
+				//Call core banking endpoint and wait for results
+				LOGGER.info("REQUEST DATA BEFORE CALLING MOBILE BANKING CBS<><><>");
+				LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
+				cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
+				System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
 			}
+			else{
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+						cbs_client_config_data.getHostUrl(), env, crudTransactions, cbs_client_config_data.getHostUrl(),
+						new BigInteger(cbsrequestdata.getClientId()));
+				stubsresults.authenticate_to_corebanking();
 
-			WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-					cbs_client_config_data.getHostUrl(), env, crudTransactions, cbs_client_config_data.getHostUrl(),
-					new BigInteger(cbsrequestdata.getClientId()));
-			stubsresults.authenticate_to_corebanking();
-			SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(cbsrequestdata.getServiceId());
+				if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
+					LOGGER.info("Agent balance request initiated");
+					//BigDecimal balance = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
+					AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentIdAndBalance(cbsrequestdata.getAgentPhoneNumber());
+					corebankingresponse.setPOSresponsecode("0000");
+					corebankingresponse.setCorebankingResponseCode("00");
+					if (null != agentResponseMapper || null != agentResponseMapper.getBalance()) {
+						//corebankingresponse.setCorebankingResponseMessage(balance.toString());
+						corebankingresponse.setCorebankingResponseMessage(agentResponseMapper.getBalance());
+						corebankingresponse.setSpotcash_agent_id(agentResponseMapper.getAgentId());
+					} else {
+						LOGGER.info("BALANCE IS NULL");
+						corebankingresponse.setCorebankingResponseMessage("00");
+						corebankingresponse.setSpotcash_agent_id("Agent Not Found.");
+					}
+					corebankingresponse.setSpotcash_transaction_id("AGBAL");
 
-			if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
-				LOGGER.info("Agent balance request initiated");
-				//BigDecimal balance = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
-				AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentIdAndBalance(cbsrequestdata.getAgentPhoneNumber());
-				corebankingresponse.setPOSresponsecode("0000");
-				corebankingresponse.setCorebankingResponseCode("00");
-				if (null != agentResponseMapper || null != agentResponseMapper.getBalance()) {
-					//corebankingresponse.setCorebankingResponseMessage(balance.toString());
-					corebankingresponse.setCorebankingResponseMessage(agentResponseMapper.getBalance());
-					corebankingresponse.setSpotcash_agent_id(agentResponseMapper.getAgentId());
-				} else {
-					LOGGER.info("BALANCE IS NULL");
-					corebankingresponse.setCorebankingResponseMessage("00");
-					corebankingresponse.setSpotcash_agent_id("Agent Not Found.");
+					return corebankingresponse;
 				}
-				corebankingresponse.setSpotcash_transaction_id("AGBAL");
-
-				return corebankingresponse;
+				//Call core banking endpoint and wait for results
+				LOGGER.info("REQUEST DATA BEFORE CALLING CBS<><><>");
+				LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
+				cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
+				System.out.println("cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
 			}
-			//Call core banking endpoint and wait for results
-			LOGGER.info("REQUEST DATA BEFORE CALLING CBS<><><>");
-			LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
-			cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
-			System.out.println("cbsResponse <><><> "+cbsResponse);
+
 			if(cbsResponse.getResponse() == null || cbsResponse.getResponse().equalsIgnoreCase("")){
 				LOGGER.info("No Response From CBS.");
 				try{

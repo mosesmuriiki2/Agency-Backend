@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import javax.xml.ws.soap.SOAPFaultException;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBanking;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBankingPort;
+import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.MobileBanking;
+import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.MobileBankingPort;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.CbsRequestData;
 import com.tl.spotcash.agencybanking.custommodels.CbsResponseData;
