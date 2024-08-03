@@ -36,20 +36,19 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 	CrudTransactionController crudTransactions;
 
 	@Override
-	public CbsAccountsResponseMapper fetchCustomerAccounts(String nationalId, String cbs_client_id) {
+	public CbsAccountsResponseMapper fetchCustomerAccounts(String identifierValue, String cbs_client_id) {
 		CbsAccountsResponseMapper accountsResponseMapper = new CbsAccountsResponseMapper();
 		try {
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-
 				if(cbsClientConfigData.getUseMobileBanking() == 1){
 					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
 					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
 							cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
 							new BigInteger(cbs_client_id));
 					stubsresults.authenticate_to_corebanking();
-					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(nationalId);
+					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(identifierValue);
 				}
 				else{
 					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
@@ -57,7 +56,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 							cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
 							new BigInteger(cbs_client_id));
 					stubsresults.authenticate_to_corebanking();
-					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(nationalId);
+					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(identifierValue);
 				}
 
 			} else {
@@ -67,7 +66,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 		} catch (Exception ex) {
 			ex.printStackTrace();
-			LOG.info("...........................IDNumber " + nationalId);
+			LOG.info("...........................IDNumber/MSISDN " + identifierValue);
 			LOG.error("An error occurred during accounts retrieval for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return accountsResponseMapper;

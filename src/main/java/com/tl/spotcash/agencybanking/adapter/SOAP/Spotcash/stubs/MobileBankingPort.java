@@ -49,8 +49,8 @@ public interface MobileBankingPort {
                     Holder<String> response,
             @WebParam(mode = WebParam.Mode.INOUT, name = "response_message", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
                     Holder<String> responseMessage,
-            @WebParam(mode = WebParam.Mode.INOUT, name = "agent_phone_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
-                    Holder<String> agentPhoneNo,
+            /*@WebParam(mode = WebParam.Mode.INOUT, name = "agent_phone_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+                    Holder<String> agentPhoneNo,*/
             @WebParam(name = "customerType", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
                     String customerType,
             @WebParam(name = "description", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
@@ -84,15 +84,37 @@ public interface MobileBankingPort {
     @ResponseWrapper(localName = "GetMemberAccounts_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.GetMemberAccountsResult")
     public void getMemberAccounts(
             @WebParam(mode = WebParam.Mode.INOUT, name = "mobilePhoneNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
-            javax.xml.ws.Holder<java.lang.String> idNumber,
+            javax.xml.ws.Holder<java.lang.String> mobilePhoneNo,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
             javax.xml.ws.Holder<java.lang.String> responseCode,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
             javax.xml.ws.Holder<java.lang.String> responseMessage,
             @WebParam(mode = WebParam.Mode.INOUT, name = "errorMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
-            javax.xml.ws.Holder<java.lang.String> errorMessage/*,
+            javax.xml.ws.Holder<java.lang.String> errorMessage,
             @WebParam(mode = WebParam.Mode.OUT, name = "return_value", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
-            javax.xml.ws.Holder<java.lang.Integer> returnValue*/
+            javax.xml.ws.Holder<java.lang.Integer> returnValue
+    );
+
+    @WebMethod(operationName = "ProcessReversal", action = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking:ProcessReversal")
+    @RequestWrapper(localName = "ProcessReversal", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ProcessReversal")
+    @ResponseWrapper(localName = "ProcessReversal_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ProcessReversalResult")
+    public void processReversal(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "requestID", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> requestId,
+            /*@WebParam(mode = WebParam.Mode.INOUT, name = "ref_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> refNo,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "phone_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> phoneNo,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "transaction_type", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> transactionType,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "account__number", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> accountNumber,*/
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "errorMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> errorMessage
     );
 
 }

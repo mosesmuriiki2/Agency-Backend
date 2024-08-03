@@ -32,7 +32,7 @@ public class Member {
     private String PhoneNo;
     @Setter
     @Getter
-    private boolean mobileBankingCustomer = false;
+    private boolean mobileWebservice = false;
 
     @JsonProperty("name")
     public String getName() {

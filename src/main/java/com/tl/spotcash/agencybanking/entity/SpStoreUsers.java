@@ -5,6 +5,8 @@
  */
 package com.tl.spotcash.agencybanking.entity;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -77,6 +79,10 @@ public class SpStoreUsers implements Serializable, UserDetails {
 
 	@Column(name = "DEACTIVATION_COUNT")
 	private int deactivationCount;
+
+	@Column(name = "ACCOUNT_NUMBER")
+	@Getter @Setter
+	private String accountNumber;
 
 	public SpStoreUsers() {
 	}

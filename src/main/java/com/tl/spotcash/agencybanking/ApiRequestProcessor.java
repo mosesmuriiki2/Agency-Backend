@@ -74,7 +74,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			if (!isAuth) {
 				LOGGER.info("AGENT AND CUSTOMER AUTHENTICATION FAILED");
 				return new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().failedAuthResponse());
-			} else {
+			}
+			else {
 				LOGGER.info("AGENT AND CUSTOMER AUTHENTICATED SUCCESSFULLY");
 				PosResponseMapper response = null;
 				SpCustomers customerDetail = null;
@@ -469,7 +470,9 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			else if(SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(serviceId)){
 				cbsRequestObj.setMobileServiceId("706");
 			}
-
+			else if(SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("5");
+			}
 
 			LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
 			return cbsRequestObj;

@@ -966,6 +966,7 @@ public class ApiRequestController {
                             if (!cbsMemberDetails.getName().equals("")) {
                                 spCustomer.setCustomerName(cbsMemberDetails.getName());
                             }
+                            spCustomer.setMobileWebservice(cbsMemberDetails.isMobileWebservice());
                             spCustomer.setSpCustId(cbsMemberDetails.getMemberNo());
                             spCustomer.setNationalId(cbsMemberDetails.getNationalId());
                             spCustomer.setMsisdn(cbsMemberDetails.getPhoneNo());
