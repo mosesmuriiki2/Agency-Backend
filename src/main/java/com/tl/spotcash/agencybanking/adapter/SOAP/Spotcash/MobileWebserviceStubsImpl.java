@@ -1,7 +1,9 @@
 package com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash;
 
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBanking;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBankingPort;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.MobileBanking;
@@ -237,7 +239,7 @@ public class MobileWebserviceStubsImpl {
 		try {
 			logger.info("attempting to fetch member image");
 			fetchImageResponse.setResponseCode(responseCode.value);
-			fetchImageResponse.setResponseMessage(responseMessage.value);
+			//fetchImageResponse.setResponseMessage(responseMessage.value);
 			logger.info("fetch member image response {} ", responseCode.value.trim());
 			//logger.info("fetch member image response message {} ", errorMessage.value.trim());
 			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode())
@@ -259,6 +261,7 @@ public class MobileWebserviceStubsImpl {
 				MemberDetails memberDetails  = new MemberDetails();
 				memberDetails.setMember(member);
 				fetchImageResponse.setMemberDetails(memberDetails);
+				fetchImageResponse.setResponseMessage(new Gson().toJson(memberDetails));
 			}
 			else {
 				logger.info("Error fetch");
@@ -266,6 +269,107 @@ public class MobileWebserviceStubsImpl {
 			}
 		} catch (Exception e) {
 			fetchImageResponse.setErrorString("Invalid CBS Error");
+			logger.warn("Exception thrown {} ", e);
+		}
+		return fetchImageResponse;
+	}
+
+	public FetchImageResponseMapper spotcash_validate_accounts_call(String accountNumberString) {
+		logger.info("validate account with no {} ", accountNumberString);
+		MobileBanking service = new MobileBanking();
+		MobileBankingPort portType = service.getMobileBankingPort();
+		ValidateAccountResponseMapper validateResponse = new ValidateAccountResponseMapper();
+		FetchImageResponseMapper fetchImageResponse = new FetchImageResponseMapper();
+
+		Holder<String> accountNumber = new Holder<>(accountNumberString);
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+		Holder<String> errorMessage = new Holder<>("");
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(
+				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+				host);
+
+		logger.info("Attempt for call to CBS for transaction validating accounts with account number"+accountNumberString);
+		//portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+
+		// Implementation to check for table locking.
+		int count = 1;
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for transaction validating accounts with account number"+accountNumberString);
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
+				if (useXmlTemplates) {
+					ObjectMapper mapper = new ObjectMapper();
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("account_number", accountNumberString);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
+					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+					logger.info("Request to CBS for Validate Account details call "+request3);
+					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
+					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
+					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
+				}
+				else {
+					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+				}
+				break;
+			} catch (SOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+		}
+
+		try {
+			logger.info("attempting to verify account");
+			logger.info("response code ::: "+responseCode.value);
+			validateResponse.setResponseCode(responseCode.value);
+			fetchImageResponse.setResponseCode(responseCode.value);
+			validateResponse.setResponseMessage(responseMessage.value);
+			logger.info("verify account response {} ", responseCode.value.trim());
+			logger.info("verify account response message {} ", errorMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Success verify account");
+				ObjectMapper mapper = new ObjectMapper();
+				mapper.configure(JsonParser.Feature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER, true);
+				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
+
+				Member member = new Member();
+				member.setMemberImage(validateResponse.getAccountDetails().getMemberImage());
+				member.setMemberNo(validateResponse.getAccountDetails().getMobileNo()); //TODO: Setting mobile number as member No.?
+				member.setNationalId(validateResponse.getAccountDetails().getIDNo());
+				member.setPhoneNo(validateResponse.getAccountDetails().getMobileNo());
+				member.setName(validateResponse.getAccountDetails().getOwnerName());
+				String memberImg = validateResponse.getAccountDetails().getMemberImage();
+				member.setMemberImage(memberImg != null ? memberImg : "");
+				member.setMobileWebservice(true);
+
+				MemberDetails memberDetails  = new MemberDetails();
+				memberDetails.setMember(member);
+				fetchImageResponse.setMemberDetails(memberDetails);
+				fetchImageResponse.setResponseMessage(new Gson().toJson(memberDetails));
+			}
+			else {
+				logger.info("Error fetch");
+				validateResponse.setErrorString(errorMessage.value);
+				fetchImageResponse.setErrorString(errorMessage.value);
+			}
+		} catch (Exception e) {
 			logger.warn("Exception thrown {} ", e);
 		}
 		return fetchImageResponse;
@@ -313,7 +417,7 @@ public class MobileWebserviceStubsImpl {
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 				}
 				else {
-					portType.getMemberAccounts(mobilePhoneNo, responseCode, responseMessage, errorMessage, returnValue);
+					portType.getSavingsAccounts(mobilePhoneNo, responseCode, responseMessage, errorMessage, returnValue);
 				}
 				break;
 			}

@@ -211,7 +211,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
     }
 
 	@Override
-	public FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id) {
+	public FetchImageResponseMapper fetchMemberImage(String identifier, String cbs_client_id) {
 		FetchImageResponseMapper fetchImageResponseMapper  = new FetchImageResponseMapper();
 		try {
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
@@ -227,14 +227,14 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 							cbsClientConfigData.getHostUrl(),environment,
 							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
 					stubsresults.authenticate_to_corebanking();
-					fetchImageResponseMapper = stubsresults.fetch_member_image_call(idNumber);
+					fetchImageResponseMapper = stubsresults.spotcash_validate_accounts_call(identifier);
 				}
 				else{
 					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
 							cbsClientConfigData.getHostUrl(),environment,
 							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
 					stubsresults.authenticate_to_corebanking();
-					fetchImageResponseMapper = stubsresults.fetch_member_image_call(idNumber);
+					fetchImageResponseMapper = stubsresults.fetch_member_image_call(identifier);
 				}
 			} else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
@@ -243,7 +243,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 		} catch (Exception ex) {
 			ex.printStackTrace();
-			LOG.info("...........................Id Number " + idNumber);
+			LOG.info("...........................Identifier(ID/MSISDN/Account Number) " + identifier);
 			LOG.error("An error occurred during fetch image for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return fetchImageResponseMapper;

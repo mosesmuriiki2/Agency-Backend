@@ -133,7 +133,7 @@ public class WebserviceResponseProcessor {
 						//First withdraw from the account of the agent Float then the customer
 						CbsRequestData agentCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 						agentCbsRequestData.setAccount_number(storeUser.getAccountNumber());
-						agentCbsRequestData.setMsisdn(agentCbsRequestData.getAgentPhoneNumber()); //Todo: confirmation of msisdn
+						agentCbsRequestData.setMsisdn(agentCbsRequestData.getAgentPhoneNumber());
 						agentCbsRequestData.setMobileServiceId("706");
 
 						LOGGER.info("AGENT WITHDRAWAL CBS REQUEST: {}", new Gson().toJson(agentCbsRequestData));
@@ -178,8 +178,10 @@ public class WebserviceResponseProcessor {
 							}
 						}
 					}
-				/*cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
-				System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));*/
+					else{
+						cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
+						System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
+					}
 				}
 				else{
 					cbsResponse = new CbsResponseData();

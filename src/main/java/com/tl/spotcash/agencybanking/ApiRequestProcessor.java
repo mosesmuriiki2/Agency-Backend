@@ -465,6 +465,7 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			String serviceId = transactionDataObj.getSpotcash_service_id();
 
 			if(SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(serviceId)){
+				//TODO: 701: Balance for a share capital account. What is the general service ID for balance enquiry?
 				cbsRequestObj.setMobileServiceId("701");
 			}
 			else if(SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(serviceId)){
@@ -472,6 +473,9 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			}
 			else if(SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(serviceId)){
 				cbsRequestObj.setMobileServiceId("5");
+			}
+			else if(SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("700");
 			}
 
 			LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
