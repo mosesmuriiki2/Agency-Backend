@@ -476,6 +476,9 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			else if(SpotcashTransactionService.CLIENT_MINISTATEMENT.getServiceId().equals(serviceId)){
 				cbsRequestObj.setMobileServiceId("709");
 			}
+			else if(SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("707");
+			}
 
 			LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
 			return cbsRequestObj;
