@@ -15,6 +15,8 @@ import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpXmlTemplates;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
@@ -25,8 +27,8 @@ import javax.xml.ws.soap.SOAPFaultException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.Authenticator;
-import java.util.HashMap;
-import java.util.Map;
+import java.text.SimpleDateFormat;
+import java.util.*;
 
 public class MobileWebserviceStubsImpl {
 
@@ -111,16 +113,14 @@ public class MobileWebserviceStubsImpl {
 		Holder<String> message = new Holder<>("");
 		Holder<String> response = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
-		Holder<String> startDate = new Holder<>("");
-		Holder<String> endDate = new Holder<>("");
+		Holder<String> startDate = new Holder<>(requestData.getStartDate() != null ? requestData.getStartDate() : "");
+		Holder<String> endDate = new Holder<>(requestData.getEndDate() != null ? requestData.getEndDate() : "");
 		Holder<String> startTime = new Holder<>("");
 		Holder<String> endTime = new Holder<>("");
 		Holder<String> emailaddress = new Holder<>("");
 
 		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
 		logger.info("data to be posted to the cbs");
 		logger.info(requestId.value+" , "+ phoneNo.value+" , "+transactionType.value+" , "+amount.value+" , "+trnx_charges.value+" , "+accountNumber.value+" , "+crAccount.value+" , "+status.value+" , "+fKey.value+" , "+balance.value+" , "+message.value+" , "+response.value+" , "+responseMessage.value+" , "+customerType+" , "+description);
@@ -141,7 +141,7 @@ public class MobileWebserviceStubsImpl {
 					ObjectMapper mapper = new ObjectMapper();
 					Map<String, String> requestMap = mapper.convertValue(requestData, Map.class);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("Spotcash", this.clientId);
-					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), new HashMap<String, String>(requestMap));
+					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), new HashMap<>(requestMap));
 					logger.info("Request to CBS for Spotcash call "+request);
 					String response1 = sharedFunctions.postToCbs("Spotcash", request, this.cbsUrl, this.userName, this.password);
 					logger.info("Response from CBS for Spotcash call "+response1);
@@ -388,10 +388,7 @@ public class MobileWebserviceStubsImpl {
 		Holder<Integer> returnValue = new Holder<>();
 
 		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
-
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
 		logger.info("Attempt for call to CBS for transaction of fetching accounts with msisdn: "+msisdn);
 
@@ -404,15 +401,15 @@ public class MobileWebserviceStubsImpl {
 				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching accounts with msisdn: "+msisdn);
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
 				if (useXmlTemplates) {
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberAccounts", this.clientId);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetSavingsAccounts", this.clientId);
 					ObjectMapper mapper = new ObjectMapper();
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("mobilePhoneNo", msisdn);
 
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for GetMemberAccounts call "+request3);
-					String response3 = sharedFunctions.postToCbs("GetMemberAccounts", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for GetMemberAccounts call "+response3);
+					logger.info("Request to CBS for GetSavingsAccounts call "+request3);
+					String response3 = sharedFunctions.postToCbs("GetSavingsAccounts", request3, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS for GetSavingsAccounts call "+response3);
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 				}
@@ -477,9 +474,7 @@ public class MobileWebserviceStubsImpl {
 		Holder<String> errorMessage = new Holder<>("");
 
 		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
 		logger.info("Attempt for call to CBS for transaction: "+transactionId);
 
@@ -549,5 +544,85 @@ public class MobileWebserviceStubsImpl {
 		return cbsresponse;
 	}
 
+	public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
+			String phoneNumber, String accountNumber, String startDate, String endDate, String startTime, String endTime) {
+		CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
+
+		try {
+			CbsRequestData cbsRequestData = new CbsRequestData();
+			cbsRequestData.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+			cbsRequestData.setStartDate(convertDateFormat(startDate));
+			cbsRequestData.setEndDate(convertDateFormat(endDate));
+			cbsRequestData.setMsisdn(phoneNumber);
+			cbsRequestData.setStartTime(startTime);
+			cbsRequestData.setEndTime(endTime);
+			cbsRequestData.setMobileServiceId("709");
+			cbsRequestData.setAccount_number(accountNumber);
+			cbsRequestData.setAmount("");
+			cbsRequestData.setTrnx_charges("");
+			cbsRequestData.setCustomerType("");
+
+			CbsResponseData res =  spotcash_cbs_call(cbsRequestData);
+			if ((ResponseCodes.SUCCESS.getResponseCode().equals(res.getResponse())
+					|| ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(res.getResponse()))
+					&& res.getResponseMessage() != null && !res.getResponseMessage().trim().isEmpty()) {
+				logger.info("Transactions Success fetch");
+				ObjectMapper mapper = new ObjectMapper();
+				String jsonResponse = (res.getResponseMessage()).replace("\\", "").replace("?","").replace("},]","}]");
+				JSONObject jsonObject = new JSONObject(jsonResponse);
+				TransactionsReport transactionsReport = new TransactionsReport();
+				List<Transaction> transactions  = new ArrayList<Transaction>();
+				JSONArray transList = (JSONArray) jsonObject.get("Transactions");
+				for(int i = 0; i < transList.length(); i ++){
+					JSONObject jObject = (JSONObject) transList.get(i);
+					Transaction trans  = new Transaction();
+					trans.setCustomerPhoneNo(jObject.get("customerPhoneNo").toString());
+					trans.setAmount(jObject.get("amount").toString());
+					trans.setDescription(jObject.get("description").toString());
+					trans.setPostingDate(jObject.get("postingDate").toString());
+					trans.setTransactionID(jObject.get("transactionID").toString());
+					trans.setCustomerNo(jObject.get("customerNo").toString());
+					trans.setCustomerName(jObject.get("customerName").toString());
+					trans.setPostingTime(jObject.get("postingTime").toString());
+					transactions.add(trans);
+				}
+				transactionsReport.setTransactions(transactions);
+				cbsresponse.setTransactions(transactionsReport);
+				cbsresponse.setErrorString("no error");
+				cbsresponse.setResponseCode("000");
+			}
+			else {
+				logger.info("Null Transactions fetch");
+				ObjectMapper mapper = new ObjectMapper();
+				cbsresponse.setResponseCode("xxx");
+				cbsresponse.setErrorString("No Results Found");
+				cbsresponse.setTransactions(null);
+			}
+		}
+		catch (Exception e) {
+			logger.warn("Exception thrown {} ", e);
+			cbsresponse.setErrorString("Failed to process request");
+		}
+
+		return cbsresponse;
+	}
+
+	private String convertDateFormat(String inputDateStr) {
+		SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd");
+		SimpleDateFormat outputFormat = new SimpleDateFormat("dd-MM-yyyy");
+		Date date;
+		String outputDateStr = "";
+
+		try {
+			date = inputFormat.parse(inputDateStr);
+			outputDateStr = outputFormat.format(date);
+		}
+		catch (Exception e) {
+			logger.info("FAILED TO PARSE DATE FORMAT. ERROR: {}", e.getMessage());
+			e.printStackTrace();
+		}
+
+		return outputDateStr;
+	}
 
 }

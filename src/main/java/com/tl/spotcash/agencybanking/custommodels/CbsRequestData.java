@@ -1,5 +1,8 @@
 package com.tl.spotcash.agencybanking.custommodels;
 
+import lombok.Getter;
+import lombok.Setter;
+
 /**
  *
  * @author liam
@@ -27,6 +30,11 @@ public class CbsRequestData {
     private String accountName;
     private String withdrawal_sms;
     private String mobileServiceId;
+    @Getter @Setter private String emailAddress;
+    @Getter @Setter private String startDate;
+    @Getter @Setter private String endDate;
+    @Getter @Setter private String startTime;
+    @Getter @Setter private String endTime;
 
 
     public void setAgent_store_code(String agent_store_code) {

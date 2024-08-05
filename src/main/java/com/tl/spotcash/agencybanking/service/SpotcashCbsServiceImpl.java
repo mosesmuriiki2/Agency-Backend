@@ -9,6 +9,7 @@ import com.tl.spotcash.agencybanking.custommodels.SOACbsAuthParams;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.entity.SpAgentStores;
+import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
 import org.slf4j.Logger;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import java.math.BigInteger;
 import java.util.HashMap;
@@ -81,14 +83,34 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			SpVpnclientsConfigs  cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
-				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-						cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
-						new BigInteger(cbs_client_id));
-				stubsresults.authenticate_to_corebanking();
-				transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber,
-						startDate, endDate, startTime, endTime);
-			} else {
+
+				if(cbsClientConfigData.getUseMobileBanking() == 1){
+					SpStoreUsers storeUser = crudTransactions.fetchStoreUser(phoneNumber, cbs_client_id);
+					if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())){
+						SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+						MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+								cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+								new BigInteger(cbs_client_id));
+						stubsresults.authenticate_to_corebanking();
+						transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber, storeUser.getAccountNumber(),
+								startDate, endDate, startTime, endTime);
+					}
+					else {
+						LOG.info("FAILED TO FETCH TRANSACTIONS REPORT. AGENT WITH MSISDN:{} HAS NO ACCOUNT NUMBER CONFIGURED", phoneNumber);
+						return transactionsResponseMapper;
+					}
+				}
+				else{
+					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+							new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber,
+							startDate, endDate, startTime, endTime);
+				}
+			}
+			else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
 				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations" +
 						" for client with client_id {} ", cbs_client_id);

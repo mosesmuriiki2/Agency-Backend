@@ -330,6 +330,9 @@ public class WebserviceResponseProcessor {
 						case TRANSACTION_NOT_POSTED:
 							corebankingresponse.setCorebankingResponseDescription("Transaction Not Posted");
 							break;
+						case INVALID_EMAIL_ADDRESS:
+							corebankingresponse.setCorebankingResponseDescription("Invalid email Address");
+							break;
 						default:
 							corebankingresponse.setCorebankingResponseDescription("Transaction failed to complete");
 							break;
