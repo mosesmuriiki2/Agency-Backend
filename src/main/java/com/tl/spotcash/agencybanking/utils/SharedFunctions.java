@@ -13,6 +13,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.*;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.CredentialsProvider;
@@ -144,50 +145,20 @@ public class SharedFunctions {
         return xmlGregCal;
     }
 
+    ///Customer agent transaction ID, Special transfer
     public String xmlRequestFormatter(String xmlTemplate, HashMap<String, String> requestMap){
-        xmlTemplate =requestMap.containsKey("phoneNumber") && requestMap.get("phoneNumber")!=null? xmlTemplate.replace("${phoneNumber}",requestMap.get("phoneNumber")):xmlTemplate.replace("${phoneNumber}","");
-        xmlTemplate = requestMap.containsKey("transactionId") && requestMap.get("transactionId")!=null?xmlTemplate.replace("${transactionId}",requestMap.get("transactionId")):xmlTemplate.replace("${transactionId}","");
-        xmlTemplate = requestMap.containsKey("msisdn") && requestMap.get("msisdn")!=null?xmlTemplate.replace("${msisdn}",requestMap.get("msisdn")):xmlTemplate.replace("${msisdn}","");
-        xmlTemplate = requestMap.containsKey("serviceId") && requestMap.get("serviceId")!=null?xmlTemplate.replace("${serviceId}",requestMap.get("serviceId")):xmlTemplate.replace("${serviceId}","");
-        xmlTemplate = requestMap.containsKey("amount") && requestMap.get("amount")!=null?xmlTemplate.replace("${amount}",requestMap.get("amount")):xmlTemplate.replace("${amount}","");
-        xmlTemplate = requestMap.containsKey("trnx_charges") && requestMap.get("trnx_charges")!=null?xmlTemplate.replace("${trnx_charges}",requestMap.get("trnx_charges")):xmlTemplate.replace("${trnx_charges}","");
-        xmlTemplate = requestMap.containsKey("account_number") && requestMap.get("account_number")!=null?xmlTemplate.replace("${account_number}",requestMap.get("account_number")):xmlTemplate.replace("${account_number}","");
-        xmlTemplate = requestMap.containsKey("otherAccountNumber") && requestMap.get("otherAccountNumber")!=null?xmlTemplate.replace("${otherAccountNumber}",requestMap.get("otherAccountNumber")):xmlTemplate.replace("${otherAccountNumber}","");
-        xmlTemplate = requestMap.containsKey("fkey") && requestMap.get("fkey")!=null?xmlTemplate.replace("${fkey}",requestMap.get("fkey")):xmlTemplate.replace("${fkey}","");
-        xmlTemplate = requestMap.containsKey("idNumber") && requestMap.get("idNumber")!=null?xmlTemplate.replace("${idNumber}",requestMap.get("idNumber")):xmlTemplate.replace("${idNumber}","");
-        xmlTemplate = requestMap.containsKey("agentPhoneNumber") && requestMap.get("agentPhoneNumber")!=null?xmlTemplate.replace("${agentPhoneNumber}",requestMap.get("agentPhoneNumber")):xmlTemplate.replace("${agentPhoneNumber}","");
-        xmlTemplate = requestMap.containsKey("customerType") && requestMap.get("customerType")!=null? xmlTemplate.replace("${customerType}",requestMap.get("customerType")):xmlTemplate.replace("${customerType}","");
-        xmlTemplate = requestMap.containsKey("description") && requestMap.get("description")!=null ?xmlTemplate.replace("${description}",requestMap.get("description")):xmlTemplate.replace("${description}","");
-        xmlTemplate = requestMap.containsKey("startDate") && requestMap.get("startDate")!=null?xmlTemplate.replace("${startDate}",requestMap.get("startDate")):xmlTemplate.replace("${startDate}","");
-        xmlTemplate = requestMap.containsKey("endDate") && requestMap.get("endDate")!=null?xmlTemplate.replace("${endDate}",requestMap.get("endDate")):xmlTemplate.replace("${endDate}","");
-        xmlTemplate = requestMap.containsKey("startTime") && requestMap.get("startTime")!=null?xmlTemplate.replace("${startTime}",requestMap.get("startTime")):xmlTemplate.replace("${startTime}","");
-        xmlTemplate = requestMap.containsKey("endTime") && requestMap.get("endTime")!=null?xmlTemplate.replace("${endTime}",requestMap.get("endTime")):xmlTemplate.replace("${endTime}","");
-        xmlTemplate = requestMap.containsKey("firstName") && requestMap.get("firstName")!=null?xmlTemplate.replace("${firstName}",requestMap.get("firstName")):xmlTemplate.replace("${firstName}","");
-        xmlTemplate = requestMap.containsKey("middleName") && requestMap.get("middleName")!=null?xmlTemplate.replace("${middleName}",requestMap.get("middleName")):xmlTemplate.replace("${middleName}","");
-        xmlTemplate = requestMap.containsKey("branchCode") && requestMap.get("branchCode")!=null?xmlTemplate.replace("${branchCode}",requestMap.get("branchCode")):xmlTemplate.replace("${branchCode}","");
-        xmlTemplate = requestMap.containsKey("surname") && requestMap.get("surname")!=null?xmlTemplate.replace("${surname}",requestMap.get("surname")):xmlTemplate.replace("${surname}","");
-        xmlTemplate = requestMap.containsKey("iDNo") && requestMap.get("iDNo")!=null?xmlTemplate.replace("${iDNo}",requestMap.get("iDNo")):xmlTemplate.replace("${iDNo}","");
-        xmlTemplate = requestMap.containsKey("pinNo") && requestMap.get("pinNo")!=null?xmlTemplate.replace("${pinNo}",requestMap.get("pinNo")):xmlTemplate.replace("${pinNo}","");
-        xmlTemplate = requestMap.containsKey("address") && requestMap.get("address")!=null?xmlTemplate.replace("${address}",requestMap.get("address")):xmlTemplate.replace("${address}","");
-        xmlTemplate = requestMap.containsKey("applicationNo") && requestMap.get("applicationNo")!=null?xmlTemplate.replace("${applicationNo}",requestMap.get("applicationNo")):xmlTemplate.replace("${applicationNo}","");
-        xmlTemplate = requestMap.containsKey("gender") && requestMap.get("gender")!=null?xmlTemplate.replace("${gender}",requestMap.get("gender")):xmlTemplate.replace("${gender}","");
-        xmlTemplate = requestMap.containsKey("occupation") && requestMap.get("occupation")!=null?xmlTemplate.replace("${occupation}",requestMap.get("occupation")):xmlTemplate.replace("${occupation}","");
-        xmlTemplate = requestMap.containsKey("phoneNo") && requestMap.get("phoneNo")!=null?xmlTemplate.replace("${phoneNo}",requestMap.get("phoneNo")):xmlTemplate.replace("${phoneNo}","");
-        xmlTemplate = requestMap.containsKey("email") && requestMap.get("email")!=null?xmlTemplate.replace("${email}",requestMap.get("email")):xmlTemplate.replace("${email}","");
-        xmlTemplate = requestMap.containsKey("passportPhoto") && requestMap.get("passportPhoto")!=null?xmlTemplate.replace("${passportPhoto}",requestMap.get("passportPhoto")):xmlTemplate.replace("${passportPhoto}","");
-        xmlTemplate = requestMap.containsKey("frontID") && requestMap.get("frontID")!=null?xmlTemplate.replace("${frontID}",requestMap.get("frontID")):xmlTemplate.replace("${frontID}","");
-        xmlTemplate = requestMap.containsKey("backID") && requestMap.get("backID")!=null?xmlTemplate.replace("${backID}",requestMap.get("backID")):xmlTemplate.replace("${backID}","");
-        xmlTemplate = requestMap.containsKey("signature") && requestMap.get("signature")!=null?xmlTemplate.replace("${signature}",requestMap.get("signature")):xmlTemplate.replace("${signature}","");
-        xmlTemplate = requestMap.containsKey("dateOfBirth") && requestMap.get("dateOfBirth")!=null?xmlTemplate.replace("${dateOfBirth}",requestMap.get("dateOfBirth")):xmlTemplate.replace("${dateOfBirth}","");
-        xmlTemplate = requestMap.containsKey("introducer") && requestMap.get("introducer")!=null?xmlTemplate.replace("${introducer}",requestMap.get("introducer")):xmlTemplate.replace("${introducer}","");
-        xmlTemplate = requestMap.containsKey("maritalStatus") && requestMap.get("maritalStatus")!=null?xmlTemplate.replace("${maritalStatus}",requestMap.get("maritalStatus")):xmlTemplate.replace("${maritalStatus}","");
-        xmlTemplate = requestMap.containsKey("iDIssueDate") && requestMap.get("iDIssueDate")!=null?xmlTemplate.replace("${iDIssueDate}",requestMap.get("iDIssueDate")):xmlTemplate.replace("${iDIssueDate}","");
-        xmlTemplate = requestMap.containsKey("reference") && requestMap.get("reference")!=null?xmlTemplate.replace("${reference}",requestMap.get("reference")):xmlTemplate.replace("${reference}","");
-        xmlTemplate = requestMap.containsKey("emailAddress") && requestMap.get("emailAddress")!=null?xmlTemplate.replace("${emailAddress}",requestMap.get("emailAddress")):xmlTemplate.replace("${emailAddress}","");
-        xmlTemplate = requestMap.containsKey("cr_account") && requestMap.get("cr_account")!=null?xmlTemplate.replace("${cr_account}",requestMap.get("cr_account")):xmlTemplate.replace("${cr_account}","");
-        xmlTemplate = requestMap.containsKey("status") && requestMap.get("status")!=null?xmlTemplate.replace("${status}",requestMap.get("status")):xmlTemplate.replace("${status}","");
-        xmlTemplate = requestMap.containsKey("mobileServiceId") && requestMap.get("mobileServiceId")!=null?xmlTemplate.replace("${mobileServiceId}",requestMap.get("mobileServiceId")):xmlTemplate.replace("${mobileServiceId}","");
-        xmlTemplate = requestMap.containsKey("mobilePhoneNo") && requestMap.get("mobilePhoneNo")!=null?xmlTemplate.replace("${mobilePhoneNo}",requestMap.get("mobilePhoneNo")):xmlTemplate.replace("${mobilePhoneNo}","");
+        Set<String> requestKeys = new HashSet<>(Arrays.asList("phoneNumber", "transactionId", "msisdn", "serviceId", "amount",
+                "trnx_charges", "account_number", "otherAccountNumber", "fkey", "idNumber", "agentPhoneNumber", "customerType",
+                "description", "startDate", "endDate", "startTime", "endTime", "firstName", "middleName", "branchCode", "surname",
+                "iDNo", "pinNo", "address", "applicationNo", "gender", "occupation", "phoneNo", "email", "passportPhoto", "frontID",
+                "backID", "signature", "dateOfBirth", "introducer", "maritalStatus", "iDIssueDate", "reference", "emailAddress",
+                "cr_account", "status", "mobileServiceId", "mobilePhoneNo", "requestID"));
+
+        for(String requestKey : requestKeys){
+            xmlTemplate = requestMap.containsKey(requestKey) && !ObjectUtils.isEmpty(requestMap.get(requestKey))
+                    ? xmlTemplate.replace(String.format("${%s}", requestKey) ,requestMap.get(requestKey))
+                    : xmlTemplate.replace(String.format("${%s}", requestKey),"[string]");
+        }
 
         return xmlTemplate;
     }
@@ -203,9 +174,7 @@ public class SharedFunctions {
         if (response.contains(firstString)) {
             response = response.substring(response.indexOf(firstString) + firstString.length(), response.indexOf(secondString));
         }
-        else {
-            response=null;
-        }
+        else response="";
         return response;
     }
 

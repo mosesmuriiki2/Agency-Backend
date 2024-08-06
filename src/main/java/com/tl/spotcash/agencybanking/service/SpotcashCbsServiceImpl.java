@@ -239,10 +239,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-
 				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
-
-				boolean useMobileBanking = true;
 
 				if(cbsClientConfigData.getUseMobileBanking() == 1) {
 					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),

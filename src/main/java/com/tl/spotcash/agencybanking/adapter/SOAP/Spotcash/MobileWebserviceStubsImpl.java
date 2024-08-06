@@ -20,6 +20,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
+import org.springframework.util.ObjectUtils;
 
 import javax.xml.ws.BindingProvider;
 import javax.xml.ws.Holder;
@@ -91,12 +92,8 @@ public class MobileWebserviceStubsImpl {
 		Holder<String> trnx_charges = new Holder<>(requestData.getTrnx_charges());
 		Holder<String> accountNumber = new Holder<>(requestData.getAccount_number());// NPM...
 		String customerType = requestData.getCustomerType();
-		String description = " ";
+		String description = !ObjectUtils.isEmpty(requestData.getDescription()) ? requestData.getDescription() : " ";
 		String fkeyString = "";
-		if(requestData.getDescription() != null){
-			if(!requestData.getDescription().equals(""))
-				description = requestData.getDescription();
-		}
 		if(requestData.getUserId() != null){
 			if(!requestData.getUserId().equals(""))
 				fkeyString = requestData.getUserId();
@@ -313,6 +310,7 @@ public class MobileWebserviceStubsImpl {
 					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
+					errorMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "errorMessage");
 				}
 				else {
 					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
@@ -489,7 +487,7 @@ public class MobileWebserviceStubsImpl {
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
 				if (useXmlTemplates) {
 					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("transactionId", transactionId);
+					hashMap.put("requestID", transactionId);
 					/*hashMap.put("msisdn", originalTransaction.getMsisdn());
 					hashMap.put("reference", originalTransaction.getTrxId());
 					hashMap.put("serviceId", originalTransaction.getServiceId().toString());
