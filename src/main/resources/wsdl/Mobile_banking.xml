@@ -521,6 +521,26 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="ValidateAccountDetailsWithImageAMust">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ValidateAccountDetailsWithImageAMust_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
             <element name="SpotcashRegistration22">
                 <complexType>
                     <sequence>
@@ -1178,6 +1198,12 @@
     <message name="ValidateAccountDetails_Result">
         <part name="parameters" element="tns:ValidateAccountDetails_Result"/>
     </message>
+    <message name="ValidateAccountDetailsWithImageAMust">
+        <part name="parameters" element="tns:ValidateAccountDetailsWithImageAMust"/>
+    </message>
+    <message name="ValidateAccountDetailsWithImageAMust_Result">
+        <part name="parameters" element="tns:ValidateAccountDetailsWithImageAMust_Result"/>
+    </message>
     <message name="SpotcashRegistration22">
         <part name="parameters" element="tns:SpotcashRegistration22"/>
     </message>
@@ -1416,6 +1442,10 @@
         <operation name="ValidateAccountDetails">
             <input name="ValidateAccountDetails" message="tns:ValidateAccountDetails"/>
             <output name="ValidateAccountDetails_Result" message="tns:ValidateAccountDetails_Result"/>
+        </operation>
+        <operation name="ValidateAccountDetailsWithImageAMust">
+            <input name="ValidateAccountDetailsWithImageAMust" message="tns:ValidateAccountDetailsWithImageAMust"/>
+            <output name="ValidateAccountDetailsWithImageAMust_Result" message="tns:ValidateAccountDetailsWithImageAMust_Result"/>
         </operation>
         <operation name="SpotcashRegistration22">
             <input name="SpotcashRegistration22" message="tns:SpotcashRegistration22"/>
@@ -1715,6 +1745,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="ValidateAccountDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="ValidateAccountDetailsWithImageAMust">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/MobileBanking:ValidateAccountDetailsWithImageAMust" style="document"/>
+            <input name="ValidateAccountDetailsWithImageAMust">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="ValidateAccountDetailsWithImageAMust_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

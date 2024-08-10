@@ -303,17 +303,17 @@ public class MobileWebserviceStubsImpl {
 					ObjectMapper mapper = new ObjectMapper();
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("account_number", accountNumberString);
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetailsWithImageAMust", this.clientId);
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 					logger.info("Request to CBS for Validate Account details call "+request3);
-					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
+					String response3 = sharedFunctions.postToCbs("ValidateAccountDetailsWithImageAMust", request3, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS for ValidateAccountDetailsWithImageAMust call "+response3);
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 					errorMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "errorMessage");
 				}
 				else {
-					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+					portType.validateAccountDetailsWithImageAMust(accountNumber, responseCode, responseMessage, errorMessage);
 				}
 				break;
 			} catch (SOAPFaultException serverSOAPFaultException) {

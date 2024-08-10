@@ -125,6 +125,20 @@ public interface MobileBankingPort {
             javax.xml.ws.Holder<java.lang.String> errorMessage
     );
 
+    @WebMethod(operationName = "ValidateAccountDetailsWithImageAMust", action = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking:ValidateAccountDetailsWithImageAMust")
+    @RequestWrapper(localName = "ValidateAccountDetailsWithImageAMust", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ValidateAccountDetailsWithImageAMust")
+    @ResponseWrapper(localName = "ValidateAccountDetailsWithImageAMust_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ValidateAccountDetailsWithImageAMustResult")
+    public void validateAccountDetailsWithImageAMust(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "accountNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> accountNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "errorMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
+            javax.xml.ws.Holder<java.lang.String> errorMessage
+    );
+
     @WebMethod(operationName = "ProcessReversal", action = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking:ProcessReversal")
     @RequestWrapper(localName = "ProcessReversal", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ProcessReversal")
     @ResponseWrapper(localName = "ProcessReversal_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.ProcessReversalResult")

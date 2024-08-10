@@ -21,6 +21,7 @@ import org.springframework.util.ObjectUtils;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.security.SecureRandom;
 import java.util.*;
 
 /**
@@ -733,4 +734,14 @@ public class WebserviceResponseProcessor {
 			return corebankingresponse;
 		}
 	}
+
+	private String generateRandomString() {
+		String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+		int LENGTH = 20;
+		SecureRandom random = new SecureRandom();
+		StringBuilder sb = new StringBuilder(LENGTH);
+		for (int i = 0; i < LENGTH; i++) sb.append(CHARACTERS.charAt(random.nextInt(CHARACTERS.length())));
+		return sb.toString();
+	}
+
 }
