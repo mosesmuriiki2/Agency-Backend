@@ -1177,6 +1177,371 @@ public class ApiRequestController {
                 secretKey), HttpStatus.NOT_FOUND);*/
     }
 
+
+
+    /**
+     * This is endpoint is used for initiating OTP Authentication before an event registration is processed.
+     * @param payload
+     * @return
+     * @throws Exception
+     */
+    @RequestMapping(value = "/initiateEventsOtp", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> initiateEventsOtp(@RequestBody String payload, HttpServletResponse resp) throws Exception {
+        // Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        // Tokens that contain the deviceId use a dynamic encryption Key
+        if (!ObjectUtils.isEmpty(deviceId)) {
+            // Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            // Note: The response has been encrypted using the static secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
+            // Event registration is outside working hours.
+            LOGGER.error("Event Registration Request is outside working hours!");
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "eventregistrationRequestOutsideWorkingHours",
+                    "Event Registration request is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> otpRequest = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        String msisdn = otpRequest.get("msisdn");
+        String id = otpRequest.get("id");
+        String cbs_auth = otpRequest.get("cbs_auth");
+        String client_id = otpRequest.get("clientId");
+
+        LOGGER.info("initiateEventOtp/{id}/{msisdn}/{client_id}/{store_user_id}");
+        String smsUrl = environment.getRequiredProperty("datasource.spotcash.smsSendingUrl");
+        String otpMessage = "OTP NOT SENT";
+
+        Map<String, String> response = new HashMap<>();
+        String otpFailed = errorMessageService.getErrorMessage(client_id,
+                "otpAuthFailed", "Sorry, OTP Authentication failed. Please Try again later");
+        response.put("message", otpMessage);
+        response.put("narration", otpFailed);
+
+        try {
+            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(client_id)));
+            Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(agentStoreId));
+            if (optionalAgent.isPresent()) {
+                SpAgents spAgent = optionalAgent.get();
+                if (spAgent.getSmsUrl() != null) {
+                    if (!spAgent.getSmsUrl().equals("")) {
+                        smsUrl = spAgent.getSmsUrl();
+                    }
+                }
+            }
+
+            // Generate the OTP
+            if (Integer.parseInt(cbs_auth) == 1) { // CBS Auth - Yes
+                if (optionalStoreUser.isPresent()) {
+                    SpStoreUsers storeUser = optionalStoreUser.get();
+                    int otp = otpService.generateOTP(id, client_id);
+                    crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
+                    if (SharedFunctions.validPhoneNumber(msisdn)) {
+                        String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+
+                        LOGGER.debug(msg);
+                        if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
+                            LOGGER.info("SMS Successfully");
+                        } else {
+                            LOGGER.info("SMS Sending Failed");
+                        }
+                        otpMessage = "OTP SENT";
+                        response.put("message", otpMessage);
+                        response.put("narration", otpMessage);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    } else {
+                        LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
+
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    }
+                } else {
+                    LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                }
+            } else {
+                Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData("nationalId", id));
+                if (optionalSpCustomer.isPresent()) {
+                    SpCustomers spCustomer = optionalSpCustomer.get();
+                    if (spCustomer.getSubscriptionStatus().toString().trim().equals("1")) {
+                        if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
+                            if (optionalStoreUser.isPresent()) {
+                                SpStoreUsers storeUser = optionalStoreUser.get();
+                                int otp = otpService.generateOTP(id, client_id);
+                                crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
+                                String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                                LOGGER.debug(msg);
+                                if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
+                                    LOGGER.info("SMS Successfully");
+                                } else {
+                                    LOGGER.info("SMS Sending Failed");
+                                }
+                                otpMessage = "OTP SENT";
+                                response.put("message", otpMessage);
+                                response.put("narration", otpMessage);
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                            } else {
+                                LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                            }
+                        } else {
+                            LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
+                            response.put("message", otpMessage);
+                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        }
+                    } else {
+                        otpMessage = "Customer Locked";
+                        String errorNarration = errorMessageService.getErrorMessage(client_id,
+                                "customerLocked", "Customer Locked");
+                        response.put("message", otpMessage);
+                        response.put("narration", errorNarration);
+                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                    }
+                } else {
+                    otpMessage = "Customer with the id was not found";
+                    response.put("message", otpMessage);
+                    response.put("narration", "Customer not Found");
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.error("GENERATE OTP EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        LOGGER.info(otpMessage);
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+    }
+
+
+
+
+    /**
+     * This endpoint handles OTP verification for registration of events.
+     * @param payload
+     * @param servletRequest
+     * @return
+     * @throws Exception
+     */
+    @RequestMapping(value = "/eventsconfirmOtp", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> eventsconfirmOtp(@RequestBody String payload, HttpServletRequest servletRequest,
+                                              HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+            // Transaction is outside working hours.
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            LOGGER.error("Event Registration Request is outside working hours!");
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "eventRegistrationOutsideWorkingHours",
+                    "Event Registration is outside working hours");
+            AuthResponse response = new AuthResponse("01",  errorNarration);
+
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        HashMap<String, String> otpRequest = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
+
+        String otpString = otpRequest.get("otp");
+        String idNumber = otpRequest.get("customerId");
+        //String agentStoreId = otpRequest.get("agentStoreId");
+        LOGGER.info("CONFIRM_OTP PAYLOAD: OTP :: {}, CUSTOMER_ID :: {}", otpString, idNumber);
+
+        Map<String, String> response = new HashMap<>();
+
+        try {
+            int otp = Integer.parseInt(otpString);
+            String clientIdString = otpService.getClientId(idNumber);
+            Long clientId = StringUtils.hasText(clientIdString) ? Long.valueOf(clientIdString) : null;
+            if (otp > 0) {
+                int serverOtp = otpService.getOtp(idNumber);
+                LOGGER.debug("*** ENTRIES IN OTP_CACHE AS MAP :: {} ***", otpService.getAllEntries());
+                LOGGER.debug("*** OTP RETRIEVED FROM CACHE : {} ***", serverOtp);
+                if (serverOtp > 0) {
+                    if (otp == serverOtp) {
+                        otpService.clearOTP(idNumber);
+                        otpService.clearKeyClientMap(idNumber);
+                        LOGGER.info("Resetting OTP retries for customer... nationalId :: {}, clientId :: {}", idNumber, clientId);
+                        crudTransactions.resetOtpLog(idNumber);
+                        response.put("message", "VALID");
+                        response.put("narration", "VALID");
+                    }
+                    else {
+
+                        response.put("message", "INVALID");
+                        response.put("narration", "INVALID");
+                    }
+
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
+                }
+                else {
+
+                    LOGGER.error("OTP SERVICE >>>>  OTP HAS EXPIRED: {} <<<<", serverOtp);
+                    response.put("message", "OTP_EXPIRED");
+                    // Note: The narration is the message that is displayed to the user, thus,
+                    // you MUST include a user-friendly narration for "OTP_EXPIRED".
+                    String clientID = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+                    String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientID), "otpExpired",
+                            "Sorry, OTP has expired. Please Initiate a new request");
+                    response.put("narration", errorNarration);
+                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
+                }
+            }
+            else {
+                HashMap<String, String> otpResult = otpService.updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
+                        SharedFunctions.getRemoteIpAddress(servletRequest, environment));
+
+                String errorNarration = "";
+
+                if(otpResult.get("otpRetriesLeft").equals("0")){
+                    errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpCustomerBlacklisted",
+                            "Event Registration Incomplete. Wrong Otp entry retries exceeded.");
+                }
+                else {
+                    errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "invalidOtp",
+                            otpResult.get("otpRetriesLeft") +" OTP Retries left");
+                }
+
+                // Parse the tags if there is any
+                errorNarration = ErrorMessageService.parseOtpMessage(errorNarration, otpResult);
+
+                response.put("message", "INVALID");
+                response.put("otpRetryCount", otpResult.get("otpRetryCount"));
+                response.put("customerOtpRetries", otpResult.get("customerOtpRetries"));
+                response.put("otpRetriesLeft", otpResult.get("otpRetriesLeft"));
+                response.put("narration", errorNarration);
+                LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
+            }
+        }
+        catch (Exception e) {
+            LOGGER.error("CONFIRMING OTP EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+            response.put("message", "OTP SERVICE ERROR");
+            // Note: The narration is the message that is displayed to the user, thus,
+            // you MUST include a user-friendly narration for "OTP SERVICE ERROR".
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId),
+                    "otpAuthFailed", "Sorry, OTP Authentication failed. Please Try again later");
+            response.put("narration", errorNarration);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     /**
      * This is endpoint is used for initiating OTP Authentication before a transaction is processed.
      * @param payload
