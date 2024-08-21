@@ -191,6 +191,8 @@ public class JwtTokenUtil {
             else claim = Crypt.decrypt(claims.get(claimKey, String.class).replace("\n", ""), encryptionKey);
         }
 
+        LOGGER.info("This is the claim -----" + claim);
+
         return claim;
     }
 

@@ -1323,6 +1323,7 @@ public class WebserviceStubsImpl {
 			logger.info("fetch events response message {} ", responseMessage.value.trim());
 			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
 				logger.info("Success fetching member Details.......");
+				logger.info("This is the Json data qazscw " + new Gson().fromJson(responseMessage.value, EventsCbsResponse.class) );
 				cbsResponse.setResponseMessage(new Gson().fromJson(responseMessage.value, EventsCbsResponse.class));
 			}
 			else {
@@ -1385,7 +1386,7 @@ public class WebserviceStubsImpl {
 						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
 						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
 						eventId.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "eventId");
-						//idNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "idNumber");
+						idNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "idNumber");
 						authenticationMode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "authenticationMode");
 					}
 					else {
@@ -1449,6 +1450,131 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+
+	public EventRegistrationCbsResponse registerNonMemberToEvent(RegisterNonMemberRequest request) {
+		logger.info("Registering member with ID number: {}, to eventID: {}, for clientID: {} ",
+				request.getIdNumber(), request.getEventId(), request.getClientId());
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		EventRegistrationCbsResponse cbsResponse = new EventRegistrationCbsResponse();
+
+		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
+
+		//CBS Request
+		Holder<String> name = new Holder<>(request.getName());
+		Holder<String> idNumber = new Holder<>(request.getIdNumber());
+		Holder<String> phoneNumber = new Holder<>(request.getEventId());
+		Holder<String> gender = new Holder<>(request.getGender());
+		Holder<String> agentDevicePhone = new Holder<>(storeUserMsisdn);
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		// Implementation to check for table locking.
+		int count = 1;
+
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for transaction, event registration for client id: "+request.getClientId());
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+				if (useXmlTemplates) {
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("idNumber", request.getIdNumber());
+					hashMap.put("eventId", request.getEventId());
+					hashMap.put("authenticationMode", request.getAuthenticationMode());
+					hashMap.put("agentDevicePhone", storeUserMsisdn);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("RegisterNonMember", this.clientId);
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
+					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+
+					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")){
+						logger.info("Request to CBS for RegisterMember call " +request);
+						String response1 = sharedFunctions.postToCbs("RegisterNonMember", cbsRequest, this.cbsUrl, this.userName, this.password);
+						logger.info("Response from Cbs for RegisterNonMember call "+response1);
+						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+						name.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "name");
+						idNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "idNumber");
+						phoneNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "phoneNumber");
+						gender.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "gender");
+					}
+					else {
+						String respons = "";
+						RestTemplate restTemplate = new RestTemplate();
+						HttpHeaders headers = new HttpHeaders();
+						headers.setContentType(MediaType.TEXT_XML);
+						// Encrypt and return the response
+						String encryptRequestMap = Crypt.encrypt(cbsRequest, sharedFunctions.getSecretKey(environment));
+						HttpEntity<String> entity = new HttpEntity<>(encryptRequestMap, headers);
+						ResponseEntity<String> respnse = restTemplate.exchange(bridgeConfigs.getHostUrl() , HttpMethod.POST, entity, String.class);
+
+						respons =  respnse.getBody();
+						if (respons != null && !respons.isEmpty()) {
+							respons = Crypt.decrypt(respons, environment.getRequiredProperty("bridgeEncryptionKey.key"));
+							responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseMessage");
+							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseCode");
+							name.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "name");
+							idNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "idNumber");
+						}
+					}
+				}
+				else portType.registerNonMemberToEvent(name,idNumber, phoneNumber,gender , responseCode, responseMessage);
+				break;
+			}
+			catch (ServerSOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+			catch (Exception e) { throw new RuntimeException(e); }
+		}
+
+		try {
+			logger.info("attempting to register non member to an event from CBS");
+			cbsResponse.setResponseCode(responseCode.value);
+			logger.info("Registering non member to an event response code:{} ", responseCode.value.trim());
+			logger.info("Registering non member to an event response message:{} ", responseMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Success registering non member to event.......");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+			else {
+				logger.info("Registration Failed");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+		}
+		catch (Exception e) {
+			cbsResponse.setResponseMessage("Failed to Register non member to an event.");
+			logger.warn("Exception thrown {} ", e);
+		}
+		return cbsResponse;
+	}
+
+
+
+
+
+
+
+
+
+
+
 
 
 	public RedeemItemCbsResponse redeemableItems(RedeemItemsRequest request) {

@@ -44,6 +44,8 @@ public interface SpotcashCbsService {
 
     EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request);
 
+    EventRegistrationCbsResponse registerNonMemberToEvent(RegisterNonMemberRequest request);
+
     RedeemItemCbsResponse getRedeemItems(RedeemItemsRequest request);
 
     GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData);

@@ -438,6 +438,30 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="NonMemberDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="NonMemberDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
             <element name="ViewDetails">
                 <complexType>
                     <sequence>
@@ -569,6 +593,12 @@
     <message name="RedeemItemsSelected_Result">
         <part name="parameters" element="tns:RedeemItemsSelected_Result"/>
     </message>
+    <message name="NonMemberDetails">
+        <part name="parameters" element="tns:NonMemberDetails"/>
+    </message>
+    <message name="NonMemberDetails">
+        <part name="parameters" element="tns:NonMemberDetails_Result"/>
+    </message>
     <message name="ViewDetails">
         <part name="parameters" element="tns:ViewDetails"/>
     </message>
@@ -648,6 +678,10 @@
         <operation name="RedeemItemsSelected">
             <input name="RedeemItemsSelected" message="tns:RedeemItemsSelected"/>
             <output name="RedeemItemsSelected_Result" message="tns:RedeemItemsSelected_Result"/>
+        </operation>
+        <operation name="NonMemberDetails">
+            <input name="NonMemberDetails" message="tns:NonMemberDetails"/>
+            <output name="NonMemberDetails_Result" message="tns:NonMemberDetails_Result"/>
         </operation>
         <operation name="ViewDetails">
             <input name="ViewDetails" message="tns:ViewDetails"/>
@@ -816,6 +850,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="RedeemItemsSelected_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="NonMemberDetails">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:NonMemberDetails" style="document"/>
+            <input name="NonMemberDetails">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="NonMemberDetails_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

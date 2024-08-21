@@ -423,6 +423,36 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		return cbsResponse;
 	}
 
+	@Override
+	public EventRegistrationCbsResponse registerNonMemberToEvent(RegisterNonMemberRequest request) {
+		EventRegistrationCbsResponse cbsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+						cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+						new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				cbsResponse = stubsresults.registerNonMemberToEvent(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching events for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return cbsResponse;
+	}
+
+
 
 	//method handling response from cbs for the available redeemable items
 	@Override
