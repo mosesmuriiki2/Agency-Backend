@@ -99,6 +99,7 @@ public class WebserviceResponseProcessor {
 						cbsrequestdata.setAccount_number(storeUser.getAccountNumber());
 						cbsrequestdata.setAmount("0");
 						cbsrequestdata.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+						cbsrequestdata.setMobileServiceId("30");
 
 						CbsResponseData responseData = stubsresults.spotcash_cbs_call(cbsrequestdata);
 
@@ -128,12 +129,13 @@ public class WebserviceResponseProcessor {
 					LOGGER.info("REQUEST DATA BEFORE CALLING MOBILE BANKING CBS<><><>");
 					LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
 
-					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
+					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
+						|| SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
 						//First withdraw from the account of the agent Float then the customer
 						CbsRequestData agentCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 						agentCbsRequestData.setAccount_number(storeUser.getAccountNumber());
 						agentCbsRequestData.setMsisdn(agentCbsRequestData.getAgentPhoneNumber());
-						agentCbsRequestData.setMobileServiceId("706");
+						agentCbsRequestData.setMobileServiceId("34");
 						//Prefix the agent float deduction transaction ID with 'MA'
 						agentCbsRequestData.setTransactionId(String.format("MA%s", cbsrequestdata.getTransactionId()));
 						agentCbsRequestData.setDescription(String.format("Special withdrawal from account %s to destination account %s",
@@ -148,6 +150,12 @@ public class WebserviceResponseProcessor {
 							CbsRequestData customerCbsRequest = new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 							customerCbsRequest.setDescription(String.format("Special deposit to account %s from account %s",
 									cbsrequestdata.getAccount_number(), storeUser.getAccountNumber()));
+
+							if(SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
+								customerCbsRequest.setMobileServiceId("38");
+							}
+							else customerCbsRequest.setMobileServiceId("33");
+
 							LOGGER.info("CUSTOMER DEPOSIT CBS REQUEST: {}", new Gson().toJson(customerCbsRequest));
 							cbsResponse = stubsresults.spotcash_cbs_call(customerCbsRequest);
 							LOGGER.info("CUSTOMER DEPOSIT CBS RESPONSE: {}", new Gson().toJson(cbsResponse));
@@ -163,16 +171,17 @@ public class WebserviceResponseProcessor {
 						LOGGER.info("CUSTOMER MOBILE WITHDRAWAL CBS REQUEST: {}", new Gson().toJson(cbsrequestdata));
 						cbsrequestdata.setDescription(String.format("Special withdrawal from account %s to destination account %s",
 								storeUser.getAccountNumber(), cbsrequestdata.getAccount_number()));
+						cbsrequestdata.setMobileServiceId("35");
 						cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
 						LOGGER.info("CUSTOMER MOBILE WITHDRAWAL CBS RESPONSE: {}", new Gson().toJson(cbsResponse));
 
 						if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())){
-							//Do the customer Request
+							//Do the agent deposit Request
 							CbsRequestData agentCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 							agentCbsRequestData.setTransactionId(String.format("MA%s", cbsrequestdata.getTransactionId()));
 							agentCbsRequestData.setAccount_number(storeUser.getAccountNumber());
 							agentCbsRequestData.setMsisdn(agentCbsRequestData.getAgentPhoneNumber());
-							agentCbsRequestData.setMobileServiceId("705");
+							agentCbsRequestData.setMobileServiceId("32");
 							agentCbsRequestData.setDescription(String.format("Special deposit to account %s from account %s",
 									storeUser.getAccountNumber(), cbsrequestdata.getAccount_number()));
 
@@ -186,7 +195,17 @@ public class WebserviceResponseProcessor {
 							}
 						}
 					}
-					else{
+					else {
+						if(SpotcashTransactionService.CLIENT_MINISTATEMENT.getServiceId().equals(cbsrequestdata.getServiceId())){
+							cbsrequestdata.setMobileServiceId("37");
+						}
+						else if(SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(cbsrequestdata.getServiceId())){
+							cbsrequestdata.setMobileServiceId("3");
+						}
+						else if(SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())){
+							cbsrequestdata.setMobileServiceId("31");
+						}
+
 						cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
 						System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
 					}

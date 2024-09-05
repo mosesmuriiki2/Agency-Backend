@@ -464,7 +464,7 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 
 			String serviceId = transactionDataObj.getSpotcash_service_id();
 
-			if(SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(serviceId) || SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(serviceId)){
+			/*if(SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(serviceId) || SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(serviceId)){
 				cbsRequestObj.setMobileServiceId("700");
 			}
 			else if(SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(serviceId)){
@@ -478,7 +478,7 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			}
 			else if(SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(serviceId)){
 				cbsRequestObj.setMobileServiceId("707");
-			}
+			}*/
 
 			LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
 			return cbsRequestObj;

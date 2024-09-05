@@ -554,7 +554,7 @@ public class MobileWebserviceStubsImpl {
 			cbsRequestData.setMsisdn(phoneNumber);
 			cbsRequestData.setStartTime(startTime);
 			cbsRequestData.setEndTime(endTime);
-			cbsRequestData.setMobileServiceId("709");
+			cbsRequestData.setMobileServiceId("36");
 			cbsRequestData.setAccount_number(accountNumber);
 			cbsRequestData.setAmount("");
 			cbsRequestData.setTrnx_charges("");
