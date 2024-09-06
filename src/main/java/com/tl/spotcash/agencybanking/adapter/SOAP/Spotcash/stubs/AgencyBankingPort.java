@@ -346,13 +346,17 @@ public interface AgencyBankingPort {
     @ResponseWrapper(localName = "NonMemberDetails_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.NonMemberDetails")
     public void registerNonMemberToEvent(
             @WebParam(mode = WebParam.Mode.INOUT, name = "name", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> idNumber,
+            javax.xml.ws.Holder<java.lang.String> name,
             @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> authenticationMode,
+            javax.xml.ws.Holder<java.lang.String> idNumber,
             @WebParam(mode = WebParam.Mode.INOUT, name = "phoneNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> eventId,
+            javax.xml.ws.Holder<java.lang.String> phoneNumber,
             @WebParam(mode = WebParam.Mode.INOUT, name = "gender", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> agentDevicePhone,
+            javax.xml.ws.Holder<java.lang.String> gender,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "devicePhoneNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> devicePhoneNo,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> responseCode,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")

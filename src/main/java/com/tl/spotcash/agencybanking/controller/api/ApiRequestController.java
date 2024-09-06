@@ -7,6 +7,7 @@ import com.tl.spotcash.agencybanking.ApiRequestProcessor;
 import com.tl.spotcash.agencybanking.ApiResponseCodes;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.*;
+import com.tl.spotcash.agencybanking.custommodels.agent.Agent;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
@@ -1211,7 +1212,8 @@ public class ApiRequestController {
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
         if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
             secretKey = tokenKey.getDataKey();
-        } else {
+        }
+        else {
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
@@ -1247,21 +1249,18 @@ public class ApiRequestController {
 
         String msisdn = otpRequest.get("msisdn");
         String id = otpRequest.get("id");
-        String cbs_auth = otpRequest.get("cbs_auth");
-        String client_id = otpRequest.get("clientId");
 
-        LOGGER.info("initiateEventOtp/{id}/{msisdn}/{client_id}/{store_user_id}");
         String smsUrl = environment.getRequiredProperty("datasource.spotcash.smsSendingUrl");
         String otpMessage = "OTP NOT SENT";
 
         Map<String, String> response = new HashMap<>();
-        String otpFailed = errorMessageService.getErrorMessage(client_id,
+        String otpFailed = errorMessageService.getErrorMessage(clientId,
                 "otpAuthFailed", "Sorry, OTP Authentication failed. Please Try again later");
         response.put("message", otpMessage);
         response.put("narration", otpFailed);
 
         try {
-            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(client_id)));
+            Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(clientId)));
             Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(agentStoreId));
             if (optionalAgent.isPresent()) {
                 SpAgents spAgent = optionalAgent.get();
@@ -1272,91 +1271,42 @@ public class ApiRequestController {
                 }
             }
 
-            // Generate the OTP
-            if (Integer.parseInt(cbs_auth) == 1) { // CBS Auth - Yes
-                if (optionalStoreUser.isPresent()) {
-                    SpStoreUsers storeUser = optionalStoreUser.get();
-                    int otp = otpService.generateOTP(id, client_id);
-                    crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                    if (SharedFunctions.validPhoneNumber(msisdn)) {
-                        String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+            if (optionalStoreUser.isPresent()) {
+                SpStoreUsers storeUser = optionalStoreUser.get();
+                int otp = otpService.generateOTP(id, clientId);
 
-                        LOGGER.debug(msg);
-                        if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
-                            LOGGER.info("SMS Successfully");
-                        } else {
-                            LOGGER.info("SMS Sending Failed");
-                        }
-                        otpMessage = "OTP SENT";
-                        response.put("message", otpMessage);
-                        response.put("narration", otpMessage);
-                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                if (SharedFunctions.validPhoneNumber(msisdn)) {
+                    String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+
+                    LOGGER.debug(msg);
+                    if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
+                        LOGGER.info("SMS Successfully");
                     } else {
-                        LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
-
-                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+                        LOGGER.info("SMS Sending Failed");
                     }
-                } else {
-                    LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                    otpMessage = "OTP SENT";
+                    response.put("message", otpMessage);
+                    response.put("narration", otpMessage);
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                }
-            } else {
-                Optional<SpCustomers> optionalSpCustomer = Optional.ofNullable(crudTransactions.fetchCustomerData("nationalId", id));
-                if (optionalSpCustomer.isPresent()) {
-                    SpCustomers spCustomer = optionalSpCustomer.get();
-                    if (spCustomer.getSubscriptionStatus().toString().trim().equals("1")) {
-                        if (sharedFunctions.validPhoneNumber(spCustomer.getMsisdn())) {
-                            if (optionalStoreUser.isPresent()) {
-                                SpStoreUsers storeUser = optionalStoreUser.get();
-                                int otp = otpService.generateOTP(id, client_id);
-                                crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                                String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
-                                LOGGER.debug(msg);
-                                if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
-                                    LOGGER.info("SMS Successfully");
-                                } else {
-                                    LOGGER.info("SMS Sending Failed");
-                                }
-                                otpMessage = "OTP SENT";
-                                response.put("message", otpMessage);
-                                response.put("narration", otpMessage);
-                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                            } else {
-                                LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
-                                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                            }
-                        } else {
-                            LOGGER.info("Invalid Phone: " + spCustomer.getMsisdn() + " for Incoming OTP Message.");
-                            response.put("message", otpMessage);
-                            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                        }
-                    } else {
-                        otpMessage = "Customer Locked";
-                        String errorNarration = errorMessageService.getErrorMessage(client_id,
-                                "customerLocked", "Customer Locked");
-                        response.put("message", otpMessage);
-                        response.put("narration", errorNarration);
-                        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                    }
                 } else {
-                    otpMessage = "Customer with the id was not found";
-                    response.put("message", otpMessage);
-                    response.put("narration", "Customer not Found");
+                    LOGGER.info("Invalid Phone: " + msisdn + " for Incoming OTP Message.");
+
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
                 }
             }
-        } catch (Exception e) {
+            else {
+                LOGGER.info("SpStoreUser with agentStoreID " + agentStoreId + " not Found.");
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            }
+        }
+        catch (Exception e) {
             LOGGER.error("GENERATE OTP EXCEPTION CAUGHT {}", e.getMessage(), e);
             e.printStackTrace();
         }
+
         LOGGER.info(otpMessage);
         return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
@@ -1465,7 +1415,6 @@ public class ApiRequestController {
 
                 }
                 else {
-
                     LOGGER.error("OTP SERVICE >>>>  OTP HAS EXPIRED: {} <<<<", serverOtp);
                     response.put("message", "OTP_EXPIRED");
                     // Note: The narration is the message that is displayed to the user, thus,
@@ -1476,31 +1425,33 @@ public class ApiRequestController {
                     response.put("narration", errorNarration);
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                             .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-
                 }
             }
             else {
+
                 HashMap<String, String> otpResult = otpService.updateOtpEntries(idNumber, clientId, Long.valueOf(agentStoreId),
                         SharedFunctions.getRemoteIpAddress(servletRequest, environment));
 
                 String errorNarration = "";
 
-                if(otpResult.get("otpRetriesLeft").equals("0")){
+                //OTP Retries
+
+                /*if(otpResult.get("otpRetriesLeft").equals("0")){
                     errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "otpCustomerBlacklisted",
                             "Event Registration Incomplete. Wrong Otp entry retries exceeded.");
                 }
                 else {
                     errorNarration = errorMessageService.getErrorMessage(String.valueOf(clientId), "invalidOtp",
                             otpResult.get("otpRetriesLeft") +" OTP Retries left");
-                }
+                }*/
 
                 // Parse the tags if there is any
                 errorNarration = ErrorMessageService.parseOtpMessage(errorNarration, otpResult);
 
                 response.put("message", "INVALID");
-                response.put("otpRetryCount", otpResult.get("otpRetryCount"));
-                response.put("customerOtpRetries", otpResult.get("customerOtpRetries"));
-                response.put("otpRetriesLeft", otpResult.get("otpRetriesLeft"));
+                //response.put("otpRetryCount", otpResult.get("otpRetryCount"));
+                //response.put("customerOtpRetries", otpResult.get("customerOtpRetries"));
+                //response.put("otpRetriesLeft", otpResult.get("otpRetriesLeft"));
                 response.put("narration", errorNarration);
                 LOGGER.info("OTP RESPONSE >>>> {} <<<<", response);
 
@@ -1524,22 +1475,6 @@ public class ApiRequestController {
 
         }
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
     /**
@@ -3957,6 +3892,7 @@ public class ApiRequestController {
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
             String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            LOGGER.info("This is the client ID" + jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue()));
             String errorNarration = errorMessageService.getErrorMessage(
                     clientId, "actionOutsideWorkingHours",
                     "Sorry, the action cannot be performed as it is outside working hours");
@@ -3974,66 +3910,57 @@ public class ApiRequestController {
                 tokenKey.getDataKey());
         RegisterNonMemberRequest request = new Gson().fromJson(decryptedPayload, RegisterNonMemberRequest.class);
 
-        LOGGER.info("GET MEMBER REQUEST :: " + new Gson().toJson(request));
+        LOGGER.info("GET EVENT MEMBER REQUEST :: " + new Gson().toJson(request));
         RegisterNonMemberResponse response = new RegisterNonMemberResponse();
         response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
 
-        try{
-            //Check if firstname, lastname, sirname, phone and email have been provided.
-            if(!ObjectUtils.isEmpty(request.getFname()) && !ObjectUtils.isEmpty(request.getLname())
-                    && !ObjectUtils.isEmpty(request.getSname()) && !ObjectUtils.isEmpty(request.getPhone())
-                    && !ObjectUtils.isEmpty(request.getAuthenticationMode())) {
+        try {
+            // Check if name, idNumber, phoneNumber, eventId, clientId, storeUserId and gender have been provided.
+            if (!ObjectUtils.isEmpty(request.getName())
+                    && !ObjectUtils.isEmpty(request.getIdNumber())
+                    && !ObjectUtils.isEmpty(request.getGender())
+                    && !ObjectUtils.isEmpty(request.getPhoneNumber())
+                    && !ObjectUtils.isEmpty(request.getEventId())
+                    && !ObjectUtils.isEmpty(request.getClientId())
+                    && !ObjectUtils.isEmpty(request.getStoreUserId())) {
 
-                if(request.getAuthenticationMode().equals("1")){
-                    //bad request
-                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
-                    response.setErrorMessage("Bad Request");
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
-                            .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
-                }
-                else{
-                    //Fetch VPN Configs
-                    Optional<EventRegistrationCbsResponse> optionalCbsResponse = Optional.ofNullable(cbsService.registerNonMemberToEvent(request));
-                    if (optionalCbsResponse.isPresent()) {
-                        EventRegistrationCbsResponse cbsResponse = optionalCbsResponse.get();
-                        if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
-                            response.setResponseMessage(cbsResponse.getResponseMessage());
-                        }
-                        else{
-                            String errMsg = !ObjectUtils.isEmpty(cbsResponse.getResponseMessage())
-                                    ? cbsResponse.getResponseMessage() : "Event Registration Failed";
-                            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
-                            response.setErrorMessage(errMsg);
-                        }
-                    }
-                    else {
+                // Fetch VPN Configs
+                Optional<EventRegistrationCbsResponse> optionalCbsResponse = Optional.ofNullable(cbsService.registerNonMemberToEvent(request));
+                if (optionalCbsResponse.isPresent()) {
+                    EventRegistrationCbsResponse cbsResponse = optionalCbsResponse.get();
+                    if (cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                        response.setResponseMessage(cbsResponse.getResponseMessage());
+                    } else {
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getResponseMessage())
+                                ? cbsResponse.getResponseMessage() : "Event Registration Failed";
                         response.setResponseCode(ApiResponseCodes.ERROR.getCode());
-                        response.setErrorMessage("Event Registration Failed. Please Try again later.");
+                        response.setErrorMessage(errMsg);
                     }
-
-                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                            .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+                } else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Event Registration Failed. Please Try again later.");
                 }
-            }
-            else{
-                //bad request
+
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+
+            } else {
+                // Bad request
                 response.setResponseCode(ApiResponseCodes.ERROR.getCode());
                 response.setErrorMessage("Bad Request");
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders)
                         .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
             }
-        }
-        catch (Exception e){
-            LOGGER.error("FAILED TO REGISTER NON MEMBER TO AN EVENT. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+        } catch (Exception e) {
+            LOGGER.error("FAILED TO REGISTER NON MEMBER TO AN EVENT. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " + e.getMessage());
             e.printStackTrace();
             response.setResponseCode(ApiResponseCodes.ERROR.getCode());
             response.setErrorMessage("Event registration failed.");
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders)
                     .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
         }
+
     }
-
-
 
 
     //endpoint fetching redeemable items for a specific event
@@ -4224,6 +4151,22 @@ public class ApiRequestController {
                 List<RedeemItem> failedItems = new ArrayList<>();
                 StringBuilder failedMsg = new StringBuilder();
 
+                //todo float validation and initialise transaction- when the redeem item is cash and disbursement is mpesa
+                Agent agent = new Agent();
+                String float_ = agent.getFloat();
+                LOGGER.info("This is the agent float: " + float_);
+                if (float_ != null && !float_.isEmpty()) {
+                    try {
+                        float parsedFloat = Float.parseFloat(float_);
+                        LOGGER.info("Float value is valid: " + parsedFloat);
+                    } catch (NumberFormatException e) {
+                        LOGGER.info("Float value is invalid.");
+                    }
+                } else {
+                    LOGGER.info("Float value is null or empty.");
+                }
+
+
                 for (RedeemItem redeemItem : request.getSelectedItems()) {
                     // Call the method with VPN configs passed as a parameter
                     Optional<GetCustomerRewardsCbsResponse> optionalGetCustomerRewardsCbsResponse =
@@ -4238,7 +4181,10 @@ public class ApiRequestController {
                             failedMsg.append(cbsResponse.getErrorMessage());
                             LOGGER.info("Response from cbs >>>>>>>", response);
                         }
+                        else{
+                            //TODO
 
+                        }
                     } else {
                         failedItems.add(redeemItem);
                     }

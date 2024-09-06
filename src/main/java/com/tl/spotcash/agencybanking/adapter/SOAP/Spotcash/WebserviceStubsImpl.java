@@ -258,7 +258,7 @@ public class WebserviceStubsImpl {
 						agentId = agentObject.getString("agentid");
 					}
 				}
-				String formattedAgentId = agentId.replaceAll("^\"|\"$", ""); // remove the extra string quotes
+				String formattedAgentId = agentId.replaceAll("^\"|\"$", "");
 				agentResponse.setAgentId(formattedAgentId);
 				agentResponse.setResponseMessage(responseMessage.value);
 				logger.info("agent balance returnValue {} ", returnValue.value.toString());
@@ -1463,9 +1463,10 @@ public class WebserviceStubsImpl {
 		//CBS Request
 		Holder<String> name = new Holder<>(request.getName());
 		Holder<String> idNumber = new Holder<>(request.getIdNumber());
-		Holder<String> phoneNumber = new Holder<>(request.getEventId());
+		Holder<String> phoneNumber = new Holder<>(request.getPhoneNumber());
 		Holder<String> gender = new Holder<>(request.getGender());
-		Holder<String> agentDevicePhone = new Holder<>(storeUserMsisdn);
+		Holder<String> devicePhoneNo = new Holder<>(storeUserMsisdn);
+		Holder<String> eventId = new Holder<>(request.getEventId());
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
@@ -1486,8 +1487,8 @@ public class WebserviceStubsImpl {
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("idNumber", request.getIdNumber());
 					hashMap.put("eventId", request.getEventId());
-					hashMap.put("authenticationMode", request.getAuthenticationMode());
-					hashMap.put("agentDevicePhone", storeUserMsisdn);
+					hashMap.put("phoneNumber", request.getPhoneNumber());
+					hashMap.put("devicePhoneNo", storeUserMsisdn);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("RegisterNonMember", this.clientId);
 					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
 					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
@@ -1520,10 +1521,12 @@ public class WebserviceStubsImpl {
 							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseCode");
 							name.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "name");
 							idNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "idNumber");
+							phoneNumber.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "phoneNumber");
+							gender.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "gender");
 						}
 					}
 				}
-				else portType.registerNonMemberToEvent(name,idNumber, phoneNumber,gender , responseCode, responseMessage);
+				else portType.registerNonMemberToEvent(name,idNumber, phoneNumber,gender, eventId,devicePhoneNo, responseCode, responseMessage);
 				break;
 			}
 			catch (ServerSOAPFaultException serverSOAPFaultException) {
@@ -1689,7 +1692,7 @@ public class WebserviceStubsImpl {
 		Holder<String> idNumber = new Holder<>(customerId);
 		Holder<Double> quantity = new Holder<>(redeemItem.getQuantity());
 		Holder<String> rewardName = new Holder<>(redeemItem.getRewardName());
-		Holder<String> responseCode = new Holder<>("");
+	Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
 		BindingProvider bindingProvider = (BindingProvider) portType;
