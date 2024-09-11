@@ -224,7 +224,9 @@ public class WebserviceResponseProcessor {
 								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
 										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
 
+								LOGGER.info("AGENT COMMISSION POSTING CBS REQUEST: {}", new Gson().toJson(agentCommissionCbsRequest));
 								CbsResponseData commissionCbsResponse = stubsresults.spotcash_cbs_call(agentCommissionCbsRequest);
+								LOGGER.info("AGENT COMMISSION POSTING CBS RESPONSE: {}", new Gson().toJson(commissionCbsResponse));
 								if (!ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(commissionCbsResponse.getResponse())){
 									// Reverse the agent and customer transaction
 									stubsresults.reverse_cbs_transaction(agentCbsRequestData.getTransactionId());
