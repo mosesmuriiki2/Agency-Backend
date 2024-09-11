@@ -1,5 +1,8 @@
 package com.tl.spotcash.agencybanking.xiputils;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigInteger;
 
 /**
@@ -23,6 +26,7 @@ public class SpotcashTrxDetails {
     private String utilityAccountNumber;
     private String customerType;
     private String agentPhoneNumber;
+    @Getter @Setter private String agentCommission;
 
     public void setClient_id(String client_id) {
         this.client_id = client_id;

@@ -214,7 +214,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 								LOGGER.info("DOES NOT CONTAINS TELPO IN THE CATEGORY NAME");
 								return new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().transactionFailureResponse());
 							}
-						} else {
+						}
+						else {
 							LOGGER.info("CUSTOMER DATA RETRIEVED >>>>" + requestData.getRequestData().getCustid());
 							if (cbsAuth == false)
 								customerDetail = crudTransactions.fetchCustomerData("spCustId", requestData.getRequestData().getCustid());

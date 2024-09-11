@@ -84,6 +84,10 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	@Getter @Setter
 	private String accountNumber;
 
+	@Column(name = "COMMISSION_ACCOUNT_NUMBER")
+	@Getter @Setter
+	private String commissionAccountNumber;
+
 	public SpStoreUsers() {
 	}
 

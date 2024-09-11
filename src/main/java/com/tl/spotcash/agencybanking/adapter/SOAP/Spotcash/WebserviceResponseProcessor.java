@@ -91,7 +91,8 @@ public class WebserviceResponseProcessor {
 				stubsresults.authenticate_to_corebanking();
 
 				SpStoreUsers storeUser = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
-				if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())){
+				if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())
+						&& !ObjectUtils.isEmpty(storeUser.getCommissionAccountNumber())){
 					//Balance Agent ID and responseMessage
 					if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
 						LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
@@ -129,6 +130,10 @@ public class WebserviceResponseProcessor {
 					LOGGER.info("REQUEST DATA BEFORE CALLING MOBILE BANKING CBS<><><>");
 					LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
 
+					int agentCommission = 0;
+					try {if(!ObjectUtils.isEmpty(cbsrequestdata.getService_charge())) agentCommission = Integer.parseInt(cbsrequestdata.getService_charge());}
+					catch (Exception e) {e.printStackTrace();}
+
 					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
 						|| SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
 						//First withdraw from the account of the agent Float then the customer
@@ -163,6 +168,23 @@ public class WebserviceResponseProcessor {
 							if (!ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())){
 								stubsresults.reverse_cbs_transaction(agentCbsRequestData.getTransactionId());
 							}
+							else if(agentCommission > 0) {
+								//Deposit the commission to the commission account of the agent
+								CbsRequestData agentCommissionCbsRequest = new Gson().fromJson(new Gson().toJson(agentCbsRequestData), CbsRequestData.class);
+								agentCommissionCbsRequest.setTransactionId(String.format("C%s", agentCbsRequestData.getTransactionId()));
+								agentCommissionCbsRequest.setAccount_number(storeUser.getCommissionAccountNumber());
+								agentCommissionCbsRequest.setAmount(agentCommissionCbsRequest.getService_charge());
+								agentCbsRequestData.setMobileServiceId("32");
+								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
+										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
+
+								CbsResponseData commissionCbsResponse = stubsresults.spotcash_cbs_call(agentCommissionCbsRequest);
+								if (!ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(commissionCbsResponse.getResponse())){
+									// Reverse the agent and customer transaction
+									stubsresults.reverse_cbs_transaction(agentCbsRequestData.getTransactionId());
+									stubsresults.reverse_cbs_transaction(customerCbsRequest.getTransactionId());
+								}
+							}
 						}
 						else cbsResponse = agentCbsResponse;
 					}
@@ -193,6 +215,22 @@ public class WebserviceResponseProcessor {
 								cbsResponse = agentCbsResponse;
 								stubsresults.reverse_cbs_transaction(cbsrequestdata.getTransactionId());
 							}
+							else if(agentCommission > 0) {
+								//Deposit the commission to the commission account of the agent
+								CbsRequestData agentCommissionCbsRequest = new Gson().fromJson(new Gson().toJson(agentCbsRequestData), CbsRequestData.class);
+								agentCommissionCbsRequest.setTransactionId(String.format("C%s", agentCbsRequestData.getTransactionId()));
+								agentCommissionCbsRequest.setAccount_number(storeUser.getCommissionAccountNumber());
+								agentCommissionCbsRequest.setAmount(agentCommissionCbsRequest.getService_charge());
+								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
+										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
+
+								CbsResponseData commissionCbsResponse = stubsresults.spotcash_cbs_call(agentCommissionCbsRequest);
+								if (!ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(commissionCbsResponse.getResponse())){
+									// Reverse the agent and customer transaction
+									stubsresults.reverse_cbs_transaction(agentCbsRequestData.getTransactionId());
+									stubsresults.reverse_cbs_transaction(cbsrequestdata.getTransactionId());
+								}
+							}
 						}
 					}
 					else {
@@ -212,7 +250,7 @@ public class WebserviceResponseProcessor {
 				}
 				else{
 					cbsResponse = new CbsResponseData();
-					cbsResponse.setResponseMessage("Sorry, your agent float account has not yet been set up. " +
+					cbsResponse.setResponseMessage("Sorry, your agent float and commission account has not yet been set up. " +
 							"Please contact support for assistance.");
 				}
 			}

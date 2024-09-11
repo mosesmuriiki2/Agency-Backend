@@ -110,6 +110,7 @@ public class SpCustomers implements Serializable {
 
     @Getter
     @Setter
+    @Transient
     private boolean mobileWebservice;
 
     public SpCustomers() {
