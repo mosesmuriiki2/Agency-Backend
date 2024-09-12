@@ -35,6 +35,7 @@ public class CbsRequestData {
     @Getter @Setter private String endDate;
     @Getter @Setter private String startTime;
     @Getter @Setter private String endTime;
+    @Getter @Setter private String fKey;
 
 
     public void setAgent_store_code(String agent_store_code) {

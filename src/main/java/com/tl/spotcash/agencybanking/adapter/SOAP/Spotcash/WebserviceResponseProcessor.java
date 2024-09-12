@@ -155,6 +155,7 @@ public class WebserviceResponseProcessor {
 							CbsRequestData customerCbsRequest = new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 							customerCbsRequest.setDescription(String.format("Special deposit to account %s from account %s",
 									cbsrequestdata.getAccount_number(), storeUser.getAccountNumber()));
+							customerCbsRequest.setFKey(customerCbsRequest.getTransactionId());
 
 							if(SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
 								customerCbsRequest.setMobileServiceId("38");
@@ -177,6 +178,7 @@ public class WebserviceResponseProcessor {
 								agentCbsRequestData.setMobileServiceId("32");
 								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
 										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
+								agentCommissionCbsRequest.setFKey(agentCommissionCbsRequest.getTransactionId());
 
 								CbsResponseData commissionCbsResponse = stubsresults.spotcash_cbs_call(agentCommissionCbsRequest);
 								if (!ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(commissionCbsResponse.getResponse())){
@@ -206,6 +208,7 @@ public class WebserviceResponseProcessor {
 							agentCbsRequestData.setMobileServiceId("32");
 							agentCbsRequestData.setDescription(String.format("Special deposit to account %s from account %s",
 									storeUser.getAccountNumber(), cbsrequestdata.getAccount_number()));
+							agentCbsRequestData.setFKey(agentCbsRequestData.getTransactionId());
 
 							LOGGER.info("AGENT MOBILE DEPOSIT CBS REQUEST: {}", new Gson().toJson(agentCbsRequestData));
 							CbsResponseData agentCbsResponse = stubsresults.spotcash_cbs_call(agentCbsRequestData);
@@ -223,6 +226,7 @@ public class WebserviceResponseProcessor {
 								agentCommissionCbsRequest.setAmount(agentCommissionCbsRequest.getService_charge());
 								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
 										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
+								agentCommissionCbsRequest.setFKey(agentCommissionCbsRequest.getTransactionId());
 
 								LOGGER.info("AGENT COMMISSION POSTING CBS REQUEST: {}", new Gson().toJson(agentCommissionCbsRequest));
 								CbsResponseData commissionCbsResponse = stubsresults.spotcash_cbs_call(agentCommissionCbsRequest);

@@ -93,11 +93,12 @@ public class MobileWebserviceStubsImpl {
 		Holder<String> accountNumber = new Holder<>(requestData.getAccount_number());// NPM...
 		String customerType = requestData.getCustomerType();
 		String description = !ObjectUtils.isEmpty(requestData.getDescription()) ? requestData.getDescription() : " ";
-		String fkeyString = "";
-		if(requestData.getUserId() != null){
+		//String fkeyString = requestData.getTransactionId();
+		/*if(requestData.getUserId() != null){
 			if(!requestData.getUserId().equals(""))
 				fkeyString = requestData.getUserId();
-		}
+		}*/
+
 		/**
 		 * These fields are not mandatory, but will hold return values, perfect
 		 * example of mutable types in Java See
@@ -105,8 +106,8 @@ public class MobileWebserviceStubsImpl {
 		 */
 		Holder<String> crAccount = new Holder<>("");
 		Holder<String> status = new Holder<>("");
-		Holder<String> fKey = new Holder<>(fkeyString);
-		Holder<String> balance = new Holder<>("");
+		Holder<String> fKey = new Holder<>(!ObjectUtils.isEmpty(requestData.getFKey()) ? requestData.getFKey() : "");
+		Holder<String> balance = new Holder<>("0");
 		Holder<String> message = new Holder<>("");
 		Holder<String> response = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
