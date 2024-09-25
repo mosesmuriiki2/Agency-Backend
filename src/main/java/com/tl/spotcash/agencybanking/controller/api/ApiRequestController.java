@@ -2610,7 +2610,7 @@ public class ApiRequestController {
         LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
         try {
             Gson gson = new Gson();
-            String locality = requestMap.get("locality").split(",")[0];
+            String locality = !ObjectUtils.isEmpty(requestMap.get("locality")) ? requestMap.get("locality").split(",")[0] : "";
             HashMap<String, String> latLong = new LinkedHashMap<>();
             latLong.put("Longitude", requestMap.get("longitude"));
             latLong.put("Latitude", requestMap.get("latitude"));

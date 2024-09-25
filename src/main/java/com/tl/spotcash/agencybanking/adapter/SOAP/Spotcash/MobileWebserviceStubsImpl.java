@@ -374,6 +374,89 @@ public class MobileWebserviceStubsImpl {
 		return fetchImageResponse;
 	}
 
+	public ValidateAccountResponseMapper spotcash_validate_account(String accountNumberString) {
+		logger.info("validate account with no {} ", accountNumberString);
+		MobileBanking service = new MobileBanking();
+		MobileBankingPort portType = service.getMobileBankingPort();
+		ValidateAccountResponseMapper validateResponse = new ValidateAccountResponseMapper();
+
+		Holder<String> accountNumber = new Holder<>(accountNumberString);
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+		Holder<String> errorMessage = new Holder<>("");
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(
+				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+				host);
+
+		logger.info("Attempt for call to CBS for transaction validating accounts with account number"+accountNumberString);
+		//portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+
+		// Implementation to check for table locking.
+		int count = 1;
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for transaction validating accounts with account number"+accountNumberString);
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
+				if (useXmlTemplates) {
+					ObjectMapper mapper = new ObjectMapper();
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("account_number", accountNumberString);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
+					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+					logger.info("Request to CBS for Validate Account details call "+request3);
+					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
+					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
+					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
+				}
+				else {
+					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+				}
+				break;
+			} catch (SOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+		}
+
+		try {
+			logger.info("attempting to verify account");
+			logger.info("response code ::: "+responseCode.value);
+			validateResponse.setResponseCode(responseCode.value);
+			validateResponse.setResponseMessage(responseMessage.value);
+			logger.info("verify account response {} ", responseCode.value.trim());
+			logger.info("verify account response message {} ", errorMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Success verify account");
+				//todo.. cbs not conforming. response codes and the response messages
+				ObjectMapper mapper = new ObjectMapper();
+				mapper.configure(JsonParser.Feature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER, true);
+				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
+			} else {
+				logger.info("Error fetch");
+				validateResponse.setErrorString(errorMessage.value);
+			}
+		} catch (Exception e) {
+			logger.warn("Exception thrown {} ", e);
+		}
+		return validateResponse;
+	}
+
 	public CbsAccountsResponseMapper spotcash_cbs_accounts_call(String msisdn) {
 		logger.info("(MOBILE)sp call accounts with msisdn {} ", msisdn);
 		MobileBanking service = new MobileBanking();
