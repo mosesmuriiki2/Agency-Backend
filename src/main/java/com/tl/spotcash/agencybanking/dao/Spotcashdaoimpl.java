@@ -1264,8 +1264,8 @@ public class Spotcashdaoimpl {
     public Optional<List<SpAgencyOtpLog>> fetchWrongOtpLogEntriesUsingStoreUserId(String storeUserId, Timestamp timePeriod) {
         try {
             String query = "select s from SpAgencyOtpLog s where s.storeUserId = :storeUserId and s.storeUserRetryCount > 0 ";
-            query += "and s.timeCreated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
-            query += "or s.timeUpdated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
+            query += "and (s.timeCreated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF') ";
+            query += "or s.timeUpdated >= to_timestamp('" + timePeriod +"', 'YYYY-MM-DD HH24:MI:SS.FF')) ";
             Map<String, Object> params = new HashMap<>();
             params.put("storeUserId", Long.parseLong(storeUserId));
             LOGGER.warn("fetchWrongOtpLogEntriesUsingStoreUserId - Query :: "+ query);
