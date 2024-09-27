@@ -410,6 +410,7 @@ public class CrudTransactionController {
             customers = new Spotcashdaoimpl(environment, crudService).fetchCustomerByClientIdAndNationalId(clientId, nationalId);
         } catch (Exception ex) {
             LOGGER.error("THERE WAS AN ERROR FETCHING CUSTOMER DATA # ERROR DETAIL >> " + ex.getLocalizedMessage());
+            ex.printStackTrace();
         }
         return customers;
     }

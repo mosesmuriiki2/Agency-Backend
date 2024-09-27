@@ -5,6 +5,9 @@
  */
 package com.tl.spotcash.agencybanking.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import javax.persistence.*;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
@@ -104,6 +107,11 @@ public class SpCustomers implements Serializable {
 
     @Column(name = "WRONG_PIN_ENTRIES")
     private Integer wrongPinEntries;
+
+    @Getter
+    @Setter
+    @Transient
+    private boolean mobileWebservice;
 
     public SpCustomers() {
     }
