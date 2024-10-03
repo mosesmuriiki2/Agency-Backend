@@ -422,5 +422,81 @@ public class SharedFunctions {
     public String getSecretKey(Environment environment) {
         return Crypt.encodeKey(environment.getRequiredProperty("bridgeEncryptionKey.key"));
     }
+    //    public  String createChainTrx(HashMap<String, String> maps) {
+//        try {
+//            // Chain trx fxn
+//            String chainKey = Crypt.encodeKey(env.getRequiredProperty("chain.key"));
+//            ObjectMapper mapper = new ObjectMapper();
+//            // Update JSON with values from maps
+//            for (Map.Entry<String, String> entry : maps.entrySet()) {
+//                String key = entry.getKey();
+//                String value = entry.getValue();
+//                jsonChain.put(key, value);
+//            }
+//
+//            String updatedChain = jsonChain.toString();
+//            LOGGER.debug("Updated chain is "+updatedChain);
+//            String encryptedUpdatedChain = Crypt.encrypt(updatedChain,chainKey);
+//            return encryptedUpdatedChain;
+//        }
+//        catch (Exception e){
+//            e.printStackTrace();
+//            LOGGER.error("Error on Chain Trx {}"+e.getMessage());
+//        }
+//        return null;
+//    }
+
+    public String updateChainTrx(String chain, HashMap<String, String> maps,String enckey1, String encKey2) {
+        try {
+            String chainKey = TrxVal.pushKey(formatKeyLength(enckey1+"-"+encKey2));
+            String decodedChain = "";
+
+            JSONObject jsonChain;
+
+            // Parse decodedChain into a JSONObject
+            if (chain!=null) {
+                decodedChain = TrxVal.undoval(chain, chainKey);
+                jsonChain = new JSONObject(decodedChain);
+            }
+            else{
+                jsonChain = new JSONObject();
+            }
+            // Update JSON with values from maps
+            for (Map.Entry<String, String> entry : maps.entrySet()) {
+                String key = entry.getKey();
+                String value = entry.getValue();
+
+                if (jsonChain.has(key)){
+                    jsonChain.put(key+"1", value);
+                }
+                else{
+                    jsonChain.put(key, value);
+                }
+            }
+
+            String updatedChain = jsonChain.toString();
+            //LOGGER.info("Updated chain is "+updatedChain);
+            String encryptedUpdatedChain = TrxVal.doval(updatedChain,chainKey);
+            return encryptedUpdatedChain;
+        } catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.info("Error occurred while updating chain: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public String formatKeyLength(String key){
+        String originalString = key;
+        int desiredLength = 32;
+        String paddedString = "";
+// Pad the string with "0" characters to the left
+        if(key.length()<=desiredLength) {
+            paddedString= org.apache.commons.lang3.StringUtils.leftPad(originalString, desiredLength, '-');
+        }
+        else{
+            paddedString = key.substring(0, desiredLength);
+        }
+        return paddedString;
+    }
 
 }

@@ -10,4 +10,7 @@ public class CustomerRewardsRequest {
     private String eventId;
     private String customerId;
     List<RedeemItem> selectedItems;
+    private String disbursementMethod;
+    private String customerMsisdn;
+    private String customerName;
 }

@@ -1681,18 +1681,35 @@ public class WebserviceStubsImpl {
 		return cbsResponse;
 	}
 
-	public GetCustomerRewardsCbsResponse selectedCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId) {
+	public GetCustomerRewardsCbsResponse selectedCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId,String transactionId) {
 		logger.info("Selected customer rewards for event id {} ", eventId);
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		GetCustomerRewardsCbsResponse cbsResponse = new GetCustomerRewardsCbsResponse();
-
+		Holder<String> disbursementMethod = new Holder<>("");
+		Holder<String> trxId = new Holder<>("");
 		//CBS Request
 		Holder<String> event_id = new Holder<>(eventId);
 		Holder<String> idNumber = new Holder<>(customerId);
 		Holder<Double> quantity = new Holder<>(redeemItem.getQuantity());
 		Holder<String> rewardName = new Holder<>(redeemItem.getRewardName());
-	Holder<String> responseCode = new Holder<>("");
+		String disbursement = redeemItem.getDisbursementMethod();
+		if (transactionId !=null){
+			trxId = new Holder<>(transactionId);
+		}
+		String value = "";
+		if(disbursement != null) {
+			if (disbursement.equalsIgnoreCase("Mpesa")) {
+				value = "2";
+			} else if (disbursement.equalsIgnoreCase("FOSA")) {
+				value = "1";
+			} else if (disbursement.equalsIgnoreCase("Cash")) {
+				value = "0";
+			}
+			disbursementMethod = new Holder<>(value);
+		}
+
+		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
 		BindingProvider bindingProvider = (BindingProvider) portType;
@@ -1717,6 +1734,8 @@ public class WebserviceStubsImpl {
 					hashMap.put("event_id", eventId);
 					hashMap.put("quantity", String.valueOf(redeemItem.getQuantity()));
 					hashMap.put("rewardName", redeemItem.getRewardName());
+					hashMap.put("disbursementMethod", disbursementMethod.toString());
+					hashMap.put("trxId", String.valueOf(trxId));
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("RedeemItemsSelected", this.clientId);
 					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
 					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
@@ -1746,10 +1765,9 @@ public class WebserviceStubsImpl {
 						}
 					}
 				}
-				else portType.RedeemItemsSelected(event_id, idNumber, quantity, rewardName, responseCode, responseMessage);
+				else portType.RedeemItemsSelected(event_id, idNumber, quantity, rewardName,disbursementMethod,trxId, responseCode, responseMessage);
 				break;
-			}
-			catch (ServerSOAPFaultException serverSOAPFaultException) {
+			} catch (ServerSOAPFaultException serverSOAPFaultException) {
 				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
 				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
 					logger.info("Count is at " + count);
@@ -1777,7 +1795,7 @@ public class WebserviceStubsImpl {
 				cbsResponse.setResponseMessage(responseMessage.value);
 			}
 			else {
-				logger.info("Error fetch");
+				logger.info("Error fetch", cbsResponse.getErrorMessage());
 				cbsResponse.setErrorMessage(responseMessage.value);
 			}
 		}

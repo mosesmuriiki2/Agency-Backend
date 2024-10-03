@@ -8,5 +8,6 @@ public class RedeemItem {
     private Double quantity;
     private String itemStatus;
     private String maxRewardCount;
-    private String cashDisbursementMethod; //CASH, FOSA, MPESA
+    private String disbursementMethod; //CASH, FOSA, MPESA
+    private String customerMsisdn;
 }

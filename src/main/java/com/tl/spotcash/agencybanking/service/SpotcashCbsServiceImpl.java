@@ -481,7 +481,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 
 	//method handling response from cbs for customer's selected items to be redeemed
-	public GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData) {
+	public GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData, String transactionId) {
 
 		GetCustomerRewardsCbsResponse getCustomerRewardsCbsResponse = null;
 		try {
@@ -489,7 +489,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
 				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(), new BigInteger(clientId));
 				stubsresults.authenticate_to_corebanking();
-				getCustomerRewardsCbsResponse = stubsresults.selectedCustomerRewards(redeemItem, clientId, eventId, customerId);
+				getCustomerRewardsCbsResponse = stubsresults.selectedCustomerRewards(redeemItem, clientId, eventId, customerId, transactionId);
 			} else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
 				LOG.warn("");

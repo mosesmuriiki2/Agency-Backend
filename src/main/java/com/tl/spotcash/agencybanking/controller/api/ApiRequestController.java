@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.ApiRequestProcessor;
 import com.tl.spotcash.agencybanking.ApiResponseCodes;
+import com.tl.spotcash.agencybanking.adapter.CorebankingSystemInvokerImpl;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.*;
 import com.tl.spotcash.agencybanking.custommodels.agent.Agent;
@@ -22,7 +23,9 @@ import com.tl.spotcash.agencybanking.utils.AesEncryption;
 import com.tl.spotcash.agencybanking.utils.Crypt;
 import com.tl.spotcash.agencybanking.utils.JwtTokenUtil;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
+import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
+import com.tl.spotcash.agencybanking.xiputils.SpotcashTrxDetails;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -56,6 +59,12 @@ public class ApiRequestController {
     public final Environment environment;
     private final WorkingHoursService workingHoursService;
     private final ErrorMessageService errorMessageService;
+    private String validationResponseMessage;
+    private Boolean cbsAuth = false;
+    private HttpServletRequest request;
+    int ChainedStatus = 0;
+    SharedFunctions sharedFunctions1 = new SharedFunctions();
+
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiRequestController.class);
     SharedFunctions sharedFunctions = new SharedFunctions();
@@ -962,7 +971,7 @@ public class ApiRequestController {
                                 new ObjectMapper().writeValueAsString(error),
                                 secretKey), HttpStatus.EXPECTATION_FAILED);*/
                     }
-                    if (cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode()) || cbsMemberResponseMapper.getResponseCode().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+                    if (cbsMemberResponseMapper.getResponseCode().matches(ResponseCodes.SUCCESS.getResponseCode()) || cbsMemberResponseMapper.getResponseCode().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
                         Member cbsMemberDetails = cbsMemberResponseMapper.getMemberDetails().getMember();
                         if ((!cbsMemberDetails.getMemberNo().equals("")) && (!cbsMemberDetails.getNationalId().equals(""))
                                 && (!cbsMemberDetails.getPhoneNo().equals(""))) {
@@ -2706,9 +2715,9 @@ public class ApiRequestController {
             LOGGER.info("accountsResponseMapper " + new ObjectMapper().writeValueAsString(accountsResponseMapper));
 
             if (!accountsResponseMapper.getResponseCode().trim().matches(
-                    com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode())
+                    ResponseCodes.SUCCESS.getResponseCode())
                     && !accountsResponseMapper.getResponseCode().trim().matches(
-                            com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+                            ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
                 LOGGER.info(" ---------------- CBS RESPONSE FAIL ---------------- ");
                 error.setSuccessStatus("01");
                 error.setNarration(accountsResponseMapper.getErrorString());
@@ -3280,7 +3289,7 @@ public class ApiRequestController {
             LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
             LOGGER.info("nm accounts ResponseMapper " + nmaccountsResponseMapper);
 
-            if (!nmaccountsResponseMapper.getResponseCode().trim().matches(com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes.SUCCESS.getResponseCode())
+            if (!nmaccountsResponseMapper.getResponseCode().trim().matches(ResponseCodes.SUCCESS.getResponseCode())
                     && !nmaccountsResponseMapper.getResponseCode().trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
                 LOGGER.info(" ---------------- CBS RESPONSE FAIL ---------------- ");
                 error.setSuccessStatus("01");
@@ -4036,8 +4045,15 @@ public class ApiRequestController {
 
                     //Check status of the CBS Response
                     if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
-                        response.setRedeemedItems(cbsResponse.getResponseMessage().getRedeemedItems());
-                        LOGGER.info("Response from cbs >>>>>>>", cbsResponse);
+                        if (cbsResponse.getResponseMessage() != null && cbsResponse.getResponseMessage().getRedeemedItems() != null) {
+                            response.setRedeemedItems(cbsResponse.getResponseMessage().getRedeemedItems());
+                            LOGGER.info("Response from cbs >>>>>>>", cbsResponse);
+                        }else {
+                            String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                                    ? cbsResponse.getErrorMessage() : "No items to redeem";
+                            response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+                            response.setErrorMessage(errMsg);
+                        }
                     }
                     else{
                         String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
@@ -4147,6 +4163,7 @@ public class ApiRequestController {
 
                 String eventId = request.getEventId();
                 String customerId = request.getCustomerId();
+                String customerMsisdn = request.getCustomerMsisdn();
 
                 List<RedeemItem> failedItems = new ArrayList<>();
                 StringBuilder failedMsg = new StringBuilder();
@@ -4165,28 +4182,141 @@ public class ApiRequestController {
                 } else {
                     LOGGER.info("Float value is null or empty.");
                 }
+                EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
+                String encryptedPayload1 = encryptedData.getTransTemp();
+
+                // Fetch dataKey from the DB using the received token
+                String secretKey1 = "";
+                SpTokenKey tokenKey1 = crudTransactions.fetchTokenAndKeyWithToken(token);
+                if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey1 = tokenKey1.getDataKey(); }
+                String requestParams = Crypt.decrypt(encryptedPayload1.replace("\n",""),  secretKey1);
+                LOGGER.info("REQUEST FROM DEVICE " + requestParams);
+                HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
 
 
                 for (RedeemItem redeemItem : request.getSelectedItems()) {
+                    Optional<GetCustomerRewardsCbsResponse>  optionalGetCustomerRewardsCbsResponse = null;
                     // Call the method with VPN configs passed as a parameter
-                    Optional<GetCustomerRewardsCbsResponse> optionalGetCustomerRewardsCbsResponse =
-                            Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData));
 
-                    if (optionalGetCustomerRewardsCbsResponse.isPresent()) {
-                        GetCustomerRewardsCbsResponse cbsResponse = optionalGetCustomerRewardsCbsResponse.get();
+                    LOGGER.info("Customer Msisdn {} ", customerMsisdn);
+                    if (redeemItem.getRewardName().equalsIgnoreCase("Cash")) {
+                        if (request.getDisbursementMethod() != null && request.getDisbursementMethod().equalsIgnoreCase("Mpesa")) {
+                            LOGGER.info("DisbursementMethod {}  ", request.getDisbursementMethod());
+                            redeemItem.setDisbursementMethod(request.getDisbursementMethod());
+                            //handle mpesa case here
+                            if (redeemItem.getRewardName().equalsIgnoreCase("cash")) {
+                                BigDecimal amount = BigDecimal.valueOf(redeemItem.getQuantity());
+                                String serviceId = "798";
+                                validationResponseMessage = validateFloat(amount, new BigDecimal(clientId), customerMsisdn, crudTransactions, serviceId);
+                                if (validationResponseMessage.contains("00")) {
+                                    //initiate transaction.
+                                    //HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(String.valueOf(decryptedPayload));
+                                    SpotcashTrxDetails transactionDataObj = new SpotcashTrxDetails();
+                                    transactionDataObj.setAmount(String.valueOf(amount));
+                                    transactionDataObj.setCustomer_msisdn(customerMsisdn);
+                                    transactionDataObj.setCustomer_name(request.getCustomerName());
+                                    transactionDataObj.setClient_id(clientId);
+                                    transactionDataObj.setSpotcash_agent_id(new BigInteger(agentId));
+                                    transactionDataObj.setSpotcash_service_id(serviceId);
+                                    SpAgents spAgent = null;
 
-                        // Check status of the CBS Response
-                        if (!cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                                    Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(clientId)));
+                                    if (optionalAgent.isPresent()) {
+                                        spAgent = optionalAgent.get();
+                                        LOGGER.info("AGENT AUTH: " + spAgent.getCbsAuth());
+                                        int resp1 = spAgent.getCbsAuth().compareTo(new BigInteger("1"));
+                                        if (resp1 == 0) {
+                                            cbsAuth = true;
+                                        }
+                                        LOGGER.info("AGENT AUTH BOOL: " + cbsAuth);
+                                    } else {
+                                        LOGGER.info("AGENT NOT FOUND PASSED ");
+                                    }
+                                    SpAgentStores agentStoreData = crudTransactions.fetchAgentStoreData(requestBody.getHeader().getUserXid(), "254" + requestBody.getHeader().getMsisdn());
+                                    String trxId = createTransTempPayment(transactionDataObj, spAgent, agentStoreData, requestBody);
+                                    GetCustomerRewardsCbsResponse rewardsResponse = new GetCustomerRewardsCbsResponse();
+                                    if (trxId != null) {
+                                        optionalGetCustomerRewardsCbsResponse = Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData, trxId));
+                                        LOGGER.info("CBS RESPONSE " + rewardsResponse);
+                                        //update transaction
+                                        if (optionalGetCustomerRewardsCbsResponse.get().getResponseCode().equalsIgnoreCase("00")) {
+                                            SpTransTempTable spTransTempTable = crudTransactions.getTransaction(trxId);
+                                            spTransTempTable.setTrxStatus(BigInteger.valueOf(2));
+                                            spTransTempTable.setIntermediateStatus(BigInteger.valueOf(1));
+                                            spTransTempTable.setRespCode("00");
+                                            crudTransactions.updateTransTempTable(spTransTempTable);
+                                        }
+                                        response.setResponseMessage("Items redeemed successfully");
+                                    } else {
+                                        failedItems.add(redeemItem);
+                                        failedMsg.append(rewardsResponse.getResponseMessage());
+                                        LOGGER.info("Response from cbs >>>>>>>", response);
+                                        response.setResponseMessage(failedMsg.toString());
+                                    }
+                                }
+                            }
+                        } else if (request.getDisbursementMethod() != null && request.getDisbursementMethod().equalsIgnoreCase("FOSA")) {
+                            redeemItem.setDisbursementMethod(request.getDisbursementMethod());
+                            optionalGetCustomerRewardsCbsResponse =
+                                    Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData, null));
+                            if (optionalGetCustomerRewardsCbsResponse.isPresent()) {
+                                GetCustomerRewardsCbsResponse cbsResponse = optionalGetCustomerRewardsCbsResponse.get();
+
+                                // Check status of the CBS Response
+                                if (!cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                                    failedItems.add(redeemItem);
+                                    failedMsg.append(cbsResponse.getErrorMessage());
+                                    LOGGER.info("Response from cbs >>>>>>>", response);
+                                } else {
+                                    //TODO
+                                    response.setResponseMessage("Items redeemed successfully");
+
+
+                                }
+                            } else {
+                                failedItems.add(redeemItem);
+                            }
+
+                        } else if (request.getDisbursementMethod() != null && request.getDisbursementMethod().equalsIgnoreCase("Cash")) {
+                            redeemItem.setDisbursementMethod(request.getDisbursementMethod());
+                            optionalGetCustomerRewardsCbsResponse =
+                                    Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData, null));
+                            if (optionalGetCustomerRewardsCbsResponse.isPresent()) {
+                                GetCustomerRewardsCbsResponse cbsResponse = optionalGetCustomerRewardsCbsResponse.get();
+
+                                // Check status of the CBS Response
+                                if (!cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                                    failedItems.add(redeemItem);
+                                    failedMsg.append(cbsResponse.getErrorMessage());
+                                    LOGGER.info("Response from cbs >>>>>>>", response);
+                                } else {
+                                    //TODO
+                                    response.setResponseMessage("Items redeemed successfully");
+                                }
+                            } else {
+                                failedItems.add(redeemItem);
+                            }
+
+                        }
+                    }else {
+                        optionalGetCustomerRewardsCbsResponse =
+                                Optional.ofNullable(cbsService.insertCustomerRewards(redeemItem, clientId, eventId, customerId, cbsClientConfigData, null));
+                        if (optionalGetCustomerRewardsCbsResponse.isPresent()) {
+                            GetCustomerRewardsCbsResponse cbsResponse = optionalGetCustomerRewardsCbsResponse.get();
+
+                            // Check status of the CBS Response
+                            if (!cbsResponse.getResponseCode().equalsIgnoreCase("00")) {
+                                failedItems.add(redeemItem);
+                                failedMsg.append(cbsResponse.getErrorMessage());
+                                LOGGER.info("Response from cbs >>>>>>>", response);
+                            }
+                            else{
+                                //TODO
+                                response.setResponseMessage("Items redeemed successfully");
+                            }
+                        } else {
                             failedItems.add(redeemItem);
-                            failedMsg.append(cbsResponse.getErrorMessage());
-                            LOGGER.info("Response from cbs >>>>>>>", response);
                         }
-                        else{
-                            //TODO
-
-                        }
-                    } else {
-                        failedItems.add(redeemItem);
                     }
                 }
 
@@ -4329,6 +4459,319 @@ public class ApiRequestController {
                     .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
         }
     }
+
+    private String validateFloat(BigDecimal amount, BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
+        // check if float is available
+        LOGGER.info("-------- FETCHING AVAILABLE ACCOUNTS -------");
+        String response = "00#00";
+        SpAccounts myAccounts =  null;
+        // Ignore validation of float accounts for inter accunt transfer
+        if(!serviceId.equalsIgnoreCase("708"))
+            myAccounts = crudTransactionController.fetchAccounts(String.valueOf(clientId), serviceId);
+
+        if(("708".equalsIgnoreCase(serviceId)) || (myAccounts != null && myAccounts.getAvailBal() != null && amount.compareTo(myAccounts.getAvailBal()) <= 0))
+        {
+            SpServiceSubscriptions spServiceSubscriptions = crudTransactionController.getTransactionCharges(clientId, serviceId);
+            if(spServiceSubscriptions != null)
+            {
+                BigDecimal minAmount = spServiceSubscriptions.getMinAmount();
+                LOGGER.info("-------- MINIMUM ALLOWED AMOUNT AS " + minAmount + " -------");
+                BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount();
+                LOGGER.info("-------- MAXIMUM ALLOWED AMOUNT AS " + maxAmount + " -------");
+                BigInteger maxDaily = spServiceSubscriptions.getMaxDaily();
+                LOGGER.info("-------- MAXIMUM AMOUNT ALLOWED DAILY AS " + maxDaily + " -------");
+                BigInteger transactionAmount = new BigInteger(String.valueOf(amount).replace(".", ""));
+                BigInteger totalAmount = getMaximumDailyAmount(clientId, customerMsisdn, crudTransactionController, serviceId).add(transactionAmount);
+                /*check amount entered as not having exceeded daily amount limit */
+//                if(totalAmount.compareTo(maxDaily) > 0){
+//                    response = "01#13";
+//                }
+//                else{
+//                    /*check amount entered as being more than min allowed*/
+//                    if(amount.compareTo(minAmount) < 0){
+//                        response = "01#11";
+//                    }
+//                    else{
+//                        /*check amount entered as being less than maximum allowed*/
+//                        if(amount.compareTo(maxAmount) > 0){
+//                            response = "01#12";
+//                        }
+//                    }
+                //}
+            }
+        }
+        else{
+            response = "01#07";
+        }
+        return response;
+    }
+    private BigInteger getMaximumDailyAmount(BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
+        BigInteger maxDailyAllowed = crudTransactionController.getMaxAllowed(String.valueOf(clientId), customerMsisdn, serviceId);
+        return maxDailyAllowed;
+    }
+    public String  createTransTempPayment(SpotcashTrxDetails transactionDataObj, SpAgents spAgent, SpAgentStores agentStoreData, HttpProcessorRequest requestData) throws IOException {
+        Calendar currenttime = Calendar.getInstance();
+        Date sqldate = new Date((currenttime.getTime()).getTime());
+        BigDecimal return_id = null;
+        String response = null;
+        BigDecimal commission;
+        BigDecimal serviceCharge;
+        SpTransTempTable tranTempObj = new SpTransTempTable();
+        LOGGER.info("GETTING COMMISSION SERVICE ID## " + transactionDataObj.getSpotcash_service_id());
+        LOGGER.info("GETTING COMMISSION CLIENT ID ## " + transactionDataObj.getClient_id());
+        LOGGER.info("GETTING COMMISSION ## AMOUNT " + transactionDataObj.getAmount());
+        try {
+            Map<String, BigDecimal> comissionChargeData = getAgencyCommissionServiceChargeData(new BigInteger(transactionDataObj.getSpotcash_service_id()), new BigInteger(transactionDataObj.getClient_id()), new BigDecimal(transactionDataObj.getAmount()));
+            LOGGER.info("COMMISSION MAP RETURNED ## " + comissionChargeData);
+            if (comissionChargeData != null) {
+                if (comissionChargeData.size() > 0) {
+                    if (comissionChargeData != null) { //Check using service id type
+                        commission = comissionChargeData.get("commission");
+                        serviceCharge = comissionChargeData.get("serviceCharge");
+                    } else { //Non commissionable transaction
+                        commission = BigDecimal.ZERO;
+                        serviceCharge = BigDecimal.ZERO;
+                    }
+                } else {
+                    commission = BigDecimal.ZERO;
+                    serviceCharge = BigDecimal.ZERO;
+                }
+            } else {
+                commission = BigDecimal.ZERO;
+                serviceCharge = BigDecimal.ZERO;
+            }
+            LOGGER.info("commission . " + commission);
+            LOGGER.info("serviceCharge . " + serviceCharge);
+            String instransactionId = getupdateTransactionId();
+
+            LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
+            try {
+                String transactionType = "";
+                SpServices service = crudTransactions.fetchServiceWithId(transactionDataObj.getSpotcash_service_id());
+                if(service != null){
+                    transactionType = service.getTitle();
+                }
+                Gson gson = new Gson();
+                String locality = requestData.getRequestData().getLocality().split(",")[0];
+                HashMap<String, String> latLong = new LinkedHashMap<>();
+                latLong.put("Longitude", requestData.getRequestData().getLongitude());
+                latLong.put("Latitude", requestData.getRequestData().getLatitude());
+
+                HashMap<String, String> location = new HashMap<>();
+                location.put(locality, gson.toJson(latLong));
+                String ipAddress = SharedFunctions.getRemoteIpAddress(request, environment);
+                SpStoreUsers storeUsers = crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(transactionDataObj.getSpotcash_agent_store_id().toString());
+                SpLocationLog spLocationLog = new SpLocationLog();
+                spLocationLog.setTrxId(instransactionId);
+                spLocationLog.setRequestTime(sqldate);
+                spLocationLog.setClientId(new BigInteger(transactionDataObj.getClient_id()));
+                spLocationLog.setLocation((new ObjectMapper().writeValueAsString(latLong)));
+                spLocationLog.setAgentId(new BigDecimal(transactionDataObj.getSpotcash_agent_id()));
+                spLocationLog.setAgentStoreId(transactionDataObj.getSpotcash_agent_store_id());
+                spLocationLog.setStoreUserId(storeUsers.getStoreUserId());
+                spLocationLog.setIpAddress(ipAddress);
+                spLocationLog.setTransactionType(transactionType);
+                crudTransactions.updateLocationLog(spLocationLog);
+            }catch (Exception ex){
+                LOGGER.error("Error saving Location record: {}", ex.getLocalizedMessage());
+            }
+
+            transactionDataObj.setTransactionId(instransactionId);
+            LOGGER.info("TRANSACTION SEQUENCE GENERATED " + instransactionId);
+            if (SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(transactionDataObj.getSpotcash_service_id())
+                    && (!transactionDataObj.getDescription().equals(""))) {
+                tranTempObj.setMsisdn(transactionDataObj.getDescription());
+            } else {
+                tranTempObj.setMsisdn(transactionDataObj.getCustomer_msisdn());
+            }
+            tranTempObj.setAmount(new BigDecimal(transactionDataObj.getAmount()));
+            tranTempObj.setClientId(new BigInteger(transactionDataObj.getClient_id()));
+            tranTempObj.setServiceId(new BigInteger(transactionDataObj.getSpotcash_service_id()));
+            tranTempObj.setCustomerName(transactionDataObj.getCustomer_name());
+            tranTempObj.setAgentId(transactionDataObj.getSpotcash_agent_id());
+            tranTempObj.setAgentStoreId(transactionDataObj.getSpotcash_agent_store_id());
+            tranTempObj.setAccesschannelId(BigInteger.valueOf(5));
+            tranTempObj.setProcessorFailCount(0);
+            tranTempObj.setFailCount(BigInteger.ZERO);
+            tranTempObj.setIntermediateStatus(BigInteger.ZERO);
+            tranTempObj.setTrxId(instransactionId);
+            tranTempObj.setRequestTime(sqldate);
+            LOGGER.info(" The organization client ID IS ### " + transactionDataObj.getClient_id());
+            String client_type = crudTransactions.fetchclient_type(new BigDecimal(transactionDataObj.getClient_id())).getClientType();
+
+            if ("VPN".equals(client_type)) {
+
+                tranTempObj.setTrxStatus(BigInteger.ONE);
+
+            } else {
+
+                tranTempObj.setTrxStatus(BigInteger.ZERO);
+            }
+
+            tranTempObj.setSpotcashCommission(commission);
+            tranTempObj.setThirdpartyCharge(serviceCharge);
+            //tranTempObj.setAccountNumber(transactionDataObj.getAccountNumber());
+            CbsRequestData constructCbsRequestData = constructCbsRequestData(transactionDataObj, spAgent, agentStoreData, return_id, instransactionId, serviceCharge, requestData);
+            tranTempObj.setAgentPhoneNumber(constructCbsRequestData.getAgentPhoneNumber());
+            HashMap<String,String> map = new HashMap<>();
+            map.put("trxId",tranTempObj.getTrxId());
+            map.put("msisdn",tranTempObj.getMsisdn());
+            map.put("clientId",tranTempObj.getClientId().toString());
+            map.put("serviceId",tranTempObj.getServiceId().toString());
+            map.put("amount",tranTempObj.getAmount().toString());
+            //map.put("sourceMsisdn",tranTempObj.getSourceMsisdn()==null?"":tranTempObj.getSourceMsisdn());
+            map.put("accountNumber",tranTempObj.getAccountNumber()==null?"":tranTempObj.getAccountNumber());
+            //map.put("toAccount",tranTempObj.getToAccount()==null?"":tranTempObj.getToAccount());
+
+            LOGGER.info("ABOUT TO INSERT TRANS TEMP PAYMENT OBJECT #### ");
+            return_id = this.crudTransactions.insertTransTmpTable(tranTempObj);
+            LOGGER.info("[TRANSACTION PROCESSORS.CREATE TRANS TEMP PAYMENT] >> " + return_id);
+            //transaction chaining
+            if(return_id != null) {
+                LOGGER.info("[TRANSACTION PROCESSORS.CREATE TRANS TEMP PAYMENT] >> " + return_id);
+
+                map.put("trxTableId", String.valueOf(return_id));
+
+                String trxChain = sharedFunctions1.updateChainTrx(null, map, tranTempObj.getTrxId(), return_id.toString()); // chain null since first time creation.
+                ChainedStatus = trxChain == null ? 0 : 1;
+                if (ChainedStatus == 1) {
+                    //trx chained successfully proceed processing.
+                    SpTrxValue spTrxValue = new SpTrxValue();
+                    spTrxValue.setTrxId(tranTempObj.getTrxId());
+                    spTrxValue.setTvalue(trxChain);
+                    crudTransactions.createtrxValue(spTrxValue);
+                } else {
+                    //break;
+                }
+            }
+
+            response = String.valueOf(instransactionId);
+            return response;
+        }
+        catch (Exception e){
+            LOGGER.error("PROCESS REQUEST EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return response;
+    }
+    public Map<String, BigDecimal> getAgencyCommissionServiceChargeData(BigInteger service_id, BigInteger client_id, BigDecimal amount) {
+        LOGGER.info("Get commission service data:");
+        try {
+            SpServiceSubscriptions service_commissionData = crudTransactions.fetchServicesubscriptionData(service_id, client_id);
+            if (service_commissionData != null) {
+                SpAgencyTariff agencyTariffData = crudTransactions.fetchAgencyTariffData(service_id, client_id);
+                Map<String, BigDecimal> tariffDetailsData = new HashMap<>();
+                if (agencyTariffData != null) {
+                    List<SpAgencyTariffDetails> tariffDetail = crudTransactions.fetchAgencyTariffsDetails(agencyTariffData.getId().toString(), amount, agencyTariffData.getType());
+                    if (tariffDetail != null) {
+                        if (tariffDetail.size() > 0) {
+                            for (SpAgencyTariffDetails spTransData : tariffDetail) {
+                                tariffDetailsData.put("commission", spTransData.getSpotcashComission());
+                                tariffDetailsData.put("serviceCharge", spTransData.getServiceCharge());
+                            }
+                        } else {
+                            tariffDetailsData.put("commission", new BigDecimal("0"));
+                            tariffDetailsData.put("serviceCharge", new BigDecimal("0"));
+                        }
+                    }
+                    return tariffDetailsData;
+                }
+                List<SpTariffDetails> tariffDetail = crudTransactions.fetchTariffsDetails(service_commissionData.getTariffId(), amount);
+                if (tariffDetail != null) {
+                    if (tariffDetail.size() > 0) {
+                        for (SpTariffDetails spTransData : tariffDetail) {
+                            tariffDetailsData.put("commission", spTransData.getSpotcashComission());
+                            tariffDetailsData.put("serviceCharge", spTransData.getServiceCharge());
+                        }
+                    } else {
+                        tariffDetailsData.put("commission", new BigDecimal("0"));
+                        tariffDetailsData.put("serviceCharge", new BigDecimal("0"));
+                    }
+                }
+                return tariffDetailsData;
+            } else {
+                LOGGER.info(" TRANSACTION PROCESSORS No tariff details information for service ID >> " + service_id + " & Client ID " + client_id);
+                return null;
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("COMPUTE AGENCY TARIFF EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return null;
+    }
+    private CbsRequestData constructCbsRequestData(SpotcashTrxDetails transactionDataObj, SpAgents spAgent, SpAgentStores agentStoreData, BigDecimal return_id, String instransactionId, BigDecimal serviceCharge, HttpProcessorRequest requestData) {
+        String msisdn = agentStoreData.getContactMsisdn();
+        CbsRequestData cbsRequestObj = new CbsRequestData();
+        try {
+            cbsRequestObj.setMsisdn(transactionDataObj.getCustomer_msisdn());
+            cbsRequestObj.setTrnx_charges(transactionDataObj.getTrnx_charges());
+            cbsRequestObj.setAmount(transactionDataObj.getAmount());
+            cbsRequestObj.setDescription(transactionDataObj.getDescription());
+            cbsRequestObj.setClientId(transactionDataObj.getClient_id());
+            cbsRequestObj.setTransactionId(instransactionId != null ? instransactionId : "");
+            cbsRequestObj.setService_charge(serviceCharge != null ? serviceCharge.toString() : "0");
+            cbsRequestObj.setServiceId(transactionDataObj.getSpotcash_service_id());
+            cbsRequestObj.setCustomer_name(transactionDataObj.getCustomer_name() != null ? transactionDataObj.getCustomer_name() : "");
+            cbsRequestObj.setTranstemptableid(return_id != null ? return_id.toString() : "");
+            cbsRequestObj.setAccount_number(transactionDataObj.getAccountNumber());
+            cbsRequestObj.setAccountName(requestData.getRequestData().getAccName());
+            cbsRequestObj.setAgent_store_code(agentStoreData.getAgentStoreCode());
+            if (agentStoreData.getBranch_code() == "0" || agentStoreData.getBranch_code() == "null") {
+                cbsRequestObj.setCustomerType(transactionDataObj.getCustomerType());
+            } else {
+                cbsRequestObj.setCustomerType(agentStoreData.getBranch_code());
+            }
+            if (requestData.getHeader().getUserId() != null) {
+                if (Integer.parseInt(requestData.getHeader().getUserId()) > 0) {
+                    cbsRequestObj.setUserId(requestData.getHeader().getUserId());
+                    Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchStoreUserWithId(new BigInteger(requestData.getHeader().getUserId()),requestData.getHeader().getUserXid()));
+                    if (optionalStoreUser.isPresent()) {
+                        SpStoreUsers spStoreUser = optionalStoreUser.get();
+                        msisdn = spStoreUser.getContactMsisdn();
+                    }
+                }
+            }
+            cbsRequestObj.setAgent_msisdn(msisdn);
+            cbsRequestObj.setAgentPhoneNumber(msisdn);
+            cbsRequestObj.setNewPrintDesign(spAgent.getNewPrintDesign().toString());
+            cbsRequestObj.setWithdrawal_sms(spAgent.getEnable_withdrawals_sms().toString());
+            LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
+            return cbsRequestObj;
+        }
+        catch (Exception e){
+            LOGGER.error("CONSTRUCT CBS REQUEST OBJECT EXCEPTION CAUGHT {}", e.getMessage(), e);
+            e.printStackTrace();
+        }
+        return cbsRequestObj;
+    }
+
+    public CorebankingResponse invokecorebankingsystem(CrudTransactionController crudTransactions, CbsRequestData vpnConfigs) {
+        LOGGER.info("CBSREQUESTADATA " + vpnConfigs);
+        try {
+            return new CorebankingSystemInvokerImpl(crudTransactions).callCBS(vpnConfigs, environment);
+        }  catch (Exception ex) {
+            LOGGER.error("Error invoking CBS - Exception " + ex.toString());
+            ex.printStackTrace();
+            return null;
+        }
+    }
+    public String getupdateTransactionId() { //Get current transaction Id
+        try {
+            String transactionId = crudTransactions.fetchsetLastTransactionId();
+            //After fetching, increment the id
+            String newTrsanctionId = new SpotcashUtilities().nextTransactionId(transactionId);
+            crudTransactions.incrementReturnTransactionId(newTrsanctionId);
+            return newTrsanctionId;
+        } catch (Exception e) {
+            LOGGER.error("Error generating a new transaction id" + e.toString());
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+
+
 
 }
 

@@ -720,6 +720,14 @@ public class CrudTransactionController {
             return null;
         }
     }
+    public SpTransTempTable getTransactionById(String trxId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).getTransactionById(trxId);
+        } catch (Exception ex) {
+            LOGGER.error("[ CRUD GET TRANSACTION MODEL FAILED. ERROR ENCOUNTERED >> " + ex.getLocalizedMessage());
+            return null;
+        }
+    }
 
     public BigDecimal updateTransTmpTable(SpTransTempTable tempTransactionsData) {
         BigDecimal insertStatus = null;
@@ -847,9 +855,9 @@ public class CrudTransactionController {
     }
 
 
-    public SpServiceSubscriptions getTransactionCharges(HttpProcessorRequest requestData, String serviceId) {
+    public SpServiceSubscriptions getTransactionCharges(BigDecimal clientId, String serviceId) {
         try {
-            return new Spotcashdaoimpl(environment, crudService).getTransactionCharges(requestData, serviceId);
+            return new Spotcashdaoimpl(environment, crudService).getTransactionCharges(clientId, serviceId);
         } catch (Exception ex) {
             LOGGER.error("ERROR OCCURED FETCHING SERVICE SUBSCRIPTION DETAILS >> " + ex.getLocalizedMessage());
             return null;
@@ -1211,6 +1219,49 @@ public class CrudTransactionController {
             return null;
         }
     }
+    public SpAccounts fetchAccounts(String clientId, String serviceId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchAccounts(clientId, serviceId);
+        } catch (Exception ex) {
+            LOGGER.error("ERROR OCCURED FETCHING ACCOUNTS >> " + ex.getLocalizedMessage());
+            return null;
+        }
+    }
+    public BigInteger createtrxValue(SpTrxValue spTrxValue) {
+        LOGGER.error("PASSES HERE #");
+        BigInteger insertStatus = null;
+        try {
+            insertStatus = new Spotcashdaoimpl(environment, crudService).createtrxValue(spTrxValue);
+        }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR INSERTING DATA INTO sp trx value TABLE #" + e.getMessage());
+            e.printStackTrace();
+        }
+        return insertStatus;
+    }
+    public String updateTrxValue(SpTrxValue spTrxValue) {
+        String insertStatus = "";
+        try {
+            insertStatus = new Spotcashdaoimpl(environment, crudService).updateSpTrxValue(spTrxValue);
+        }
+        catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR UPDATING TRANSACTION STATUS #" + e.getLocalizedMessage());
+        }
+        return insertStatus;
+    }
+    public SpTrxValue fetchSptrxValue(String trxId) {
+        SpTrxValue spTrxValue= null;
+        try {
+            spTrxValue = new Spotcashdaoimpl(environment,crudService).fetchSptrxValue(trxId);
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.error("THERE WAS AN ERROR FETCHING SERVICE SUBSCRIPTION DATA #" + e.getLocalizedMessage());
+        }
+        return spTrxValue;
+    }
+
+
 
 
 }

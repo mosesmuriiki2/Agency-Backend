@@ -1049,6 +1049,10 @@ public class Spotcashdaoimpl {
         List<SpTransTempTable> spTransTempTables = databaseCrudService.fetchWithHibernateQuery("select r from SpTransTempTable r where trxId='" + trxId + "' ", Collections.EMPTY_MAP);
         return spTransTempTables.isEmpty() ? null : spTransTempTables.get(0);
     }
+    public SpTransTempTable getTransactionById(String trxId) {
+        List<SpTransTempTable> spTransTempTables = databaseCrudService.fetchWithHibernateQuery("select r from SpTransTempTable r where id='" + trxId + "' ", Collections.EMPTY_MAP);
+        return spTransTempTables.isEmpty() ? null : spTransTempTables.get(0);
+    }
 
 
     public BigDecimal updateTransTmpTable(SpTransTempTable tempTransactionsData) {
@@ -1206,10 +1210,10 @@ public class Spotcashdaoimpl {
     }
 
 
-    public SpServiceSubscriptions getTransactionCharges(HttpProcessorRequest requestData, String serviceId) {
+    public SpServiceSubscriptions getTransactionCharges(BigDecimal clientId, String serviceId) {
         List<SpServiceSubscriptions> spServiceSubscriptions = databaseCrudService.fetchWithHibernateQuery("Select r from SpServiceSubscriptions r "
-                + "where serviceId= '" + new BigInteger(serviceId) + "' and clientId = '" + new BigInteger(requestData.getHeader().getClientId()) + "' ", Collections.EMPTY_MAP);
-        LOGGER.info(" ---------- FETCHING SUBSCRIPTION DETAILS FOR CLIENT ID " + requestData.getHeader().getClientId()
+                + "where serviceId= '" + new BigInteger(serviceId) + "' and clientId = '" + new BigInteger(String.valueOf(clientId)) + "' ", Collections.EMPTY_MAP);
+        LOGGER.info(" ---------- FETCHING SUBSCRIPTION DETAILS FOR CLIENT ID " + clientId
                 + " FOR SERVICE ID " + serviceId);
         return spServiceSubscriptions.isEmpty() ? null : spServiceSubscriptions.get(0);
     }
@@ -1953,6 +1957,23 @@ public class Spotcashdaoimpl {
                 + "where id= '" + id + "'", Collections.EMPTY_MAP);
 
         return storeData.isEmpty() ? null : storeData.get(0).getContactMsisdn();
+    }
+    public BigInteger createtrxValue(SpTrxValue spTrxValue) {
+        Object entityId = databaseCrudService.save(spTrxValue);
+        BigInteger id = spTrxValue.getId();
+        return id;
+    }
+    public String updateSpTrxValue(SpTrxValue spTrxValue) {
+        databaseCrudService.saveOrUpdate(spTrxValue);
+        String id = String.valueOf(spTrxValue.getId());
+        return id;
+    }
+    public SpTrxValue fetchSptrxValue(String trxId){
+        LOGGER.info("Transaction Id || " + trxId);
+        List<SpTrxValue> spTrxValues = databaseCrudService.fetchWithHibernateQuery("Select r from SpTrxValue r "
+                + "where trxId= '" + trxId + "'", Collections.EMPTY_MAP);
+
+        return spTrxValues.isEmpty() ? null : spTrxValues.get(0);
     }
 
 }
