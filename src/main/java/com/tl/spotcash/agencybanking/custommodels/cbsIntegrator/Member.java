@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  *
@@ -28,6 +30,9 @@ public class Member {
     private String MemberNo;
     @JsonProperty("PhoneNo")
     private String PhoneNo;
+    @Setter
+    @Getter
+    private boolean mobileWebservice = false;
 
     @JsonProperty("name")
     public String getName() {
@@ -78,4 +83,5 @@ public class Member {
     public void setPhoneNo(String PhoneNo) {
         this.PhoneNo = PhoneNo;
     }
+
 }

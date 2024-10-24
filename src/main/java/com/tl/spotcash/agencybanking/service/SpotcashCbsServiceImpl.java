@@ -1,6 +1,7 @@
 package com.tl.spotcash.agencybanking.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.MobileWebserviceStubsImpl;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.WebserviceStubsImpl;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.NewMember;
@@ -10,6 +11,7 @@ import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
 import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
 import com.tl.spotcash.agencybanking.entity.SpAgentStores;
+import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
 import org.slf4j.Logger;
@@ -17,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import java.math.BigInteger;
 import java.util.HashMap;
@@ -37,18 +40,29 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 	CrudTransactionController crudTransactions;
 
 	@Override
-	public CbsAccountsResponseMapper fetchCustomerAccounts(String nationalId, String cbs_client_id) {
+	public CbsAccountsResponseMapper fetchCustomerAccounts(String identifierValue, String cbs_client_id) {
 		CbsAccountsResponseMapper accountsResponseMapper = new CbsAccountsResponseMapper();
 		try {
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
-				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-						cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
-						new BigInteger(cbs_client_id));
-				stubsresults.authenticate_to_corebanking();
-				accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(nationalId);
+				if(cbsClientConfigData.getUseMobileBanking() == 1){
+					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
+							new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(identifierValue);
+				}
+				else{
+					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
+							new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					accountsResponseMapper = stubsresults.spotcash_cbs_accounts_call(identifierValue);
+				}
+
 			} else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
 				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", cbs_client_id);
@@ -56,7 +70,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 		} catch (Exception ex) {
 			ex.printStackTrace();
-			LOG.info("...........................IDNumber " + nationalId);
+			LOG.info("...........................IDNumber/MSISDN " + identifierValue);
 			LOG.error("An error occurred during accounts retrieval for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return accountsResponseMapper;
@@ -71,14 +85,34 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			SpVpnclientsConfigs  cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
-				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-						cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
-						new BigInteger(cbs_client_id));
-				stubsresults.authenticate_to_corebanking();
-				transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber,
-						startDate, endDate, startTime, endTime);
-			} else {
+
+				if(cbsClientConfigData.getUseMobileBanking() == 1){
+					SpStoreUsers storeUser = crudTransactions.fetchStoreUser(phoneNumber, cbs_client_id);
+					if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())){
+						SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+						MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+								cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+								new BigInteger(cbs_client_id));
+						stubsresults.authenticate_to_corebanking();
+						transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber, storeUser.getAccountNumber(),
+								startDate, endDate, startTime, endTime);
+					}
+					else {
+						LOG.info("FAILED TO FETCH TRANSACTIONS REPORT. AGENT WITH MSISDN:{} HAS NO ACCOUNT NUMBER CONFIGURED", phoneNumber);
+						return transactionsResponseMapper;
+					}
+				}
+				else{
+					SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
+							new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber,
+							startDate, endDate, startTime, endTime);
+				}
+			}
+			else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
 				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations" +
 						" for client with client_id {} ", cbs_client_id);
@@ -182,11 +216,21 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
 
-				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-						cbsClientConfigData.getHostUrl(), environment,
-						crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
-                stubsresults.authenticate_to_corebanking();
-                validateAccountResponseMapper = stubsresults.spotcash_validate_accounts_call(accountNumber);
+				if(cbsClientConfigData.getUseMobileBanking() == 1){
+					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(), environment, crudTransactions, cbsClientConfigData.getHostUrl(),
+							new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					validateAccountResponseMapper = stubsresults.spotcash_validate_account(accountNumber);
+				}
+				else{
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(), environment,
+							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					validateAccountResponseMapper = stubsresults.spotcash_validate_accounts_call(accountNumber);
+				}
+
             } else {
                 LOG.info(".............CLIENT CONFIGS IS NULL.............");
                 LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", cbs_client_id);
@@ -201,20 +245,28 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
     }
 
 	@Override
-	public FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id) {
+	public FetchImageResponseMapper fetchMemberImage(String identifier, String cbs_client_id) {
 		FetchImageResponseMapper fetchImageResponseMapper  = new FetchImageResponseMapper();
 		try {
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
 
 			if (null != cbsClientConfigData) {
-
 				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
 
-				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
-						cbsClientConfigData.getHostUrl(),environment,
-						crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
-				stubsresults.authenticate_to_corebanking();
-                fetchImageResponseMapper = stubsresults.fetch_member_image_call(idNumber);
+				if(cbsClientConfigData.getUseMobileBanking() == 1) {
+					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,
+							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					fetchImageResponseMapper = stubsresults.spotcash_validate_accounts_call(identifier);
+				}
+				else{
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,
+							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					fetchImageResponseMapper = stubsresults.fetch_member_image_call(identifier);
+				}
 			} else {
 				LOG.info(".............CLIENT CONFIGS IS NULL.............");
 				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", cbs_client_id);
@@ -222,7 +274,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 		} catch (Exception ex) {
 			ex.printStackTrace();
-			LOG.info("...........................Id Number " + idNumber);
+			LOG.info("...........................Identifier(ID/MSISDN/Account Number) " + identifier);
 			LOG.error("An error occurred during fetch image for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return fetchImageResponseMapper;

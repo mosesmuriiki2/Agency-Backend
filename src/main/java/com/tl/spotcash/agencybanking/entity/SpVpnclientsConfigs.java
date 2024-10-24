@@ -73,6 +73,8 @@ public class SpVpnclientsConfigs implements Serializable {
     @Size(max = 255)
     @Column(name = "INTRASH")
     private String inTrash;
+    @Column(name = "USE_MOBILE_BANKING")
+    private Integer useMobileBanking;
 
     @Basic(optional = false)
     @NotNull
@@ -222,4 +224,11 @@ public class SpVpnclientsConfigs implements Serializable {
         this.hasLength = hasLength;
     }
 
+    public Integer getUseMobileBanking() {
+        return useMobileBanking;
+    }
+
+    public void setUseMobileBanking(Integer useMobileBanking) {
+        this.useMobileBanking = useMobileBanking;
+    }
 }

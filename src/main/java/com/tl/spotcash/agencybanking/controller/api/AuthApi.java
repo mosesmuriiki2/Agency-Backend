@@ -141,11 +141,17 @@ public class AuthApi {
                 configurationResponseMapper.setAgent(spAgent);
                 configurationResponseMapper.setClient(spClient);
 
+                SpVpnclientsConfigs vpnclientsConfigs = crudTransactions.fetch_vpn_configs(spAgent.getClientId());
+                spAgent.setMobileWebservice(vpnclientsConfigs.getUseMobileBanking() != null
+                        && BigInteger.ONE.equals(BigInteger.valueOf(vpnclientsConfigs.getUseMobileBanking())));
+
                 agentAuthenticationList = crudTransactions.fetchAgentAuthenticationData(spAgent.getAgentId().toBigInteger());
                 if (agentAuthenticationList != null) {
                     configurationResponseMapper.setAuthenticationList(agentAuthenticationList);
                 }
                 LOGGER.info("Device configs successfully fetched.");
+                LOGGER.info(new Gson().toJson(configurationResponseMapper));
+
                 return new ResponseEntity<>(Crypt.encrypt(
                         new ObjectMapper().writeValueAsString(configurationResponseMapper),
                         encryptionKey), HttpStatus.OK);
@@ -469,7 +475,7 @@ public class AuthApi {
                 LOGGER.info("Create the record in the SpLocationLog for Geo Mapping");
                 try {
                     Gson gson = new Gson();
-                    String locality = requestMap.get("locality").split(",")[0];
+                    String locality =  requestMap.get("locality") != null ? requestMap.get("locality").split(",")[0] : null;
                     HashMap<String, String> latLong = new LinkedHashMap<>();
                     latLong.put("Longitude", requestMap.get("longitude"));
                     latLong.put("Latitude", requestMap.get("latitude"));

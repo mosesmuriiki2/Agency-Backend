@@ -74,7 +74,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			if (!isAuth) {
 				LOGGER.info("AGENT AND CUSTOMER AUTHENTICATION FAILED");
 				return new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().failedAuthResponse());
-			} else {
+			}
+			else {
 				LOGGER.info("AGENT AND CUSTOMER AUTHENTICATED SUCCESSFULLY");
 				PosResponseMapper response = null;
 				SpCustomers customerDetail = null;
@@ -213,7 +214,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 								LOGGER.info("DOES NOT CONTAINS TELPO IN THE CATEGORY NAME");
 								return new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().transactionFailureResponse());
 							}
-						} else {
+						}
+						else {
 							LOGGER.info("CUSTOMER DATA RETRIEVED >>>>" + requestData.getRequestData().getCustid());
 							if (cbsAuth == false)
 								customerDetail = crudTransactions.fetchCustomerData("spCustId", requestData.getRequestData().getCustid());
@@ -443,9 +445,9 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			cbsRequestObj.setAgent_store_code(agentStoreData.getAgentStoreCode());
 			if (agentStoreData.getBranch_code() == "0" || agentStoreData.getBranch_code() == "null") {
 				cbsRequestObj.setCustomerType(transactionDataObj.getCustomerType());
-			} else {
-				cbsRequestObj.setCustomerType(agentStoreData.getBranch_code());
 			}
+			else cbsRequestObj.setCustomerType(agentStoreData.getBranch_code());
+
 			if (requestData.getHeader().getUserId() != null) {
 				if (Integer.parseInt(requestData.getHeader().getUserId()) > 0) {
 					cbsRequestObj.setUserId(requestData.getHeader().getUserId());
@@ -460,6 +462,25 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			cbsRequestObj.setAgentPhoneNumber(msisdn);
 			cbsRequestObj.setNewPrintDesign(spAgent.getNewPrintDesign().toString());
 			cbsRequestObj.setWithdrawal_sms(spAgent.getEnable_withdrawals_sms().toString());
+
+			String serviceId = transactionDataObj.getSpotcash_service_id();
+
+			/*if(SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(serviceId) || SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("700");
+			}
+			else if(SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("706");
+			}
+			else if(SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("705");
+			}
+			else if(SpotcashTransactionService.CLIENT_MINISTATEMENT.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("709");
+			}
+			else if(SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(serviceId)){
+				cbsRequestObj.setMobileServiceId("707");
+			}*/
+
 			LOGGER.info("CBS REQUEST OBJECT " + cbsRequestObj);
 			return cbsRequestObj;
 		}
