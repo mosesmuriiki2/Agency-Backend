@@ -1,5 +1,6 @@
 package com.tl.spotcash.agencybanking.crudservice;
 
+import com.sun.org.apache.xerces.internal.impl.xs.util.ShortListImpl;
 import com.tl.spotcash.agencybanking.dao.Spotcashdaoimpl;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
@@ -1259,6 +1260,18 @@ public class CrudTransactionController {
             LOGGER.error("THERE WAS AN ERROR FETCHING SERVICE SUBSCRIPTION DATA #" + e.getLocalizedMessage());
         }
         return spTrxValue;
+    }
+
+    public Optional<List<SpPostCompletedTransactionsCbs>> fetchSpPostCompleteTransactionsCbs(){
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchSpPostCompleteTransactionsCbs();
+
+        }catch (Exception e) {
+            e.printStackTrace();
+        }
+        return Optional.empty();
+
+
     }
 
 

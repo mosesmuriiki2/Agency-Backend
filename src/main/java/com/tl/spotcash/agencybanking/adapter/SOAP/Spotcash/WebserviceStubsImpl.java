@@ -951,17 +951,31 @@ public class WebserviceStubsImpl {
 	public ReversalResponseMapper reverse_cbs_transaction(SpTransTempTable trx, SpTransTempTable originalTransaction) {
 		String trxId = originalTransaction.getTrxId();
 		logger.info("reverse transaction trx id: "+ trxId);
-
+		Holder<String> requestID = new Holder<>();
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		ReversalResponseMapper cbsresponse = new ReversalResponseMapper();
-
-		Holder<String> requestID = new Holder<>(trx.getTrxId());
+		Holder<String> accountNumber = new Holder<>();
+		Holder<String> agentPhoneNo = new Holder<>();
+		if (trx.getCbsDocNo() != null){
+			requestID = new Holder<>(trx.getCbsDocNo());
+		}else {
+			requestID = new Holder<>(trx.getTrxId());
+		}
 		Holder<String> refNo = new Holder<>(trxId);
 		Holder<String> phoneNo = new Holder<>(originalTransaction.getMsisdn());
 		Holder<String> transactionType = new Holder<>(originalTransaction.getServiceId().toString());
-		Holder<String> agentPhoneNo = new Holder<>(trx.getAgentPhoneNumber());
-		Holder<String> accountNumber = new Holder<>(trx.getAccountNumber());
+		if (trx.getAgentPhoneNumber() != null) {
+		agentPhoneNo =new Holder<>(trx.getAgentPhoneNumber());
+		}else {
+			agentPhoneNo = new Holder<>("0");
+		}
+		if (trx.getAccountNumber() != null){
+			accountNumber =  new Holder<>(trx.getAccountNumber());
+		}else {
+			accountNumber = new Holder<>("0");
+		}
+
 
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
@@ -1353,6 +1367,19 @@ public class WebserviceStubsImpl {
 		Holder<String> authenticationMode = new Holder<>(request.getAuthenticationMode());
 		Holder<String> agentDevicePhone = new Holder<>(storeUserMsisdn);
 		Holder<String> regComment = new Holder<>(request.getRegComment());
+		Holder<String> disbursementMethod = new Holder<>("");
+		String disbursement = request.getDisbursementMethod();
+		String value = "";
+		if(disbursement != null) {
+			if (disbursement.equalsIgnoreCase("Mpesa")) {
+				value = "2";
+			} else if (disbursement.equalsIgnoreCase("FOSA")) {
+				value = "1";
+			} else if (disbursement.equalsIgnoreCase("Cash")) {
+				value = "0";
+			}
+			disbursementMethod = new Holder<>(value);
+		}
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
@@ -1375,6 +1402,7 @@ public class WebserviceStubsImpl {
 					hashMap.put("eventId", request.getEventId());
 					hashMap.put("authenticationMode", request.getAuthenticationMode());
 					hashMap.put("agentDevicePhone", storeUserMsisdn);
+					hashMap.put("disbursementMethods", disbursementMethod.toString());
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("RegisterMember", this.clientId);
 					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
 					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
@@ -1409,7 +1437,7 @@ public class WebserviceStubsImpl {
 						}
 					}
 				}
-				else portType.registerMemberToEvent(idNumber, authenticationMode, agentDevicePhone, eventId, regComment, responseCode, responseMessage);
+				else portType.registerMemberToEvent(idNumber, authenticationMode, agentDevicePhone, eventId, regComment,disbursementMethod, responseCode, responseMessage);
 				break;
 			}
 			catch (ServerSOAPFaultException serverSOAPFaultException) {
@@ -1908,6 +1936,244 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+	public FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse(FetchMpesaMembersRequest request) {
+		logger.info("Fetching mpesa members ");
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		FetchMemberByMpesaCbsResponse cbsResponse = new FetchMemberByMpesaCbsResponse();
+
+
+		//CBS Request
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+		Holder<String> newMembersPayload = new Holder<>("");
+
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		// Implementation to check for table locking.
+		int count = 1;
+
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for fetch mpesa members ");
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+				if (useXmlTemplates) {
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("newMembersPayload", "");
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("FetchMemberByMpesa", this.clientId);
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
+					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+
+					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")){
+						logger.info("Request to CBS for RegisterMember call " +request);
+						String response1 = sharedFunctions.postToCbs("FetchMemberByMpesa", cbsRequest, this.cbsUrl, this.userName, this.password);
+						logger.info("Response from Cbs for RegisterMember call "+response1);
+						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+						newMembersPayload.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "newMembersPayload");
+					}
+					else {
+						String respons = "";
+						RestTemplate restTemplate = new RestTemplate();
+						HttpHeaders headers = new HttpHeaders();
+						headers.setContentType(MediaType.TEXT_XML);
+						// Encrypt and return the response
+						String encryptRequestMap = Crypt.encrypt(cbsRequest, sharedFunctions.getSecretKey(environment));
+						HttpEntity<String> entity = new HttpEntity<>(encryptRequestMap, headers);
+						ResponseEntity<String> respnse = restTemplate.exchange(bridgeConfigs.getHostUrl() , HttpMethod.POST, entity, String.class);
+
+						respons =  respnse.getBody();
+						if (respons != null && !respons.isEmpty()) {
+							respons = Crypt.decrypt(respons, environment.getRequiredProperty("bridgeEncryptionKey.key"));
+							responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseMessage");
+							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseCode");
+							newMembersPayload.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "newMembersPayload");
+						}
+					}
+				}
+				else portType.FetchMemberByMpesa(responseCode, responseMessage, newMembersPayload);
+				break;
+			}
+			catch (ServerSOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+			catch (Exception e) { throw new RuntimeException(e); }
+		}
+
+		try {
+			logger.info("attempting to fetch mpesa member  from CBS");
+			cbsResponse.setResponseCode(responseCode.value);
+			logger.info("Fetching mpesa member  response code:{} ", responseCode.value.trim());
+			logger.info("Fetching Mpesa member   response message:{} ", responseMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Success fetching mpesa members.......");
+				cbsResponse.setResponseMessage(responseMessage.value);
+				if (newMembersPayload.value.trim().length() > 0) {
+					logger.info("Transactions Success fetch");
+					ObjectMapper mapper = new ObjectMapper();
+					String jsonResponse = (newMembersPayload.value).replace("\\", "").replace("?","").replace("},]","}]");
+					JSONObject jsonObject = new JSONObject(jsonResponse);
+					NewMembersPayload newMembersPayload1 = new NewMembersPayload();
+					List<NewMembersMpesa> newMembersMpesa  = new ArrayList<NewMembersMpesa>();
+					JSONArray newMembersMpesaList = (JSONArray) jsonObject.get("fetchMpesaMembers");
+					for(int i = 0; i < newMembersMpesaList.length(); i ++){
+						JSONObject jObject = (JSONObject) newMembersMpesaList.get(i);
+						NewMembersMpesa newMembersMpesa1  = new NewMembersMpesa();
+						newMembersMpesa1.setMemberNo(jObject.get("memberNo").toString());
+						newMembersMpesa1.setMemberName(jObject.get("memberName").toString());
+						newMembersMpesa1.setAmount(jObject.get("amount").toString());
+						newMembersMpesa1.setEventName(jObject.get("eventName").toString());
+						newMembersMpesa1.setEventId(jObject.get("eventId").toString());
+						newMembersMpesa1.setPhoneNo(jObject.get("phoneNo").toString());
+						newMembersMpesa1.setDocumentNo(jObject.getString("documentNo").toString());
+						newMembersMpesa.add(newMembersMpesa1);
+					}
+					newMembersPayload1.setNewMembersMpesa(newMembersMpesa);
+					cbsResponse.setNewMembersPayload(newMembersPayload1);
+					cbsResponse.setResponseMessage("no error");
+					cbsResponse.setResponseCode("00");
+				} else {
+					logger.info("Null Transactions fetch");
+					ObjectMapper mapper = new ObjectMapper();
+					cbsResponse.setResponseCode("xxx");
+					cbsResponse.setResponseMessage("No Results Found");
+					cbsResponse.setNewMembersPayload(null);
+				}
+			}
+			else {
+				logger.info("Registration Failed");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+		}
+		catch (Exception e) {
+			cbsResponse.setResponseMessage("Failed to Register member to an event.");
+			logger.warn("Exception thrown {} ", e);
+		}
+		return cbsResponse;
+	}
+	public FetchTranscationIdResponse fetchTranscationIdResponse(FetchTranscationIdRequest request) {
+		logger.info("Fetching mpesa members ");
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		FetchTranscationIdResponse cbsResponse = new FetchTranscationIdResponse();
+
+
+		//CBS Request
+		String requestTrxIdtrxId = request.getTrxId();
+		String requestPhoneNo = request.getPhoneNo();
+		Holder<String> phoneNo = new Holder<>(requestPhoneNo);
+		Holder<String> trxId = new Holder<>(requestTrxIdtrxId);
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		// Implementation to check for table locking.
+		int count = 1;
+
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for post completed mpesa transactions ");
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+				if (useXmlTemplates) {
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("phoneNo", phoneNo.value);
+					hashMap.put("trxId", trxId.toString());
+					hashMap.put("responseCode", "");
+					hashMap.put("responseMessage", "");
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("FetchTranscationId", this.clientId);
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
+					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+
+					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")){
+						logger.info("Request to CBS for post completed mpesa transactions call " +request);
+						String response1 = sharedFunctions.postToCbs("FetchTranscationId", cbsRequest, this.cbsUrl, this.userName, this.password);
+						logger.info("Response from Cbs for completed mpesa transactions call "+response1);
+						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+					}
+					else {
+						String respons = "";
+						RestTemplate restTemplate = new RestTemplate();
+						HttpHeaders headers = new HttpHeaders();
+						headers.setContentType(MediaType.TEXT_XML);
+						// Encrypt and return the response
+						String encryptRequestMap = Crypt.encrypt(cbsRequest, sharedFunctions.getSecretKey(environment));
+						HttpEntity<String> entity = new HttpEntity<>(encryptRequestMap, headers);
+						ResponseEntity<String> respnse = restTemplate.exchange(bridgeConfigs.getHostUrl() , HttpMethod.POST, entity, String.class);
+
+						respons =  respnse.getBody();
+						if (respons != null && !respons.isEmpty()) {
+							respons = Crypt.decrypt(respons, environment.getRequiredProperty("bridgeEncryptionKey.key"));
+							responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseMessage");
+							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, respons, "responseCode");
+						}
+					}
+				}
+				else portType.FetchTranscationId(phoneNo, trxId, responseCode, responseMessage);
+				break;
+			}
+			catch (ServerSOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+			catch (Exception e) { throw new RuntimeException(e); }
+		}
+
+		try {
+			logger.info("attempting to fetch mpesa completed mpesa transaction   from CBS");
+			cbsResponse.setResponseCode(responseCode.value);
+			logger.info("Fetching mpesa completed mpesa transaction  response code:{} ", responseCode.value.trim());
+			logger.info("Fetching mpesa completed mpesa transaction   response message:{} ", responseMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Success fetching  completed mpesa transaction .......");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+			else {
+				logger.info(" Failed to fetch mpesa completed mpesa transaction ");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+		}
+		catch (Exception e) {
+			cbsResponse.setResponseMessage("Failed to Register member to an event.");
+			logger.warn("Exception thrown {} ", e);
+		}
+		return cbsResponse;
+	}
+
 
 
 }

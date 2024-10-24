@@ -4460,7 +4460,7 @@ public class ApiRequestController {
         }
     }
 
-    private String validateFloat(BigDecimal amount, BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
+    public String validateFloat(BigDecimal amount, BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
         // check if float is available
         LOGGER.info("-------- FETCHING AVAILABLE ACCOUNTS -------");
         String response = "00#00";
@@ -4509,19 +4509,30 @@ public class ApiRequestController {
         BigInteger maxDailyAllowed = crudTransactionController.getMaxAllowed(String.valueOf(clientId), customerMsisdn, serviceId);
         return maxDailyAllowed;
     }
-    public String  createTransTempPayment(SpotcashTrxDetails transactionDataObj, SpAgents spAgent, SpAgentStores agentStoreData, HttpProcessorRequest requestData) throws IOException {
+    public String createTransTempPayment(SpotcashTrxDetails transactionDataObj, SpAgents spAgent, SpAgentStores agentStoreData, HttpProcessorRequest requestData) throws IOException {
         Calendar currenttime = Calendar.getInstance();
         Date sqldate = new Date((currenttime.getTime()).getTime());
         BigDecimal return_id = null;
         String response = null;
         BigDecimal commission;
         BigDecimal serviceCharge;
+        BigDecimal amountConverted = null;
         SpTransTempTable tranTempObj = new SpTransTempTable();
         LOGGER.info("GETTING COMMISSION SERVICE ID## " + transactionDataObj.getSpotcash_service_id());
         LOGGER.info("GETTING COMMISSION CLIENT ID ## " + transactionDataObj.getClient_id());
         LOGGER.info("GETTING COMMISSION ## AMOUNT " + transactionDataObj.getAmount());
         try {
-            Map<String, BigDecimal> comissionChargeData = getAgencyCommissionServiceChargeData(new BigInteger(transactionDataObj.getSpotcash_service_id()), new BigInteger(transactionDataObj.getClient_id()), new BigDecimal(transactionDataObj.getAmount()));
+            String amount = transactionDataObj.getAmount();
+
+            if (amount != null && !amount.trim().isEmpty()) {
+                // Remove any commas from the amount string before converting
+                amount = amount.replace(",", "");
+                amountConverted = new BigDecimal(amount);
+            } else {
+                // Handle the null or empty amount case
+                throw new IllegalArgumentException("Amount is null or empty");
+            }
+            Map<String, BigDecimal> comissionChargeData = getAgencyCommissionServiceChargeData(new BigInteger(transactionDataObj.getSpotcash_service_id()), new BigInteger(transactionDataObj.getClient_id()), amountConverted);
             LOGGER.info("COMMISSION MAP RETURNED ## " + comissionChargeData);
             if (comissionChargeData != null) {
                 if (comissionChargeData.size() > 0) {
@@ -4552,20 +4563,20 @@ public class ApiRequestController {
                     transactionType = service.getTitle();
                 }
                 Gson gson = new Gson();
-                String locality = requestData.getRequestData().getLocality().split(",")[0];
-                HashMap<String, String> latLong = new LinkedHashMap<>();
-                latLong.put("Longitude", requestData.getRequestData().getLongitude());
-                latLong.put("Latitude", requestData.getRequestData().getLatitude());
+//                String locality = requestData.getRequestData().getLocality().split(",")[0];
+//                HashMap<String, String> latLong = new LinkedHashMap<>();
+//                latLong.put("Longitude", requestData.getRequestData().getLongitude());
+//                latLong.put("Latitude", requestData.getRequestData().getLatitude());
 
                 HashMap<String, String> location = new HashMap<>();
-                location.put(locality, gson.toJson(latLong));
+//                location.put(locality, gson.toJson(latLong));
                 String ipAddress = SharedFunctions.getRemoteIpAddress(request, environment);
                 SpStoreUsers storeUsers = crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(transactionDataObj.getSpotcash_agent_store_id().toString());
                 SpLocationLog spLocationLog = new SpLocationLog();
                 spLocationLog.setTrxId(instransactionId);
                 spLocationLog.setRequestTime(sqldate);
                 spLocationLog.setClientId(new BigInteger(transactionDataObj.getClient_id()));
-                spLocationLog.setLocation((new ObjectMapper().writeValueAsString(latLong)));
+                spLocationLog.setLocation((new ObjectMapper().writeValueAsString(0)));
                 spLocationLog.setAgentId(new BigDecimal(transactionDataObj.getSpotcash_agent_id()));
                 spLocationLog.setAgentStoreId(transactionDataObj.getSpotcash_agent_store_id());
                 spLocationLog.setStoreUserId(storeUsers.getStoreUserId());
@@ -4584,7 +4595,7 @@ public class ApiRequestController {
             } else {
                 tranTempObj.setMsisdn(transactionDataObj.getCustomer_msisdn());
             }
-            tranTempObj.setAmount(new BigDecimal(transactionDataObj.getAmount()));
+            tranTempObj.setAmount(amountConverted);
             tranTempObj.setClientId(new BigInteger(transactionDataObj.getClient_id()));
             tranTempObj.setServiceId(new BigInteger(transactionDataObj.getSpotcash_service_id()));
             tranTempObj.setCustomerName(transactionDataObj.getCustomer_name());
@@ -4611,8 +4622,8 @@ public class ApiRequestController {
             tranTempObj.setSpotcashCommission(commission);
             tranTempObj.setThirdpartyCharge(serviceCharge);
             //tranTempObj.setAccountNumber(transactionDataObj.getAccountNumber());
-            CbsRequestData constructCbsRequestData = constructCbsRequestData(transactionDataObj, spAgent, agentStoreData, return_id, instransactionId, serviceCharge, requestData);
-            tranTempObj.setAgentPhoneNumber(constructCbsRequestData.getAgentPhoneNumber());
+            //CbsRequestData constructCbsRequestData = constructCbsRequestData(transactionDataObj, spAgent, agentStoreData, return_id, instransactionId, serviceCharge, requestData);
+            tranTempObj.setAgentPhoneNumber(transactionDataObj.getAgentPhoneNumber());
             HashMap<String,String> map = new HashMap<>();
             map.put("trxId",tranTempObj.getTrxId());
             map.put("msisdn",tranTempObj.getMsisdn());

@@ -482,6 +482,40 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="FetchMemberByMpesa">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="newMembersPayload" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchMemberByMpesa_Result">
+                <complexType>
+                    <sequence/>
+                </complexType>
+            </element>
+            <element name="FetchTranscationId">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trxId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchTranscationId_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trxId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
 
         </schema>
     </types>
@@ -605,6 +639,18 @@
     <message name="ViewDetails_Result">
         <part name="parameters" element="tns:ViewDetails_Result"/>
     </message>
+    <message name="FetchMemberByMpesa">
+        <part name="parameters" element="tns:FetchMemberByMpesa"/>
+    </message>
+    <message name="FetchMemberByMpesa_Result">
+        <part name="parameters" element="tns:FetchMemberByMpesa_Result"/>
+    </message>
+    <message name="FetchTranscationId">
+        <part name="parameters" element="tns:FetchTranscationId"/>
+    </message>
+    <message name="FetchTranscationId_Result">
+        <part name="parameters" element="tns:FetchTranscationId_Result"/>
+    </message>
 
     <portType name="AgencyBanking_Port">
         <operation name="Spotcash">
@@ -687,7 +733,14 @@
             <input name="ViewDetails" message="tns:ViewDetails"/>
             <output name="ViewDetails_Result" message="tns:ViewDetails_Result"/>
         </operation>
-
+        <operation name="FetchMemberByMpesa">
+            <input name="FetchMemberByMpesa" message="tns:FetchMemberByMpesa"/>
+            <output name="FetchMemberByMpesa_Result" message="tns:FetchMemberByMpesa_Result"/>
+        </operation>
+        <operation name="FetchTranscationId">
+            <input name="FetchTranscationId" message="tns:FetchTranscationId"/>
+            <output name="FetchTranscationId_Result" message="tns:FetchTranscationId_Result"/>
+        </operation>
     </portType>
     <binding name="AgencyBanking_Binding" type="tns:AgencyBanking_Port">
         <binding xmlns="http://schemas.xmlsoap.org/wsdl/soap/" transport="http://schemas.xmlsoap.org/soap/http"/>
@@ -868,6 +921,24 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="ViewDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchMemberByMpesa">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchMemberByMpesa" style="document"/>
+            <input name="FetchMemberByMpesa">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchMemberByMpesa_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchTranscationId">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchTranscationId" style="document"/>
+            <input name="FetchTranscationId">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchTranscationId_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

@@ -6,6 +6,7 @@ import com.tl.spotcash.agencybanking.entity.SpAgencyPendingTransactions;
 import com.tl.spotcash.agencybanking.entity.SpAgencyReverseTransactions;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.threads.ProcessReversalThread;
+import com.tl.spotcash.agencybanking.xiputils.SpotcashTrxDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.util.Date;

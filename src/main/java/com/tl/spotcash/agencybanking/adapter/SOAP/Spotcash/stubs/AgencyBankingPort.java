@@ -335,6 +335,8 @@ public interface AgencyBankingPort {
             javax.xml.ws.Holder<java.lang.String> eventId,
             @WebParam(mode = WebParam.Mode.INOUT, name = "regComment", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> regComment,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "disbursementMethods", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> disbursementMethod,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> responseCode,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
@@ -412,5 +414,32 @@ public interface AgencyBankingPort {
             javax.xml.ws.Holder<java.lang.String> responseCode,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+    @WebMethod(operationName = "FetchMemberByMpesa", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchMemberByMpesa")
+    @RequestWrapper(localName = "FetchMemberByMpesa", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchMemberByMpesa")
+    @ResponseWrapper(localName = "FetchMemberByMpesa_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchMemberByMpesa")
+    public void FetchMemberByMpesa(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "newMembersPayload", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> newMembersPayload
+
+
+    );
+    @WebMethod(operationName = "FetchTranscationId", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchTranscationId")
+    @RequestWrapper(localName = "FetchTranscationId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchTranscationId")
+    @ResponseWrapper(localName = "FetchTranscationId_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchTranscationId")
+    public void FetchTranscationId(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "phoneNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> phoneNo,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "trxId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> trxId,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+
     );
 }

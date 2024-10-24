@@ -155,6 +155,10 @@ public class SpTransTempTable implements Serializable {
     private String agentPhoneNumber;
     @Column(name = "ACCOUNT_NUMBER")
     private String accountNumber;
+    @Column(name = "NOTIFY_CBS")
+    private Integer notifyCbs;
+    @Column(name = "CBS_DOC_NO")
+    private String cbsDocNo;
 
     public SpTransTempTable() {
     }
@@ -483,6 +487,19 @@ public class SpTransTempTable implements Serializable {
 
     public void setAccountNumber(String accountNumber) {
         this.accountNumber = accountNumber;
+    }
+    public Integer getNotifyCbs(){
+        return notifyCbs;
+    }
+
+    public void setNotifyCbs(Integer notifyCbs){
+        this.notifyCbs =notifyCbs;
+    }
+    public String getCbsDocNo(){
+        return cbsDocNo;
+    }
+    public void setCbsDocNo(String cbsDocNo){
+        this.cbsDocNo = cbsDocNo;
     }
 
     @Override

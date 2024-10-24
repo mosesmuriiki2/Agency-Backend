@@ -525,5 +525,49 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		}
 		return getRedeemedCustomerRewardsCbsResponse;
 	}
+	public FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse(FetchMpesaMembersRequest request, String clientId) {
+		FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse = null;
+		try{
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(clientId));
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(clientId));
+				stubsresults.authenticate_to_corebanking();
+				fetchMemberByMpesaCbsResponse = stubsresults.fetchMemberByMpesaCbsResponse(request);
+			}else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching items to redeem" + ex);
+		}
+		return fetchMemberByMpesaCbsResponse;
+	}
+	public FetchTranscationIdResponse fetchTranscationIdResponse(FetchTranscationIdRequest request, String clientId) {
+		FetchTranscationIdResponse fetchTranscationIdResponse = null;
+		try{
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(clientId));
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(clientId));
+				stubsresults.authenticate_to_corebanking();
+				fetchTranscationIdResponse = stubsresults.fetchTranscationIdResponse(request);
+			}else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching items to redeem" + ex);
+		}
+		return fetchTranscationIdResponse;
+	}
 
 }

@@ -243,6 +243,8 @@ public class Spotcashdaoimpl {
             e.setTrxStatus(updateData.getTrxStatus());
             e.setRespCode(updateData.getRespCode());
             e.setDescription(updateData.getDescription());
+            e.setCbsDocNo(updateData.getCbsDocNo());
+            e.setNotifyCbs(updateData.getNotifyCbs());
             if (null != updateData.getMsisdn()) {
                 e.setMsisdn(updateData.getMsisdn());
             }
@@ -1975,5 +1977,23 @@ public class Spotcashdaoimpl {
 
         return spTrxValues.isEmpty() ? null : spTrxValues.get(0);
     }
+    public Optional<List<SpPostCompletedTransactionsCbs>> fetchSpPostCompleteTransactionsCbs() {
+        try {
+            String query = "select s from SpPostCompletedTransactionsCbs s where s.notifyCbs = :notifyCbs ";
+            Map<String, Object> params = new HashMap<>();
+            params.put("notifyCbs", "0");
+            LOGGER.warn("fetchSpPostCompleteTransactionsCbs - Query :: "+ query);
+            List<SpPostCompletedTransactionsCbs> spPostCompletedTransactionsCbs = databaseCrudService.fetchWithHibernateQuery(query, params, 0, 99);
+            if (spPostCompletedTransactionsCbs.isEmpty()) {
+                return Optional.empty();
+            } else {
+                return Optional.of(spPostCompletedTransactionsCbs);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return Optional.empty();
+    }
+
 
 }

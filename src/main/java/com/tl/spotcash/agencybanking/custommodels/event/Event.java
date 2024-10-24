@@ -15,4 +15,5 @@ public class Event {
     private String createdDate;
     private String status;
     private String deviceCount;
+    private String disbursementMethod;
 }

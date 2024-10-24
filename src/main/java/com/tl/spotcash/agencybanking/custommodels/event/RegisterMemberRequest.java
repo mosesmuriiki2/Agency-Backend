@@ -9,5 +9,6 @@ public class RegisterMemberRequest {
     private String clientId;
     private String storeUserId;
     private String authenticationMode;
+    private String disbursementMethod;
     private String regComment;
 }

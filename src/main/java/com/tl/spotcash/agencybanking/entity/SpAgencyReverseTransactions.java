@@ -148,6 +148,10 @@ public class SpAgencyReverseTransactions implements Serializable {
     @Column(name = "LAST_REVERSE_TIME")
     @Temporal(TemporalType.TIMESTAMP)
     private Date lastReverseTime;
+    @Column(name = "CBS_NOTIFY")
+    private Integer cbsNotify;
+    @Column(name = "CBS_DOC_NO")
+    private String cbsDocNo;
 
     public SpAgencyReverseTransactions() {
     }
@@ -450,6 +454,18 @@ public class SpAgencyReverseTransactions implements Serializable {
 
     public void setLastReverseTime(Date lastReverseTime) {
         this.lastReverseTime = lastReverseTime;
+    }
+    public Integer getCbsNotify(){
+        return cbsNotify;
+    }
+    public void setCbsNotify(Integer cbsNotify){
+        this.cbsNotify = cbsNotify;
+    }
+    public String getCbsDocNo(){
+        return cbsDocNo;
+    }
+    public void setCbsDocNo(String cbsDocNo){
+        this.cbsDocNo = cbsDocNo;
     }
 
     @Override

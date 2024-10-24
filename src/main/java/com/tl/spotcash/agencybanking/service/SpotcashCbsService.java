@@ -51,4 +51,6 @@ public interface SpotcashCbsService {
     GetCustomerRewardsCbsResponse insertCustomerRewards(RedeemItem redeemItem, String clientId, String eventId, String customerId, SpVpnclientsConfigs cbsClientConfigData, String transactionId);
 
     GetRedeemedCustomerRewardsCbsResponse getAllRedeemedRewards(RedeemedCustomerRewardsRequest request);
+    FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse(FetchMpesaMembersRequest request, String clientId);
+    FetchTranscationIdResponse fetchTranscationIdResponse(FetchTranscationIdRequest request, String clientId);
 }
