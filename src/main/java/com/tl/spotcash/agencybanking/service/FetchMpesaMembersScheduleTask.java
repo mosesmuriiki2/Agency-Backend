@@ -106,7 +106,7 @@ public class FetchMpesaMembersScheduleTask {
 
     }
 
-   //@Scheduled(initialDelay = 5000, fixedDelay = 5000)
+   @Scheduled(initialDelay = 5000, fixedDelay = 5000)
     public void isPosted() throws IOException{
         //fetch the completed mpesa
         Optional<List<SpPostCompletedTransactionsCbs>> spPostCompletedTransactionsCbs = crudTransactionController.fetchSpPostCompleteTransactionsCbs();
