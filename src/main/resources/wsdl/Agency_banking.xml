@@ -285,6 +285,238 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="CreateNominees">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="memberNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="CreateNominees_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="memberNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
+            <element name="FetchMemberDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchMemberDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
+            <element name="FetchEvents">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="devicePhoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchEvents_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RegisterMember">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="authenticationMode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agentDevicePhone" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="regComment" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RegisterMember_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="authenticationMode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agentDevicePhone" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="regComment" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
+            <element name="GetImage">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetImage_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="return_value" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RedeemRewards">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RedeemRewards_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RedeemItemsSelected">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="event_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="quantity" type="decimal"/>
+                        <element minOccurs="1" maxOccurs="1" name="rewardName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="RedeemItemsSelected_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="event_id" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="quantity" type="decimal"/>
+                        <element minOccurs="1" maxOccurs="1" name="rewardName" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="NonMemberDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="NonMemberDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="name" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="gender" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ViewDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ViewDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchMemberByMpesa">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="newMembersPayload" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchMemberByMpesa_Result">
+                <complexType>
+                    <sequence/>
+                </complexType>
+            </element>
+            <element name="FetchTranscationId">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trxId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="FetchTranscationId_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="phoneNo" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="trxId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
         </schema>
     </types>
     <message name="Spotcash">
@@ -353,6 +585,73 @@
     <message name="ProcessReversal_Result">
         <part name="parameters" element="tns:ProcessReversal_Result"/>
     </message>
+    <message name="CreateNominees">
+        <part name="parameters" element="tns:CreateNominees"/>
+    </message>
+    <message name="CreateNominees_Result">
+        <part name="parameters" element="tns:CreateNominees_Result"/>
+    </message>
+    <message name="FetchEvents">
+        <part name="parameters" element="tns:FetchEvents"/>
+    </message>
+    <message name="FetchEvents_Result">
+        <part name="parameters" element="tns:FetchEvents_Result"/>
+    </message>
+    <message name="FetchMemberDetails">
+        <part name="parameters" element="tns:FetchMemberDetails"/>
+    </message>
+    <message name="FetchMemberDetails_Result">
+        <part name="parameters" element="tns:FetchMemberDetails_Result"/>
+    </message>
+    <message name="RegisterMember">
+        <part name="parameters" element="tns:RegisterMember"/>
+    </message>
+    <message name="RegisterMember_Result">
+        <part name="parameters" element="tns:RegisterMember_Result"/>
+    </message>
+    <message name="GetImage">
+        <part name="parameters" element="tns:GetImage"/>
+    </message>
+    <message name="GetImage_Result">
+        <part name="parameters" element="tns:GetImage_Result"/>
+    </message>
+    <message name="RedeemRewards">
+        <part name="parameters" element="tns:RedeemRewards"/>
+    </message>
+    <message name="RedeemRewards_Result">
+        <part name="parameters" element="tns:RedeemRewards_Result"/>
+    </message>
+    <message name="RedeemItemsSelected">
+        <part name="parameters" element="tns:RedeemItemsSelected"/>
+    </message>
+    <message name="RedeemItemsSelected_Result">
+        <part name="parameters" element="tns:RedeemItemsSelected_Result"/>
+    </message>
+    <message name="NonMemberDetails">
+        <part name="parameters" element="tns:NonMemberDetails"/>
+    </message>
+    <message name="NonMemberDetails">
+        <part name="parameters" element="tns:NonMemberDetails_Result"/>
+    </message>
+    <message name="ViewDetails">
+        <part name="parameters" element="tns:ViewDetails"/>
+    </message>
+    <message name="ViewDetails_Result">
+        <part name="parameters" element="tns:ViewDetails_Result"/>
+    </message>
+    <message name="FetchMemberByMpesa">
+        <part name="parameters" element="tns:FetchMemberByMpesa"/>
+    </message>
+    <message name="FetchMemberByMpesa_Result">
+        <part name="parameters" element="tns:FetchMemberByMpesa_Result"/>
+    </message>
+    <message name="FetchTranscationId">
+        <part name="parameters" element="tns:FetchTranscationId"/>
+    </message>
+    <message name="FetchTranscationId_Result">
+        <part name="parameters" element="tns:FetchTranscationId_Result"/>
+    </message>
+
     <portType name="AgencyBanking_Port">
         <operation name="Spotcash">
             <input name="Spotcash" message="tns:Spotcash"/>
@@ -397,6 +696,50 @@
         <operation name="ProcessReversal">
             <input name="ProcessReversal" message="tns:ProcessReversal"/>
             <output name="ProcessReversal_Result" message="tns:ProcessReversal_Result"/>
+        </operation>
+        <operation name="CreateNominees">
+            <input name="CreateNominees" message="tns:CreateNominees"/>
+            <output name="CreateNominees_Result" message="tns:CreateNominees_Result"/>
+        </operation>
+        <operation name="FetchMemberDetails">
+            <input name="FetchMemberDetails" message="tns:FetchMemberDetails"/>
+            <output name="FetchMemberDetails_Result" message="tns:FetchMemberDetails_Result"/>
+        </operation>
+        <operation name="FetchEvents">
+            <input name="FetchEvents" message="tns:FetchEvents"/>
+            <output name="FetchEvents_Result" message="tns:FetchEvents_Result"/>
+        </operation>
+        <operation name="RegisterMember">
+            <input name="RegisterMember" message="tns:RegisterMember"/>
+            <output name="RegisterMember_Result" message="tns:RegisterMember_Result"/>
+        </operation>
+        <operation name="GetImage">
+            <input name="GetImage" message="tns:GetImage"/>
+            <output name="GetImage_Result" message="tns:GetImage_Result"/>
+        </operation>
+        <operation name="RedeemRewards">
+            <input name="RedeemRewards" message="tns:RedeemRewards"/>
+            <output name="RedeemRewards_Result" message="tns:RedeemRewards_Result"/>
+        </operation>
+        <operation name="RedeemItemsSelected">
+            <input name="RedeemItemsSelected" message="tns:RedeemItemsSelected"/>
+            <output name="RedeemItemsSelected_Result" message="tns:RedeemItemsSelected_Result"/>
+        </operation>
+        <operation name="NonMemberDetails">
+            <input name="NonMemberDetails" message="tns:NonMemberDetails"/>
+            <output name="NonMemberDetails_Result" message="tns:NonMemberDetails_Result"/>
+        </operation>
+        <operation name="ViewDetails">
+            <input name="ViewDetails" message="tns:ViewDetails"/>
+            <output name="ViewDetails_Result" message="tns:ViewDetails_Result"/>
+        </operation>
+        <operation name="FetchMemberByMpesa">
+            <input name="FetchMemberByMpesa" message="tns:FetchMemberByMpesa"/>
+            <output name="FetchMemberByMpesa_Result" message="tns:FetchMemberByMpesa_Result"/>
+        </operation>
+        <operation name="FetchTranscationId">
+            <input name="FetchTranscationId" message="tns:FetchTranscationId"/>
+            <output name="FetchTranscationId_Result" message="tns:FetchTranscationId_Result"/>
         </operation>
     </portType>
     <binding name="AgencyBanking_Binding" type="tns:AgencyBanking_Port">
@@ -497,6 +840,105 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="ProcessReversal_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="CreateNominees">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:CreateNominees" style="document"/>
+            <input name="CreateNominees">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="CreateNominees_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchEvents">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchEvents" style="document"/>
+            <input name="FetchEvents">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchEvents_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchMemberDetails">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchMemberDetails" style="document"/>
+            <input name="FetchMemberDetails">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchMemberDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="RegisterMember">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RegisterMember" style="document"/>
+            <input name="RegisterMember">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="RegisterMember_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetImage">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetImage" style="document"/>
+            <input name="GetImage">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetImage_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="RedeemRewards">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RedeemRewards" style="document"/>
+            <input name="RedeemRewards">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="RedeemRewards_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="RedeemItemsSelected">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RedeemItemsSelected" style="document"/>
+            <input name="RedeemItemsSelected">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="RedeemItemsSelected_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="NonMemberDetails">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:NonMemberDetails" style="document"/>
+            <input name="NonMemberDetails">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="NonMemberDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="ViewDetails">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:ViewDetails" style="document"/>
+            <input name="ViewDetails">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="ViewDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchMemberByMpesa">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchMemberByMpesa" style="document"/>
+            <input name="FetchMemberByMpesa">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchMemberByMpesa_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="FetchTranscationId">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchTranscationId" style="document"/>
+            <input name="FetchTranscationId">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="FetchTranscationId_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

@@ -76,6 +76,11 @@ public class SpVpnclientsConfigs implements Serializable {
     @Column(name = "USE_MOBILE_BANKING")
     private Integer useMobileBanking;
 
+    @Basic(optional = false)
+    @NotNull
+    @Column(name = "BRIDGE_CONFIGS")
+    private BigInteger bridgeConfigs;
+
     public SpVpnclientsConfigs() {
     }
 
@@ -89,6 +94,10 @@ public class SpVpnclientsConfigs implements Serializable {
         this.cbsEndpointType = cbsEndpointType;
         this.hostUrl = hostUrl;
         this.apiParams = apiParams;
+    }
+
+    public BigInteger getBridgeConfigs() {
+        return bridgeConfigs;
     }
 
     public BigDecimal getId() {
