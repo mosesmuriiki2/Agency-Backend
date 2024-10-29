@@ -98,6 +98,7 @@ public class WebserviceResponseProcessor {
 						LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
 						cbsrequestdata.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
 						cbsrequestdata.setAccount_number(storeUser.getAccountNumber());
+						cbsrequestdata.setCr_account(storeUser.getAccountNumber());
 						cbsrequestdata.setAmount("0");
 						cbsrequestdata.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
 						cbsrequestdata.setMobileServiceId("30");

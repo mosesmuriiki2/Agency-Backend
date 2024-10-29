@@ -156,8 +156,8 @@ public class SharedFunctions {
 
         for(String requestKey : requestKeys){
             xmlTemplate = requestMap.containsKey(requestKey) && !ObjectUtils.isEmpty(requestMap.get(requestKey))
-                    ? xmlTemplate.replace(String.format("${%s}", requestKey) ,requestMap.get(requestKey))
-                    : xmlTemplate.replace(String.format("${%s}", requestKey),"[string]");
+                    ? xmlTemplate.replaceAll(String.format("${%s}", requestKey) ,requestMap.get(requestKey))
+                    : xmlTemplate.replaceAll(String.format("${%s}", requestKey),"");
         }
 
         return xmlTemplate;

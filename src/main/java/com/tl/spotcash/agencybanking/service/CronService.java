@@ -84,7 +84,7 @@ public class CronService {
                 SpTransTempTable originalTransaction = crudTransactionController.getTransaction(trx.getOriginalTxnId());
                 if (originalTransaction != null) {
                     transTempTable.setReverse(BigInteger.ONE);
-                    transTempTable.setReverseCount(trx.getReverseCount().add(new BigInteger("1")));
+                        transTempTable.setReverseCount(trx.getReverseCount().add(new BigInteger("1")));
                     transTempTable.setLastReverseTime(now);
                     crudTransactionController.updateTransTable(transTempTable);
                     taskExecutor.execute(new ProcessReversalThread(transTempTable, environment, crudTransactionController, cbsService, originalTransaction));
