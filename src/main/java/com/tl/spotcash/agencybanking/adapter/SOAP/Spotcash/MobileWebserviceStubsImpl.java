@@ -139,6 +139,10 @@ public class MobileWebserviceStubsImpl {
 					ObjectMapper mapper = new ObjectMapper();
 					Map<String, String> requestMap = mapper.convertValue(requestData, Map.class);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("Spotcash", this.clientId);
+					logger.info("RECORD ID: {}, CLIENT_ID:{}, FUNCTION_NAME: {}", spXmlTemplates.getId(),
+							spXmlTemplates.getClientId(), spXmlTemplates.getFunctionName());
+					logger.info("XML_TEMPLATE:{}", spXmlTemplates.getRequestXml());
+
 					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), new HashMap<>(requestMap));
 					logger.info("Request to CBS for Spotcash call "+request);
 					String response1 = sharedFunctions.postToCbs("Spotcash", request, this.cbsUrl, this.userName, this.password);
