@@ -195,7 +195,7 @@ public class WebserviceResponseProcessor {
 						//First withdraw from the account of the customer then deposit to the agent account
 						LOGGER.info("CUSTOMER MOBILE WITHDRAWAL CBS REQUEST: {}", new Gson().toJson(cbsrequestdata));
 						cbsrequestdata.setDescription(String.format("Special withdrawal from account %s to destination account %s",
-								storeUser.getAccountNumber(), cbsrequestdata.getAccount_number()));
+								cbsrequestdata.getAccount_number(), storeUser.getAccountNumber()));
 						cbsrequestdata.setMobileServiceId("35");
 						cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
 						LOGGER.info("CUSTOMER MOBILE WITHDRAWAL CBS RESPONSE: {}", new Gson().toJson(cbsResponse));
