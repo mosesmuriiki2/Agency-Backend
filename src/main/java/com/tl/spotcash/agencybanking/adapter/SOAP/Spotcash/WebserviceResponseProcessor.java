@@ -176,7 +176,7 @@ public class WebserviceResponseProcessor {
 								agentCommissionCbsRequest.setTransactionId(String.format("C%s", agentCbsRequestData.getTransactionId()));
 								agentCommissionCbsRequest.setAccount_number(storeUser.getCommissionAccountNumber());
 								agentCommissionCbsRequest.setAmount(agentCommissionCbsRequest.getService_charge());
-								agentCbsRequestData.setMobileServiceId("32");
+								agentCommissionCbsRequest.setMobileServiceId("32");
 								agentCommissionCbsRequest.setDescription(String.format("Special commission to account %s for transaction %s",
 										storeUser.getCommissionAccountNumber(), agentCbsRequestData.getTransactionId()));
 								agentCommissionCbsRequest.setFKey(agentCommissionCbsRequest.getTransactionId());
