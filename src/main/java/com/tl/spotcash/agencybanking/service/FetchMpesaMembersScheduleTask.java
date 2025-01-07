@@ -118,7 +118,7 @@ public class FetchMpesaMembersScheduleTask {
 
                                 cbsrequestdata.setCustomer_name(newMember.getMemberName());
                                 cbsrequestdata.setTransactionId(trxId);
-                                cbsrequestdata.setMsisdn(newMember.getAgentDevicePhoneNo());
+                                cbsrequestdata.setMsisdn(newMember.getPhoneNo());
                                 cbsResponse.setAmount(newMember.getAmount());
                                 cbsResponse.setMessage(newMember.getEventName());
                                 cbsResponse.setResponseMessage("");
