@@ -2,16 +2,21 @@ package com.tl.spotcash.agencybanking.service;
 
 import com.tl.spotcash.agencybanking.controller.api.ApiRequestController;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
+import com.tl.spotcash.agencybanking.custommodels.AdditionalMsgResponse;
+import com.tl.spotcash.agencybanking.custommodels.CbsRequestData;
+import com.tl.spotcash.agencybanking.custommodels.CbsResponseData;
+import com.tl.spotcash.agencybanking.custommodels.SpotcashTransactionService;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.FetchMpesaMembersRequest;
-import com.tl.spotcash.agencybanking.entity.SpPostCompletedTransactionsCbs;
-import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
+import com.tl.spotcash.agencybanking.entity.*;
+import com.tl.spotcash.agencybanking.utils.SharedFunctions;
 import com.tl.spotcash.agencybanking.xiputils.SpotcashTrxDetails;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -95,6 +100,45 @@ public class FetchMpesaMembersScheduleTask {
                         //spTransTempTable.setTrxStatus(BigInteger.valueOf(4));
                         spTransTempTable.setCbsDocNo(newMember.getDocumentNo());
                         crudTransactionController.updateTransTempTable(spTransTempTable);
+
+                        SpTransResponseTable msgObject = new SpTransResponseTable();
+                        String msg = "<refId> Confirmed. Dear " + newMember.getMemberName() + " you have received Ksh "
+                                + newMember.getAmount() + " for attending the " + newMember.getEventName()
+                                + " Event. Thank you for your participation.";
+                        msgObject.setMessage(msg);
+                        msgObject.setTrxId(trxId);
+                        try{
+                            SpClientsAppConfigurations clientsAppConfigurations = crudTransactionController.fetchAppData(new BigInteger(clientId));
+                            if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
+                                SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(serviceId);
+                                String messageType = "AB_" + service_id +"_"+ "00";
+
+                                CbsRequestData cbsrequestdata = new CbsRequestData();
+                                CbsResponseData cbsResponse = new CbsResponseData();
+
+                                cbsrequestdata.setCustomer_name(newMember.getMemberName());
+                                cbsrequestdata.setTransactionId(trxId);
+                                cbsrequestdata.setMsisdn(newMember.getAgentDevicePhoneNo());
+                                cbsResponse.setAmount(newMember.getAmount());
+                                cbsResponse.setMessage(newMember.getEventName());
+                                cbsResponse.setResponseMessage("");
+
+                                SpMsgTemplates messageTemplate = crudTransactionController.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+                                if(null != messageTemplate){
+                                    //Additional Data that may be required for the message and is not part of the cbs request and response data
+                                    AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+
+                                    msg = new SharedFunctions().messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+                                    if (!ObjectUtils.isEmpty(msg)) msgObject.setMessage(msg);
+                                }
+                            }
+                        }
+                        catch (Exception e) {
+                            log.info("FAILED TO PROCESS EVENT MESSAGE TEMPLATE. ERROR: {}", e.getMessage());
+                            e.printStackTrace();
+                        }
+
+                        crudTransactionController.insertAgencyMsgs(msgObject);
 
                         // Now process or save the transaction object as needed
                         // e.g., transactionService.saveTransaction(transactionDataObj);

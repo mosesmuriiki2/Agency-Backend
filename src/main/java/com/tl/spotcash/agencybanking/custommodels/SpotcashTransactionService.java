@@ -18,6 +18,7 @@ public enum SpotcashTransactionService {
 	NM_DEPOSIT("63"),
 	KPLC_TOKENS("70"),
 	KPLC_POSPAID("71"),
+	EVENTS("798"),
 	UNKNOWN("");
 
 	private String spotcashtransactionserviceid;
