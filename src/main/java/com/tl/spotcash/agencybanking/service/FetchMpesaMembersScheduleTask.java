@@ -74,10 +74,8 @@ public class FetchMpesaMembersScheduleTask {
                         throw new IllegalArgumentException("Amount is null or empty");
                     }
 
-                    validationResponseMessage = apiRequestController.validateFloat(amountConverted, new BigDecimal(clientId), customerMsisdn, crudTransactionController, serviceId);
+                    validationResponseMessage = apiRequestController.validateEventFloat(amountConverted, new BigDecimal(clientId), customerMsisdn, crudTransactionController, serviceId);
                     if (validationResponseMessage.contains("00")) {
-
-
                         // Create a new transaction object for each member
                         SpotcashTrxDetails transactionDataObj = new SpotcashTrxDetails();
 
@@ -134,16 +132,17 @@ public class FetchMpesaMembersScheduleTask {
                             }
                         }
                         catch (Exception e) {
-                            log.info("FAILED TO PROCESS EVENT MESSAGE TEMPLATE. ERROR: {}", e.getMessage());
+                            log.info("FAILED TO PROCESS EVENT MESSAGE TEMPLATE FOR TRX_ID: {}. ERROR: {}",
+                                    trxId, e.getMessage());
                             e.printStackTrace();
                         }
 
                         crudTransactionController.insertAgencyMsgs(msgObject);
-
-                        // Now process or save the transaction object as needed
-                        // e.g., transactionService.saveTransaction(transactionDataObj);
                     }
+                    else if (validationResponseMessage.contains("01#07")){
+                        //Float not available
 
+                    }
                 }
             }
         }
@@ -156,19 +155,22 @@ public class FetchMpesaMembersScheduleTask {
         Optional<List<SpPostCompletedTransactionsCbs>> spPostCompletedTransactionsCbs = crudTransactionController.fetchSpPostCompleteTransactionsCbs();
         if (spPostCompletedTransactionsCbs != null && spPostCompletedTransactionsCbs.isPresent()){
             for (SpPostCompletedTransactionsCbs spPostCompletedTransactionsCbs1 : spPostCompletedTransactionsCbs.get()) {
+                SpTransTempTable spTransTempTable = crudTransactionController.getTransaction(spPostCompletedTransactionsCbs1.getTrxId());
+                spTransTempTable.setNotifyCbs(2); //To prevent it to be picked again
+                crudTransactionController.updateTransTempTable(spTransTempTable);
+
                 FetchTranscationIdRequest request = new FetchTranscationIdRequest();
-                String clientId = "52";
                 request.setPhoneNo(spPostCompletedTransactionsCbs1.getMsisdn());
                 request.setTrxId(spPostCompletedTransactionsCbs1.getTrxId());
-                FetchTranscationIdResponse fetchTranscationIdResponse = cbsService.fetchTranscationIdResponse(request, clientId);
+                request.setPaymentReference(spPostCompletedTransactionsCbs1.getPaymentReference());
+                request.setStatus(String.valueOf(spPostCompletedTransactionsCbs1.getStatus()));
+                FetchTranscationIdResponse fetchTranscationIdResponse = cbsService.fetchTranscationIdResponse(
+                        request, spTransTempTable.getClientId().toString());
                 //if response is available
                 if (fetchTranscationIdResponse != null && fetchTranscationIdResponse.getResponseCode().equalsIgnoreCase("00")){
                     log.info("posted to cbs successfully");
-                    SpTransTempTable spTransTempTable = crudTransactionController.getTransaction(spPostCompletedTransactionsCbs1.getTrxId());
                     spTransTempTable.setNotifyCbs(1);
                     crudTransactionController.updateTransTempTable(spTransTempTable);
-
-
                 }
 
             }

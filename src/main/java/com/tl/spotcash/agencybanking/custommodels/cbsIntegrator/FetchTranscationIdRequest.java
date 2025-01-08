@@ -6,6 +6,8 @@ import lombok.Data;
 public class FetchTranscationIdRequest {
     String phoneNo;
     String trxId;
+    String paymentReference;
+    String status;
     String responseCode;
     String responseMessage;
 }

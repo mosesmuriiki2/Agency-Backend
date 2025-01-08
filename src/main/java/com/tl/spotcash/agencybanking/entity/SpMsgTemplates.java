@@ -11,7 +11,6 @@ public class SpMsgTemplates {
     private String templateName;
     private String templateMessage;
     private BigInteger status;
-    private BigInteger useMsgTemplate;
 
     @Id
     @Basic
@@ -62,16 +61,6 @@ public class SpMsgTemplates {
 
     public void setStatus(BigInteger status) {
         this.status = status;
-    }
-
-    @Basic
-    @Column(name = "USE_MSG_TEMPLATE")
-    public BigInteger getUseMsgTemplate() {
-        return useMsgTemplate;
-    }
-
-    public void setUseMsgTemplate(BigInteger useMsgTemplate) {
-        this.useMsgTemplate = useMsgTemplate;
     }
 
 }

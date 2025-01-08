@@ -32,8 +32,10 @@ public class SpPostCompletedTransactionsCbs implements Serializable {
     private BigDecimal id;
     @Column(name = "TRX_ID")
     private String trxId;
+    @Column(name = "PAYMENT_REFERENCE")
+    private String paymentReference;
     @Column(name = "MSISDN")
     private String msisdn;
-    @Column(name = "NOTIFY_CBS")
-    private String notifyCbs;
+    @Column(name = "STATUS")
+    private Integer status;
 }

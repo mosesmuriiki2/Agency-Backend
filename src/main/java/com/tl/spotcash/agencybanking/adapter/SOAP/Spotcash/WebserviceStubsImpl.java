@@ -2082,6 +2082,8 @@ public class WebserviceStubsImpl {
 		String requestPhoneNo = request.getPhoneNo();
 		Holder<String> phoneNo = new Holder<>(requestPhoneNo);
 		Holder<String> trxId = new Holder<>(requestTrxIdtrxId);
+		Holder<String> paymentReference = new Holder<>(request.getPaymentReference());
+		Holder<String> status = new Holder<>(request.getStatus());
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
@@ -2103,6 +2105,8 @@ public class WebserviceStubsImpl {
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("phoneNo", phoneNo.value);
 					hashMap.put("trxId", trxId.toString());
+					hashMap.put("paymentReference", request.getPaymentReference());
+					hashMap.put("status", request.getStatus());
 					hashMap.put("responseCode", "");
 					hashMap.put("responseMessage", "");
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("FetchTranscationId", this.clientId);
@@ -2134,7 +2138,7 @@ public class WebserviceStubsImpl {
 						}
 					}
 				}
-				else portType.FetchTranscationId(phoneNo, trxId, responseCode, responseMessage);
+				else portType.FetchTranscationId(phoneNo, trxId, paymentReference, status, responseCode, responseMessage);
 				break;
 			}
 			catch (ServerSOAPFaultException serverSOAPFaultException) {
