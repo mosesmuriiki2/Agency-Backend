@@ -104,6 +104,9 @@ public class SpAgentStores implements Serializable {
 	@Column(name = "END_TIME")
 	private String endTime;
 
+	@Column(name = "AGENT_TYPE")
+	private Integer agentType;
+
 	public SpAgentStores() {
 	}
 
@@ -274,6 +277,10 @@ public class SpAgentStores implements Serializable {
 	public String getBranch_code() { return branch_code; }
 
 	public void setBranch_code(String branch_code) { this.branch_code = branch_code; }
+
+	public Integer getAgentType() { return agentType; }
+
+	public void setAgentType(Integer agentType) { this.agentType = agentType; }
 
 	@Override
 	public int hashCode() {

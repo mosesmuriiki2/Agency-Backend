@@ -369,7 +369,8 @@ public class AuthApi {
                 }
 
                 BigInteger id = spAgentStore.getAgentId();
-                if (crudTransactions.fetchAgentWithId(id.toString()).getFence().equals(BigInteger.ONE)) {
+                if (crudTransactions.fetchAgentWithId(id.toString()).getFence().equals(BigInteger.ONE)
+                        && spAgentStore.getAgentType() == 1) {
                     String centralLocationJson = spAgentStore.getCentralLocation();
                     JSONObject centralLocation = new JSONObject(centralLocationJson);
                     double latitude = Double.parseDouble(centralLocation.getString("latitude"));

@@ -1,6 +1,5 @@
 package com.tl.spotcash.agencybanking.controller.api;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.ApiRequestProcessor;
@@ -3599,7 +3598,8 @@ public class ApiRequestController {
                     GetMemberCbsResponse cbsResponse = optionalCbsMemberDetails.get();
 
                     //Check status of the CBS Response
-                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")
+                            || cbsResponse.getResponseCode().equalsIgnoreCase("000")){
                         response.setMember(cbsResponse.getResponseMessage().getMember());
                     }
                     else{
@@ -4208,7 +4208,7 @@ public class ApiRequestController {
                             if (redeemItem.getRewardName().equalsIgnoreCase("cash")) {
                                 BigDecimal amount = BigDecimal.valueOf(redeemItem.getQuantity());
                                 String serviceId = "798";
-                                validationResponseMessage = validateFloat(amount, new BigDecimal(clientId), customerMsisdn, crudTransactions, serviceId);
+                                validationResponseMessage = validateEventFloat(amount, new BigDecimal(clientId), customerMsisdn, crudTransactions, serviceId);
                                 if (validationResponseMessage.contains("00")) {
                                     //initiate transaction.
                                     //HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(String.valueOf(decryptedPayload));
@@ -4461,49 +4461,19 @@ public class ApiRequestController {
         }
     }
 
-    public String validateFloat(BigDecimal amount, BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
+    public String validateEventFloat(BigDecimal amount, BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {
         // check if float is available
         LOGGER.info("-------- FETCHING AVAILABLE ACCOUNTS -------");
         String response = "00#00";
         SpAccounts myAccounts =  null;
         // Ignore validation of float accounts for inter accunt transfer
-        if(!serviceId.equalsIgnoreCase("708"))
-            myAccounts = crudTransactionController.fetchAccounts(String.valueOf(clientId), serviceId);
+        if(!serviceId.equalsIgnoreCase("708")) myAccounts = crudTransactionController.fetchAccounts(String.valueOf(clientId), serviceId);
 
-        if(("708".equalsIgnoreCase(serviceId)) || (myAccounts != null && myAccounts.getAvailBal() != null && amount.compareTo(myAccounts.getAvailBal()) <= 0))
-        {
-            SpServiceSubscriptions spServiceSubscriptions = crudTransactionController.getTransactionCharges(clientId, serviceId);
-            if(spServiceSubscriptions != null)
-            {
-                BigDecimal minAmount = spServiceSubscriptions.getMinAmount();
-                LOGGER.info("-------- MINIMUM ALLOWED AMOUNT AS " + minAmount + " -------");
-                BigDecimal maxAmount = spServiceSubscriptions.getMaxAmount();
-                LOGGER.info("-------- MAXIMUM ALLOWED AMOUNT AS " + maxAmount + " -------");
-                BigInteger maxDaily = spServiceSubscriptions.getMaxDaily();
-                LOGGER.info("-------- MAXIMUM AMOUNT ALLOWED DAILY AS " + maxDaily + " -------");
-                BigInteger transactionAmount = new BigInteger(String.valueOf(amount).replace(".", ""));
-                BigInteger totalAmount = getMaximumDailyAmount(clientId, customerMsisdn, crudTransactionController, serviceId).add(transactionAmount);
-                /*check amount entered as not having exceeded daily amount limit */
-//                if(totalAmount.compareTo(maxDaily) > 0){
-//                    response = "01#13";
-//                }
-//                else{
-//                    /*check amount entered as being more than min allowed*/
-//                    if(amount.compareTo(minAmount) < 0){
-//                        response = "01#11";
-//                    }
-//                    else{
-//                        /*check amount entered as being less than maximum allowed*/
-//                        if(amount.compareTo(maxAmount) > 0){
-//                            response = "01#12";
-//                        }
-//                    }
-                //}
-            }
-        }
-        else{
-            response = "01#07";
-        }
+        boolean floatAvailable = ("708".equalsIgnoreCase(serviceId))
+                || (myAccounts != null && myAccounts.getAvailBal() != null
+                && amount.compareTo(myAccounts.getAvailBal()) <= 0);
+        if(!floatAvailable) response = "01#07";
+
         return response;
     }
     private BigInteger getMaximumDailyAmount(BigDecimal clientId, String customerMsisdn, CrudTransactionController crudTransactionController, String serviceId) {

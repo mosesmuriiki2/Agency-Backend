@@ -1271,11 +1271,17 @@ public class CrudTransactionController {
             e.printStackTrace();
         }
         return Optional.empty();
-
-
     }
 
 
+    public SpTransTempTable getEventTransaction(String msisdn, String eventId, String amount, String serviceId) {
+        try {return new Spotcashdaoimpl(environment, crudService).getEventTransaction(msisdn, eventId, amount, serviceId);}
+        catch (Exception ex) {
+            ex.printStackTrace();
+            LOGGER.error("[ CRUD GET EVENT TRANSACTION MODEL FAILED. ERROR ENCOUNTERED >> " + ex.getLocalizedMessage());
+            return null;
+        }
+    }
 
 
 }

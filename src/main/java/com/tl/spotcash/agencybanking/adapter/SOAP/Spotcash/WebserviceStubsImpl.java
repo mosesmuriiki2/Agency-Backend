@@ -1254,7 +1254,6 @@ public class WebserviceStubsImpl {
 		return cbsResponse;
 	}
 
-
 	public GetEventsCbsResponse getEvents(GetEventsRequest request) {
 		logger.info("fetching events for clientID {} ", request.getClientId());
 		AgencyBanking service = new AgencyBanking();
@@ -1598,18 +1597,6 @@ public class WebserviceStubsImpl {
 		return cbsResponse;
 	}
 
-
-
-
-
-
-
-
-
-
-
-
-
 	public RedeemItemCbsResponse redeemableItems(RedeemItemsRequest request) {
 		logger.info("fetching redeemable items for event id {} ", request.getEventId());
 		AgencyBanking service = new AgencyBanking();
@@ -1836,7 +1823,6 @@ public class WebserviceStubsImpl {
 		return cbsResponse;
 	}
 
-
 	//fetch redeemed customer rewards
 	public GetRedeemedCustomerRewardsCbsResponse redeemedCustomerRewards(RedeemedCustomerRewardsRequest request) {
 		logger.info("fetching redeemed rewards for customer id ", request.getCustomerId());
@@ -1938,6 +1924,7 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+
 	public FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse(FetchMpesaMembersRequest request) {
 		logger.info("Fetching mpesa members ");
 		AgencyBanking service = new AgencyBanking();
@@ -2070,6 +2057,7 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+
 	public FetchTranscationIdResponse fetchTranscationIdResponse(FetchTranscationIdRequest request) {
 		logger.info("Fetching mpesa members ");
 		AgencyBanking service = new AgencyBanking();
@@ -2082,6 +2070,8 @@ public class WebserviceStubsImpl {
 		String requestPhoneNo = request.getPhoneNo();
 		Holder<String> phoneNo = new Holder<>(requestPhoneNo);
 		Holder<String> trxId = new Holder<>(requestTrxIdtrxId);
+		Holder<String> paymentReference = new Holder<>(request.getPaymentReference());
+		Holder<String> eventId = new Holder<>(request.getEventId());
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
@@ -2103,6 +2093,7 @@ public class WebserviceStubsImpl {
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("phoneNo", phoneNo.value);
 					hashMap.put("trxId", trxId.toString());
+					hashMap.put("paymentReference", request.getPaymentReference());
 					hashMap.put("responseCode", "");
 					hashMap.put("responseMessage", "");
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("FetchTranscationId", this.clientId);
@@ -2134,7 +2125,7 @@ public class WebserviceStubsImpl {
 						}
 					}
 				}
-				else portType.FetchTranscationId(phoneNo, trxId, responseCode, responseMessage);
+				else portType.FetchTranscationId(phoneNo, trxId, paymentReference, eventId, responseCode, responseMessage);
 				break;
 			}
 			catch (ServerSOAPFaultException serverSOAPFaultException) {
@@ -2175,7 +2166,5 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
-
-
 
 }
