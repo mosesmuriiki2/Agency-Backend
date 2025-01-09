@@ -3598,7 +3598,8 @@ public class ApiRequestController {
                     GetMemberCbsResponse cbsResponse = optionalCbsMemberDetails.get();
 
                     //Check status of the CBS Response
-                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")
+                            || cbsResponse.getResponseCode().equalsIgnoreCase("000")){
                         response.setMember(cbsResponse.getResponseMessage().getMember());
                     }
                     else{
