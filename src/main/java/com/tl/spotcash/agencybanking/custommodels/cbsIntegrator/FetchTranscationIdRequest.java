@@ -7,7 +7,7 @@ public class FetchTranscationIdRequest {
     String phoneNo;
     String trxId;
     String paymentReference;
-    String status;
+    String eventId;
     String responseCode;
     String responseMessage;
 }

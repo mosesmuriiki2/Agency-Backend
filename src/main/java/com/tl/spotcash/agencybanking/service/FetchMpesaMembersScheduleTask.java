@@ -1,5 +1,6 @@
 package com.tl.spotcash.agencybanking.service;
 
+import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.controller.api.ApiRequestController;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.AdditionalMsgResponse;
@@ -36,7 +37,7 @@ public class FetchMpesaMembersScheduleTask {
     CrudTransactionController crudTransactionController;
     private String validationResponseMessage;
 
-    @Scheduled(initialDelay = 5000, fixedDelay = 5000)
+    @Scheduled(initialDelay = 5000, fixedDelay = 30000)
     public void fetchMpesaMembers() throws IOException {
         //LOGGER.info("Initiating Fail Pending transaction");
         FetchMpesaMembersRequest request = new FetchMpesaMembersRequest();
@@ -76,80 +77,87 @@ public class FetchMpesaMembersScheduleTask {
 
                     validationResponseMessage = apiRequestController.validateEventFloat(amountConverted, new BigDecimal(clientId), customerMsisdn, crudTransactionController, serviceId);
                     if (validationResponseMessage.contains("00")) {
-                        // Create a new transaction object for each member
-                        SpotcashTrxDetails transactionDataObj = new SpotcashTrxDetails();
+                        //Check if the transaction was already initialized using the msisdn, eventId, amount
+                        SpTransTempTable existingSpTransTempTable = crudTransactionController.getEventTransaction(
+                                newMember.getPhoneNo(), newMember.getEventId(), newMember.getAmount(), serviceId);
 
-                        // Set the transaction details using the member data
-                        transactionDataObj.setAmount(newMember.getAmount());  // Set the amount
-                        transactionDataObj.setCustomer_msisdn(newMember.getPhoneNo());  // Use phone number from member
-                        transactionDataObj.setCustomer_name(newMember.getMemberName());  // Set customer name or other relevant field
-                        transactionDataObj.setAgentPhoneNumber(newMember.getAgentDevicePhoneNo());
-                        transactionDataObj.setClient_id(clientId);  // Set the client ID
-                        //transactionDataObj.setSpotcash_agent_id(new BigInteger(agentId));  // Set the agent ID
-                        transactionDataObj.setSpotcash_service_id(serviceId);  // Set the service ID
+                        if(existingSpTransTempTable == null){
+                            // Create a new transaction object for each member
+                            SpotcashTrxDetails transactionDataObj = new SpotcashTrxDetails();
 
-                        String trxId = apiRequestController.createTransTempPayment(transactionDataObj, null,null,null);
-                        log.info("transaction ID {}", trxId);
-                        SpTransTempTable spTransTempTable = crudTransactionController.getTransaction(trxId);
-                        spTransTempTable.setTrxStatus(BigInteger.valueOf(2));
-                        spTransTempTable.setIntermediateStatus(BigInteger.valueOf(1));
-                        spTransTempTable.setRespCode("00");
-                        spTransTempTable.setNotifyCbs(0);
-                        //spTransTempTable.setTrxStatus(BigInteger.valueOf(4));
-                        spTransTempTable.setCbsDocNo(newMember.getDocumentNo());
-                        crudTransactionController.updateTransTempTable(spTransTempTable);
+                            // Set the transaction details using the member data
+                            transactionDataObj.setAmount(newMember.getAmount());  // Set the amount
+                            transactionDataObj.setCustomer_msisdn(newMember.getPhoneNo());  // Use phone number from member
+                            transactionDataObj.setCustomer_name(newMember.getMemberName());  // Set customer name or other relevant field
+                            transactionDataObj.setAgentPhoneNumber(newMember.getAgentDevicePhoneNo());
+                            transactionDataObj.setClient_id(clientId);  // Set the client ID
+                            //transactionDataObj.setSpotcash_agent_id(new BigInteger(agentId));  // Set the agent ID
+                            transactionDataObj.setSpotcash_service_id(serviceId);  // Set the service ID
 
-                        SpTransResponseTable msgObject = new SpTransResponseTable();
-                        String msg = "<refId> Confirmed. Dear " + newMember.getMemberName() + " you have received Ksh "
-                                + newMember.getAmount() + " for attending the " + newMember.getEventName()
-                                + " Event. Thank you for your participation.";
-                        msgObject.setMessage(msg);
-                        msgObject.setTrxId(trxId);
-                        try{
-                            SpClientsAppConfigurations clientsAppConfigurations = crudTransactionController.fetchAppData(new BigInteger(clientId));
-                            if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
-                                SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(serviceId);
-                                String messageType = "AB_" + service_id +"_"+ "00";
+                            String trxId = apiRequestController.createTransTempPayment(transactionDataObj, null,null,null);
+                            log.info("transaction ID {}", trxId);
+                            SpTransTempTable spTransTempTable = crudTransactionController.getTransaction(trxId);
+                            spTransTempTable.setTrxStatus(BigInteger.valueOf(2));
+                            spTransTempTable.setIntermediateStatus(BigInteger.valueOf(1));
+                            spTransTempTable.setRespCode("00");
+                            spTransTempTable.setNotifyCbs(0);
+                            //spTransTempTable.setTrxStatus(BigInteger.valueOf(4));
+                            spTransTempTable.setCbsDocNo(newMember.getDocumentNo());
+                            spTransTempTable.setOtherFields(newMember.getEventId());
+                            crudTransactionController.updateTransTempTable(spTransTempTable);
 
-                                CbsRequestData cbsrequestdata = new CbsRequestData();
-                                CbsResponseData cbsResponse = new CbsResponseData();
+                            SpTransResponseTable msgObject = new SpTransResponseTable();
+                            String msg = "<refId> Confirmed. Dear " + newMember.getMemberName() + " you have received Ksh "
+                                    + newMember.getAmount() + " for attending the " + newMember.getEventName()
+                                    + " Event. Thank you for your participation.";
+                            msgObject.setMessage(msg);
+                            msgObject.setTrxId(trxId);
+                            try{
+                                SpClientsAppConfigurations clientsAppConfigurations = crudTransactionController.fetchAppData(new BigInteger(clientId));
+                                if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
+                                    SpotcashTransactionService service_id = SpotcashTransactionService.getvalueof(serviceId);
+                                    String messageType = "AB_" + service_id +"_"+ "00";
 
-                                cbsrequestdata.setCustomer_name(newMember.getMemberName());
-                                cbsrequestdata.setTransactionId(trxId);
-                                cbsrequestdata.setMsisdn(newMember.getPhoneNo());
-                                cbsResponse.setAmount(newMember.getAmount());
-                                cbsResponse.setMessage(newMember.getEventName());
-                                cbsResponse.setResponseMessage("");
+                                    CbsRequestData cbsrequestdata = new CbsRequestData();
+                                    CbsResponseData cbsResponse = new CbsResponseData();
 
-                                SpMsgTemplates messageTemplate = crudTransactionController.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
-                                if(null != messageTemplate){
-                                    //Additional Data that may be required for the message and is not part of the cbs request and response data
-                                    AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+                                    cbsrequestdata.setCustomer_name(newMember.getMemberName());
+                                    cbsrequestdata.setTransactionId(trxId);
+                                    cbsrequestdata.setMsisdn(newMember.getPhoneNo());
+                                    cbsResponse.setAmount(newMember.getAmount());
+                                    cbsResponse.setMessage(newMember.getEventName());
+                                    cbsResponse.setResponseMessage("");
 
-                                    msg = new SharedFunctions().messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
-                                    if (!ObjectUtils.isEmpty(msg)) msgObject.setMessage(msg);
+                                    SpMsgTemplates messageTemplate = crudTransactionController.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+                                    if(null != messageTemplate){
+                                        //Additional Data that may be required for the message and is not part of the cbs request and response data
+                                        AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+
+                                        msg = new SharedFunctions().messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+                                        if (!ObjectUtils.isEmpty(msg)) msgObject.setMessage(msg);
+                                    }
                                 }
                             }
-                        }
-                        catch (Exception e) {
-                            log.info("FAILED TO PROCESS EVENT MESSAGE TEMPLATE FOR TRX_ID: {}. ERROR: {}",
-                                    trxId, e.getMessage());
-                            e.printStackTrace();
-                        }
+                            catch (Exception e) {
+                                log.info("FAILED TO PROCESS EVENT MESSAGE TEMPLATE FOR TRX_ID: {}. ERROR: {}",
+                                        trxId, e.getMessage());
+                                e.printStackTrace();
+                            }
 
-                        crudTransactionController.insertAgencyMsgs(msgObject);
+                            crudTransactionController.insertAgencyMsgs(msgObject);
+                        }
+                        else {
+                            log.info("An event fund disbursement transaction was already initialized. REQUEST_BODY: {}",
+                                    new Gson().toJson(newMember));
+                        }
                     }
-                    else if (validationResponseMessage.contains("01#07")){
-                        //Float not available
-
-                    }
+                    else if (validationResponseMessage.contains("01#07")) log.error("Float not available for mpesa fund disbursement");
                 }
             }
         }
-
     }
 
-   @Scheduled(initialDelay = 5000, fixedDelay = 5000)
+   @Scheduled(initialDelay = 5000, fixedDelay = 30000)
     public void isPosted() throws IOException{
         //fetch the completed mpesa
         Optional<List<SpPostCompletedTransactionsCbs>> spPostCompletedTransactionsCbs = crudTransactionController.fetchSpPostCompleteTransactionsCbs();
@@ -162,21 +170,33 @@ public class FetchMpesaMembersScheduleTask {
                 FetchTranscationIdRequest request = new FetchTranscationIdRequest();
                 request.setPhoneNo(spPostCompletedTransactionsCbs1.getMsisdn());
                 request.setTrxId(spPostCompletedTransactionsCbs1.getTrxId());
-                request.setPaymentReference(spPostCompletedTransactionsCbs1.getPaymentReference());
-                request.setStatus(String.valueOf(spPostCompletedTransactionsCbs1.getStatus()));
+                request.setPaymentReference(!ObjectUtils.isEmpty(spPostCompletedTransactionsCbs1.getPaymentReference())
+                    ? spPostCompletedTransactionsCbs1.getPaymentReference() : "");
+                request.setEventId(spPostCompletedTransactionsCbs1.getEventId());
                 FetchTranscationIdResponse fetchTranscationIdResponse = cbsService.fetchTranscationIdResponse(
                         request, spTransTempTable.getClientId().toString());
+
                 //if response is available
                 if (fetchTranscationIdResponse != null && fetchTranscationIdResponse.getResponseCode().equalsIgnoreCase("00")){
-                    log.info("posted to cbs successfully");
+                    log.info("mpesa fund disbursement event transaction posted to cbs successfully. TRX_ID: {}, " +
+                            "MpesaId: {}", request.getTrxId(), request.getPaymentReference());
                     spTransTempTable.setNotifyCbs(1);
                     crudTransactionController.updateTransTempTable(spTransTempTable);
                 }
+                else{
+                    String cbsResCode = !ObjectUtils.isEmpty(fetchTranscationIdResponse)
+                            ? fetchTranscationIdResponse.getResponseCode() : "";
+                    String cbsResMsg = !ObjectUtils.isEmpty(fetchTranscationIdResponse)
+                            ? fetchTranscationIdResponse.getResponseMessage() : "";
 
+                    log.info("Error on notifying CBS on mpesa fund disbursement event transaction! TRX_ID: {}, " +
+                            "MpesaId: {}, CBS_ResponseCode: {}, CBS_ResponseMessage: {}", request.getTrxId(),
+                            request.getPaymentReference(), cbsResCode, cbsResMsg);
+                    spTransTempTable.setNotifyCbs(0);
+                    crudTransactionController.updateTransTempTable(spTransTempTable);
+                }
             }
         }
-
-
     }
 
 }

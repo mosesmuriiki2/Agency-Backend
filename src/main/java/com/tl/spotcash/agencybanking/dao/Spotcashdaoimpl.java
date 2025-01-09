@@ -245,6 +245,7 @@ public class Spotcashdaoimpl {
             e.setDescription(updateData.getDescription());
             e.setCbsDocNo(updateData.getCbsDocNo());
             e.setNotifyCbs(updateData.getNotifyCbs());
+            e.setOtherFields(updateData.getOtherFields());
             if (null != updateData.getMsisdn()) {
                 e.setMsisdn(updateData.getMsisdn());
             }
@@ -1993,6 +1994,13 @@ public class Spotcashdaoimpl {
             e.printStackTrace();
         }
         return Optional.empty();
+    }
+
+    public SpTransTempTable getEventTransaction(String msisdn, String eventId, String amount, String serviceId) {
+        List<SpTransTempTable> spTransTempTables = databaseCrudService.fetchWithHibernateQuery(
+                "select r from SpTransTempTable r where msisdn='" + msisdn + "' and otherFields='" + eventId
+                        + "' and amount='" + amount +"' and serviceId='" + serviceId + "'", Collections.EMPTY_MAP);
+        return spTransTempTables.isEmpty() ? null : spTransTempTables.get(0);
     }
 
 

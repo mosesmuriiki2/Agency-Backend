@@ -36,6 +36,8 @@ public class SpPostCompletedTransactionsCbs implements Serializable {
     private String paymentReference;
     @Column(name = "MSISDN")
     private String msisdn;
-    @Column(name = "STATUS")
-    private Integer status;
+    @Column(name = "EVENT_ID")
+    private String eventId;
+    @Column(name = "NOTIFY_CBS")
+    private String notifyCbs;
 }

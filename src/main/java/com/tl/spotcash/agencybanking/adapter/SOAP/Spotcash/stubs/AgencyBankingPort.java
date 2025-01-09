@@ -438,8 +438,8 @@ public interface AgencyBankingPort {
             javax.xml.ws.Holder<java.lang.String> trxId,
             @WebParam(mode = WebParam.Mode.INOUT, name = "paymentReference", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> paymentReference,
-            @WebParam(mode = WebParam.Mode.INOUT, name = "status", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> status,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventId", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventId,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> responseCode,
             @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
