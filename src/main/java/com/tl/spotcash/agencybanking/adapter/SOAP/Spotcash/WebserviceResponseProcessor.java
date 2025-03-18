@@ -92,7 +92,9 @@ public class WebserviceResponseProcessor {
 
 				SpStoreUsers storeUser = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 				if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())
-						&& !ObjectUtils.isEmpty(storeUser.getCommissionAccountNumber())){
+						/*&& !ObjectUtils.isEmpty(storeUser.getCommissionAccountNumber())*/){
+					cbsrequestdata.setMobileServiceId(cbsrequestdata.getServiceId()); //Set the mobile serviceId
+
 					//Balance Agent ID and responseMessage
 					if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
 						LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
@@ -101,7 +103,8 @@ public class WebserviceResponseProcessor {
 						cbsrequestdata.setCr_account(storeUser.getAccountNumber());
 						cbsrequestdata.setAmount("0");
 						cbsrequestdata.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
-						cbsrequestdata.setMobileServiceId("30");
+						//cbsrequestdata.setMobileServiceId("30");
+						cbsrequestdata.setMobileServiceId(SpotcashTransactionService.CLIENT_BALANCE.getServiceId());
 
 						CbsResponseData responseData = stubsresults.spotcash_cbs_call(cbsrequestdata);
 
@@ -131,12 +134,18 @@ public class WebserviceResponseProcessor {
 					LOGGER.info("REQUEST DATA BEFORE CALLING MOBILE BANKING CBS<><><>");
 					LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
 
-					int agentCommission = 0;
+					/*int agentCommission = 0;
 					try {if(!ObjectUtils.isEmpty(cbsrequestdata.getService_charge())) agentCommission = Integer.parseInt(cbsrequestdata.getService_charge());}
-					catch (Exception e) {e.printStackTrace();}
+					catch (Exception e) {e.printStackTrace();}*/
+					CbsRequestData mobileCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
+					//Phone number should always be passed for the agent
+					mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+					mobileCbsRequestData.setFKey(cbsrequestdata.getTransactionId());
 
-					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
+					/*if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
 						|| SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
+						mobileCbsRequestData.setFKey(mobileCbsRequestData.getTransactionId());
+
 						//First withdraw from the account of the agent Float then the customer
 						CbsRequestData agentCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 						agentCbsRequestData.setAccount_number(storeUser.getAccountNumber());
@@ -239,25 +248,16 @@ public class WebserviceResponseProcessor {
 								}
 							}
 						}
-					}
-					else {
-						if(SpotcashTransactionService.CLIENT_MINISTATEMENT.getServiceId().equals(cbsrequestdata.getServiceId())){
-							cbsrequestdata.setMobileServiceId("37");
-						}
-						else if(SpotcashTransactionService.CLIENT_AIRTIME.getServiceId().equals(cbsrequestdata.getServiceId())){
-							cbsrequestdata.setMobileServiceId("3");
-						}
-						else if(SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())){
-							cbsrequestdata.setMobileServiceId("31");
-						}
+					}*/
 
-						cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
-						System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
-					}
+					LOGGER.info("REQUEST DATA BEFORE CALLING CBS<><><>");
+					LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(mobileCbsRequestData));
+					cbsResponse = stubsresults.spotcash_cbs_call(mobileCbsRequestData);
+					System.out.println("MOBILE BANKING cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
 				}
 				else{
 					cbsResponse = new CbsResponseData();
-					cbsResponse.setResponseMessage("Sorry, your agent float and commission account has not yet been set up. " +
+					cbsResponse.setResponseMessage("Sorry, your agent commission account has not yet been set up. " +
 							"Please contact support for assistance.");
 				}
 			}
@@ -768,7 +768,8 @@ public class WebserviceResponseProcessor {
 
 				return corebankingresponse;
 			}
-		} catch (Exception e) {
+		}
+		catch (Exception e) {
 			e.printStackTrace();
 			LOGGER.error("Error processing SOA request " + e.toString());
 			corebankingresponse.setPOSresponsecode("9942");
