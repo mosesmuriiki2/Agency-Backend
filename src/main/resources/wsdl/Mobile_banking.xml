@@ -42,6 +42,23 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="GetAgentBalance">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="msisdn" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetAgentBalance_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="msisdn" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="balance" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_message" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
             <element name="Spotcash">
                 <complexType>
                     <sequence>
@@ -1078,6 +1095,12 @@
     <message name="GetSavingsAccounts_Result">
         <part name="parameters" element="tns:GetSavingsAccounts_Result"/>
     </message>
+    <message name="GetAgentBalance">
+        <part name="parameters" element="tns:GetAgentBalance"/>
+    </message>
+    <message name="GetAgentBalance_Result">
+        <part name="parameters" element="tns:GetAgentBalance_Result"/>
+    </message>
     <message name="Spotcash">
         <part name="parameters" element="tns:Spotcash"/>
     </message>
@@ -1363,6 +1386,10 @@
             <input name="GetSavingsAccounts" message="tns:GetSavingsAccounts"/>
             <output name="GetSavingsAccounts_Result" message="tns:GetSavingsAccounts_Result"/>
         </operation>
+        <operation name="GetAgentBalance">
+            <input name="GetAgentBalance" message="tns:GetAgentBalance"/>
+            <output name="GetAgentBalance_Result" message="tns:GetAgentBalance_Result"/>
+        </operation>
         <operation name="Spotcash">
             <input name="Spotcash" message="tns:Spotcash"/>
             <output name="Spotcash_Result" message="tns:Spotcash_Result"/>
@@ -1565,6 +1592,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="GetSavingsAccounts_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetAgentBalance">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/MobileBanking:GetAgentBalance" style="document"/>
+            <input name="GetAgentBalance">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetAgentBalance_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

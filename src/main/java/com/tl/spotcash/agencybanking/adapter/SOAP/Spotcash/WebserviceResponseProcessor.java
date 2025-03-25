@@ -98,7 +98,7 @@ public class WebserviceResponseProcessor {
 					//Balance Agent ID and responseMessage
 					if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
 						LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
-						cbsrequestdata.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+						/*cbsrequestdata.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
 						cbsrequestdata.setAccount_number(storeUser.getAccountNumber());
 						cbsrequestdata.setCr_account(storeUser.getAccountNumber());
 						cbsrequestdata.setAmount("0");
@@ -127,6 +127,22 @@ public class WebserviceResponseProcessor {
 						}
 						corebankingresponse.setSpotcash_transaction_id("AGBAL");
 
+						return corebankingresponse;*/
+
+						AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
+						corebankingresponse.setPOSresponsecode("0000");
+						corebankingresponse.setCorebankingResponseCode("00");
+						if (null != agentResponseMapper && !ObjectUtils.isEmpty(agentResponseMapper.getBalance())) {
+							corebankingresponse.setCorebankingResponseMessage(agentResponseMapper.getBalance());
+							corebankingresponse.setSpotcash_agent_id(agentResponseMapper.getAgentId());
+						}
+						else {
+							LOGGER.info("BALANCE IS NULL");
+							corebankingresponse.setCorebankingResponseMessage("00");
+							corebankingresponse.setSpotcash_agent_id("Agent Not Found.");
+						}
+						corebankingresponse.setSpotcash_transaction_id("AGBAL");
+
 						return corebankingresponse;
 					}
 
@@ -138,8 +154,10 @@ public class WebserviceResponseProcessor {
 					try {if(!ObjectUtils.isEmpty(cbsrequestdata.getService_charge())) agentCommission = Integer.parseInt(cbsrequestdata.getService_charge());}
 					catch (Exception e) {e.printStackTrace();}*/
 					CbsRequestData mobileCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
-					//Phone number should always be passed for the agent
-					mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+					if (!SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())){
+						//Phone number should always be passed for the agent
+						mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+					}
 					mobileCbsRequestData.setFKey(cbsrequestdata.getTransactionId());
 
 					/*if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())

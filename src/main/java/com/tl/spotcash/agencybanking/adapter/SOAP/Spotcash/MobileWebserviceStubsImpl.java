@@ -711,4 +711,92 @@ public class MobileWebserviceStubsImpl {
 		return outputDateStr;
 	}
 
+	public AgentIdAndBalanceResponseMapper getAgentBalance(String agentPhoneNumberString) {
+		logger.info("Agent request id and balance triggered . agent with phone number: "+agentPhoneNumberString);
+		MobileBanking service = new MobileBanking();
+		MobileBankingPort portType = service.getMobileBankingPort();
+		AgentIdAndBalanceResponseMapper agentResponse = new AgentIdAndBalanceResponseMapper();
+
+		Holder<String> responseMessage = new Holder<>("");
+		Holder<String> response = new Holder<>("");
+		Holder<BigDecimal> balance = new Holder<>();
+		Holder<String> agentPhoneNumber = new Holder<>(agentPhoneNumberString);
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		logger.info("Attempt for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
+
+		//Implementation to check for table locking.
+		int count = 1;
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+				if (useXmlTemplates) {
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("agentPhoneNumber", agentPhoneNumberString);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetAgentBalance", this.clientId);
+					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+					logger.info("Request to CBS for Agent Balance call "+request);
+					String response1 = sharedFunctions.postToCbs("GetAgentBalance", request, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from cbs for GetAgentBalance call "+response1);
+					String returnValue1 = sharedFunctions.responseFormatter(spXmlTemplates, response1, "balance");
+					balance.value = new BigDecimal(returnValue1);
+					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "response_message");
+					response.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "response");
+				}
+				else portType.getAgentBalance(agentPhoneNumber, balance, response, responseMessage);
+				break;
+			}
+			catch (SOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+		}
+
+		try {
+			logger.info("agent id and balance received ");
+			agentResponse.setBalance(balance.value.toString());
+			agentResponse.setAgentId(agentPhoneNumberString);
+			agentResponse.setResponseMessage(responseMessage.value);
+			logger.info("agent balance returnValue {} ", balance.value.toString());
+			logger.info("agent balance response message {} ", responseMessage.value);
+			logger.info("agent balance response code {} ", response.value);
+
+			/*if(null != responseMessage.value){
+				String agentId = "No Agent Id";
+				String responseAgent = responseMessage.value;
+				JSONObject agentObject = new JSONObject(responseAgent);
+				if(null != agentObject.get("agentid")){
+					if (agentObject.toString().contains("agentid")) {
+						agentId = agentObject.getString("agentid");
+					}
+				}
+				String formattedAgentId = agentId.replaceAll("^\"|\"$", "");
+				agentResponse.setAgentId(formattedAgentId);
+				agentResponse.setResponseMessage(responseMessage.value);
+				logger.info("agent balance returnValue {} ", balance.value.toString());
+				logger.info("agent balance response message {} ", responseMessage.value);
+				logger.info("agent balance response code {} ", response.value);
+			}*/
+		}
+		catch (Exception e) { logger.info("agent id and balance call failed: "); e.printStackTrace();}
+
+		return agentResponse;
+	}
+
 }
