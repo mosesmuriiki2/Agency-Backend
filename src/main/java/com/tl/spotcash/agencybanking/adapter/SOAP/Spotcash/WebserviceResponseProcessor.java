@@ -154,8 +154,11 @@ public class WebserviceResponseProcessor {
 					try {if(!ObjectUtils.isEmpty(cbsrequestdata.getService_charge())) agentCommission = Integer.parseInt(cbsrequestdata.getService_charge());}
 					catch (Exception e) {e.printStackTrace();}*/
 					CbsRequestData mobileCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
-					if (!SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())){
-						//Phone number should always be passed for the agent
+					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
+							|| SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(cbsrequestdata.getServiceId())
+							|| SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
+							|| SpotcashTransactionService.NM_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
+						//Phone number of the agent should always be passed
 						mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
 					}
 					mobileCbsRequestData.setFKey(cbsrequestdata.getTransactionId());

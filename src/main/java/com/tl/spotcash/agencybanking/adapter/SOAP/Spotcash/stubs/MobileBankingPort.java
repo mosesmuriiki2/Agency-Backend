@@ -154,8 +154,8 @@ public interface MobileBankingPort {
     );
 
     @WebMethod(operationName = "GetAgentBalance", action = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking:GetAgentBalance")
-    @RequestWrapper(localName = "GetAgentBalance", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetAgentBalance")
-    @ResponseWrapper(localName = "GetAgentBalance_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetAgentBalanceResult")
+    @RequestWrapper(localName = "GetAgentBalance", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.GetAgentBalance")
+    @ResponseWrapper(localName = "GetAgentBalance_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking", className = "schemas.dynamics.microsoft.codeunit.mobilebanking.GetAgentBalanceResult")
     public void getAgentBalance(
             @WebParam(mode = WebParam.Mode.INOUT, name = "msisdn", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/MobileBanking")
             javax.xml.ws.Holder<java.lang.String> msisdn,

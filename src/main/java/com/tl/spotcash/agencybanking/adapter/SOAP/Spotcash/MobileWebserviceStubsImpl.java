@@ -737,7 +737,7 @@ public class MobileWebserviceStubsImpl {
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
 				if (useXmlTemplates) {
 					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("agentPhoneNumber", agentPhoneNumberString);
+					hashMap.put("msisdn", agentPhoneNumberString);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetAgentBalance", this.clientId);
 					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 					logger.info("Request to CBS for Agent Balance call "+request);
