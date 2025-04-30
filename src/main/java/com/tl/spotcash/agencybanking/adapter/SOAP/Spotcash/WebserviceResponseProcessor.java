@@ -91,7 +91,7 @@ public class WebserviceResponseProcessor {
 				stubsresults.authenticate_to_corebanking();
 
 				SpStoreUsers storeUser = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
-				if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())
+				if(storeUser != null /*&& !ObjectUtils.isEmpty(storeUser.getAccountNumber())*/
 						/*&& !ObjectUtils.isEmpty(storeUser.getCommissionAccountNumber())*/){
 					cbsrequestdata.setMobileServiceId(cbsrequestdata.getServiceId()); //Set the mobile serviceId
 

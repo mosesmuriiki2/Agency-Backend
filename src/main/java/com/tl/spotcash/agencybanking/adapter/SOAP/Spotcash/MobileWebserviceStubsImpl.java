@@ -631,7 +631,7 @@ public class MobileWebserviceStubsImpl {
 	}
 
 	public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
-			String phoneNumber, String accountNumber, String startDate, String endDate, String startTime, String endTime) {
+			String phoneNumber, /*String accountNumber,*/ String startDate, String endDate, String startTime, String endTime) {
 		CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
 
 		try {
@@ -642,8 +642,8 @@ public class MobileWebserviceStubsImpl {
 			cbsRequestData.setMsisdn(phoneNumber);
 			cbsRequestData.setStartTime(startTime);
 			cbsRequestData.setEndTime(endTime);
-			cbsRequestData.setMobileServiceId("36");
-			cbsRequestData.setAccount_number(accountNumber);
+			cbsRequestData.setMobileServiceId("13");
+			//cbsRequestData.setAccount_number(accountNumber);
 			cbsRequestData.setAmount("");
 			cbsRequestData.setTrnx_charges("");
 			cbsRequestData.setCustomerType("");
@@ -688,6 +688,7 @@ public class MobileWebserviceStubsImpl {
 		catch (Exception e) {
 			logger.warn("Exception thrown {} ", e);
 			cbsresponse.setErrorString("Failed to process request");
+			e.printStackTrace();
 		}
 
 		return cbsresponse;

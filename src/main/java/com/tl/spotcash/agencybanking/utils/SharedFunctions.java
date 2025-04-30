@@ -210,10 +210,7 @@ public class SharedFunctions {
 
             HttpPost post = new HttpPost(Url);
             StringEntity input = new StringEntity(request);
-
             post.setEntity(input);
-            post.setEntity(input);
-
 
             post.setHeader("Content-type", "text/xml");
             post.setHeader("Content-Encoding","UTF-8");
