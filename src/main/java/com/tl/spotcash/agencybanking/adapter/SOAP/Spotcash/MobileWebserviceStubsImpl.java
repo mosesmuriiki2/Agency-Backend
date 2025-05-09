@@ -141,7 +141,7 @@ public class MobileWebserviceStubsImpl {
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("Spotcash", this.clientId);
 					logger.info("RECORD ID: {}, CLIENT_ID:{}, FUNCTION_NAME: {}", spXmlTemplates.getId(),
 							spXmlTemplates.getClientId(), spXmlTemplates.getFunctionName());
-					logger.info("XML_TEMPLATE:{}", spXmlTemplates.getRequestXml());
+					//logger.info("XML_TEMPLATE:{}", spXmlTemplates.getRequestXml());
 
 					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), new HashMap<>(requestMap));
 					logger.info("Request to CBS for Spotcash call "+request);
@@ -636,16 +636,18 @@ public class MobileWebserviceStubsImpl {
 
 		try {
 			CbsRequestData cbsRequestData = new CbsRequestData();
-			cbsRequestData.setTransactionId(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+			String requestId = UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+			cbsRequestData.setTransactionId(requestId);
 			cbsRequestData.setStartDate(convertDateFormat(startDate));
 			cbsRequestData.setEndDate(convertDateFormat(endDate));
 			cbsRequestData.setMsisdn(phoneNumber);
 			cbsRequestData.setStartTime(startTime);
 			cbsRequestData.setEndTime(endTime);
 			cbsRequestData.setMobileServiceId("13");
-			//cbsRequestData.setAccount_number(accountNumber);
-			cbsRequestData.setAmount("");
-			cbsRequestData.setTrnx_charges("");
+			cbsRequestData.setCr_account("");
+			cbsRequestData.setFKey(requestId);
+			cbsRequestData.setAmount("0");
+			cbsRequestData.setTrnx_charges("0");
 			cbsRequestData.setCustomerType("");
 
 			CbsResponseData res =  spotcash_cbs_call(cbsRequestData);
@@ -662,14 +664,14 @@ public class MobileWebserviceStubsImpl {
 				for(int i = 0; i < transList.length(); i ++){
 					JSONObject jObject = (JSONObject) transList.get(i);
 					Transaction trans  = new Transaction();
-					trans.setCustomerPhoneNo(jObject.get("customerPhoneNo").toString());
-					trans.setAmount(jObject.get("amount").toString());
-					trans.setDescription(jObject.get("description").toString());
-					trans.setPostingDate(jObject.get("postingDate").toString());
-					trans.setTransactionID(jObject.get("transactionID").toString());
-					trans.setCustomerNo(jObject.get("customerNo").toString());
-					trans.setCustomerName(jObject.get("customerName").toString());
-					trans.setPostingTime(jObject.get("postingTime").toString());
+					trans.setCustomerPhoneNo(jObject.get("CustomerPhoneNo").toString());
+					trans.setAmount(jObject.get("Amount").toString());
+					trans.setDescription(jObject.get("Description").toString());
+					trans.setPostingDate(jObject.get("PostingDate").toString());
+					trans.setTransactionID(jObject.get("TransactionID").toString());
+					trans.setCustomerNo(jObject.get("CustomerNo").toString());
+					trans.setCustomerName(jObject.get("CustomerName").toString());
+					trans.setPostingTime(jObject.get("PostingTime").toString());
 					transactions.add(trans);
 				}
 				transactionsReport.setTransactions(transactions);
