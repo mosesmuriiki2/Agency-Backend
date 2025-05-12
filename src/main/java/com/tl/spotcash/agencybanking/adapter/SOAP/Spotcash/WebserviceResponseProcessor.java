@@ -491,7 +491,7 @@ public class WebserviceResponseProcessor {
 										}
 									}
 									sbstmt.append(sb);
-									corebankingresponse.setCorebankingResponseMessage(cbsResponse.getResponseMessage());
+									corebankingresponse.setCorebankingResponseMessage(sbstmt.toString());
 								}
 								corebankingresponse.setIsPrintable(Boolean.TRUE);
 								String msg;
