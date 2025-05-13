@@ -621,5 +621,27 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		}
 		return fetchTranscationIdResponse;
 	}
+	public GetServiceChargeResponse getServiceCharge(ServiceChargeRequest request) {
+		GetServiceChargeResponse getServiceChargeResponse = null;
+		try{
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getServiceChargeResponse = stubsresults.getServiceChargeResponse(request);
+			}else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("");
+			}
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching items to redeem" + ex);
+		}
+		return getServiceChargeResponse;
+	}
 
 }

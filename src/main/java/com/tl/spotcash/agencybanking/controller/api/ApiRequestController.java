@@ -4751,6 +4751,56 @@ public class ApiRequestController {
             return null;
         }
     }
+    @RequestMapping(value = "/getServiceCharge", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<GetServiceChargeResponse> getServiceCharge(@RequestBody ServiceChargeRequest request){
+        LOGGER.info("GET REQUEST :: " + new Gson().toJson(request));
+        GetServiceChargeResponse response = new GetServiceChargeResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+        ResponseEntity<GetServiceChargeResponse> responseEntity = new ResponseEntity<>(response, HttpStatus.OK);
+
+        try{
+            //Check if phoneNumber and CLientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getCustomerPhoneNumber())){
+                //Fetch VPN Configs
+                Optional<GetServiceChargeResponse> optionalGetServiceChargeResponse = Optional.ofNullable(cbsService.getServiceCharge(request));
+                if (optionalGetServiceChargeResponse.isPresent()) {
+                    GetServiceChargeResponse cbsResponse = optionalGetServiceChargeResponse.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setResponseMessage(cbsResponse.getResponseMessage());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getResponseCode())
+                                ? cbsResponse.getResponseCode() : "Service  Charge not found";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Service Charge not found");
+                }
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                responseEntity = new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO FETCH REDEEMED REWARDS. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Error occurred on fetching member details.");
+            responseEntity = new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+
+        return responseEntity;
+    }
+
 
 
 
