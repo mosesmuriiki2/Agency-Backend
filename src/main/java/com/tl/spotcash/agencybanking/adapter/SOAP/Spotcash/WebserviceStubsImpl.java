@@ -2166,15 +2166,15 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
-	public GetServiceChargeResponse getServiceChargeResponse(ServiceChargeRequest request) {
+	public GetServiceChargeCbsResponse getServiceChargeResponse(ServiceChargeRequest request) {
 		logger.info("fetching service  charges for customer phone ", request.getCustomerPhoneNumber());
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
-		GetServiceChargeResponse cbsResponse = new GetServiceChargeResponse();
+		GetServiceChargeCbsResponse cbsResponse = new GetServiceChargeCbsResponse();
 
 		//CBS Request
 		Holder<String> phoneNo = new Holder<>(request.getCustomerPhoneNumber());
-		Holder<Double> amount = new Holder<>(request.getAmount());
+		Holder<String> amount = new Holder<>(request.getAmount());
 		Holder<String> transactionType = new Holder<>(request.getTransactionType());
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
@@ -2190,7 +2190,7 @@ public class WebserviceStubsImpl {
 
 		while (count <= retryCount) {
 			try {
-				logger.info("Attempt number " + count + " for call to CBS for redeemed rewards for event id: "+request.getCustomerPhoneNumber());
+				logger.info("Attempt service charge number " + count + " for call to CBS for redeemed rewards for event id: "+request.getCustomerPhoneNumber());
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
 
 				if (useXmlTemplates) {
@@ -2249,13 +2249,13 @@ public class WebserviceStubsImpl {
 		}
 
 		try {
-			logger.info("attempting to fetch redeemed rewards from CBS");
+			logger.info("attempting to fetch service charge from CBS");
 			cbsResponse.setResponseCode(responseCode.value);
-			logger.info("redeemed customer rewards response code {} ", responseCode.value.trim());
-			logger.info("redeemed customer rewards response message {} ", responseMessage.value.trim());
+			logger.info("get service charge response code {} ", responseCode.value.trim());
+			logger.info("get service charge  response message {} ", responseMessage.value.trim());
 			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
-				logger.info("Fetching redeemed customer rewards successful");
-				cbsResponse.setResponseMessage(new Gson().fromJson(responseMessage.value, RedeemedCustomerRewardsCbsResponse.class));
+				logger.info("Fetching service charge  successful");
+				cbsResponse.setResponseMessage(responseMessage.value);
 			}
 			else {
 				logger.info("Error fetch");

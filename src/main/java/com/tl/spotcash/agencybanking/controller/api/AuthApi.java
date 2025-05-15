@@ -183,6 +183,7 @@ public class AuthApi {
         EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
         String encryptionKey = environment.getRequiredProperty("app.secretKey");
         boolean includeDeviceId = false;
+
         if(!ObjectUtils.isEmpty(encryptedRequest.getDeviceId()) && !ObjectUtils.isEmpty(encryptedRequest.getClientId())){
             //Fetch the encryption key from DB
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(

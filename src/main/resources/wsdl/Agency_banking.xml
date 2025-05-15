@@ -523,9 +523,9 @@
             <element name="GetServiceCharge">
                 <complexType>
                     <sequence>
-                        <element minOccurs="1" maxOccurs="1" name="phone_No" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
                         <element minOccurs="1" maxOccurs="1" name="amount" type="decimal"/>
-                        <element minOccurs="1" maxOccurs="1" name="transcation_Type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_Type" type="int"/>
                         <element minOccurs="1" maxOccurs="1" name="response_Code" type="string"/>
                         <element minOccurs="1" maxOccurs="1" name="response_Message" type="string"/>
                     </sequence>
@@ -534,9 +534,9 @@
             <element name="GetServiceCharge_Result">
                 <complexType>
                     <sequence>
-                        <element minOccurs="1" maxOccurs="1" name="phone_No" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
                         <element minOccurs="1" maxOccurs="1" name="amount" type="decimal"/>
-                        <element minOccurs="1" maxOccurs="1" name="transcation_Type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_Type" type="int"/>
                         <element minOccurs="1" maxOccurs="1" name="response_Code" type="string"/>
                         <element minOccurs="1" maxOccurs="1" name="response_Message" type="string"/>
                     </sequence>

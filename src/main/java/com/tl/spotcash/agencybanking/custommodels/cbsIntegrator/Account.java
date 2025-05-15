@@ -38,6 +38,12 @@ public class Account {
     private String maxDeposit;
     @JsonProperty("status")
     private String status;
+    @JsonProperty("canOverdraw")
+    private String canOverdraw;
+    @JsonProperty("availableOverdraftAmount")
+    private String availableOverdraftAmount;
+    @JsonProperty("interestRate")
+    private String interestRate;
 
     @JsonProperty("accountNo")
     public String getAccountNo() {
@@ -117,5 +123,29 @@ public class Account {
     @JsonProperty("status")
     public void setStatus(String status) {
         this.status = status;
+    }
+    @JsonProperty("canOverdraw")
+    public String getCanOverdraw() {
+        return canOverdraw;
+    }
+    @JsonProperty("canOverdraw")
+    public void setCanOverdraw(String canOverdraw) {
+        this.canOverdraw = canOverdraw;
+    }
+    @JsonProperty("availableOverdraftAmount")
+    public String getAvailableOverdraftAmount() {
+        return availableOverdraftAmount;
+    }
+    @JsonProperty("availableOverdraftAmount")
+    public void setAvailableOverdraftAmount(String availableOverdraftAmount) {
+        this.availableOverdraftAmount = availableOverdraftAmount;
+    }
+    @JsonProperty("interestRate")
+    public String getInterestRate() {
+        return interestRate;
+    }
+    @JsonProperty("interestRate")
+    public void setInterestRate(String interestRate) {
+        this.interestRate = interestRate;
     }
 }

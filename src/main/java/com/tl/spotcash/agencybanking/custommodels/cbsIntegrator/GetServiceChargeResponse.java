@@ -6,19 +6,11 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.Data;
 
 @Data
-@JsonPropertyOrder({ "phone_No" })
-@JsonInclude(JsonInclude.Include.NON_NULL)
+
 public class GetServiceChargeResponse {
-    @JsonProperty("phone_No")
-    private String phoneNo;
-    @JsonProperty("amount")
-    private String amount;
-    @JsonProperty("transcation_Type")
-    private String transcationType;
-    @JsonProperty("response_Code")
-    private String responseCode;
-    @JsonProperty("response_Message")
+    ServiceCharge serviceCharge;
     private String responseMessage;
     private String errorMessage;
+    private String responseCode;
 
 }

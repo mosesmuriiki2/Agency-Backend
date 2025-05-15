@@ -53,4 +53,5 @@ public interface SpotcashCbsService {
     GetRedeemedCustomerRewardsCbsResponse getAllRedeemedRewards(RedeemedCustomerRewardsRequest request);
     FetchMemberByMpesaCbsResponse fetchMemberByMpesaCbsResponse(FetchMpesaMembersRequest request, String clientId);
     FetchTranscationIdResponse fetchTranscationIdResponse(FetchTranscationIdRequest request, String clientId);
+    GetServiceChargeCbsResponse getServiceCharge(ServiceChargeRequest request);
 }

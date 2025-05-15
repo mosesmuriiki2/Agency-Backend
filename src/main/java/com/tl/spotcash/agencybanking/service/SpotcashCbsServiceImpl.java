@@ -621,8 +621,8 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		}
 		return fetchTranscationIdResponse;
 	}
-	public GetServiceChargeResponse getServiceCharge(ServiceChargeRequest request) {
-		GetServiceChargeResponse getServiceChargeResponse = null;
+	public GetServiceChargeCbsResponse getServiceCharge(ServiceChargeRequest request) {
+		GetServiceChargeCbsResponse getServiceChargeResponse = null;
 		try{
 			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(request.getClientId()));
 			if (null != cbsClientConfigData) {
