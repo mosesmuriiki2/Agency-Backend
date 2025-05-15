@@ -1285,7 +1285,20 @@ public class ApiRequestController {
                 int otp = otpService.generateOTP(id, clientId);
 
                 if (SharedFunctions.validPhoneNumber(msisdn)) {
-                    String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                    String otpMsg = "Your Event Registration OTP is " + otp;
+
+                    SpMsgTemplates messageTemplate = crudTransactions.fetchMessageTemplate(
+                            BigInteger.valueOf(Long.parseLong(clientId)), "MENTOR_EVENTS_REG_OTP");
+                    if(null != messageTemplate){
+                        HashMap<String, String> templatePayload = new HashMap<>();
+                        templatePayload.put("otp", String.valueOf(otp));
+                        templatePayload.put("msisdn", msisdn);
+
+                        String formattedMsg = sharedFunctions.messageTemplateFormatter(messageTemplate, templatePayload);
+                        if (!ObjectUtils.isEmpty(formattedMsg)) otpMsg = formattedMsg;
+                    }
+
+                    String msg = smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode(otpMsg, "UTF-8");
 
                     LOGGER.debug(msg);
                     if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
