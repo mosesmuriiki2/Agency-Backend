@@ -88,13 +88,13 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 
 				if(cbsClientConfigData.getUseMobileBanking() == 1){
 					SpStoreUsers storeUser = crudTransactions.fetchStoreUser(phoneNumber, cbs_client_id);
-					if(storeUser != null && !ObjectUtils.isEmpty(storeUser.getAccountNumber())){
+					if(storeUser != null /*&& !ObjectUtils.isEmpty(storeUser.getAccountNumber())*/){
 						SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
 						MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
 								cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),
 								new BigInteger(cbs_client_id));
 						stubsresults.authenticate_to_corebanking();
-						transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber, storeUser.getAccountNumber(),
+						transactionsResponseMapper = stubsresults.spotcash_cbs_transactions_call(phoneNumber, /*storeUser.getAccountNumber(),*/
 								startDate, endDate, startTime, endTime);
 					}
 					else {

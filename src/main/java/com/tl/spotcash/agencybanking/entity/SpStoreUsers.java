@@ -80,13 +80,13 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	@Column(name = "DEACTIVATION_COUNT")
 	private int deactivationCount;
 
-	@Column(name = "ACCOUNT_NUMBER")
+	/*@Column(name = "ACCOUNT_NUMBER")
 	@Getter @Setter
 	private String accountNumber;
 
 	@Column(name = "COMMISSION_ACCOUNT_NUMBER")
 	@Getter @Setter
-	private String commissionAccountNumber;
+	private String commissionAccountNumber;*/
 
 	public SpStoreUsers() {
 	}
