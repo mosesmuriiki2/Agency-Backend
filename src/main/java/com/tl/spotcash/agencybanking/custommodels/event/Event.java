@@ -18,4 +18,5 @@ public class Event {
     private String disbursementMethod;
     private String nonMemberCount;
     private String defaultDisbursementMethod;
+    private String defaultAuthenticationMethod;
 }
