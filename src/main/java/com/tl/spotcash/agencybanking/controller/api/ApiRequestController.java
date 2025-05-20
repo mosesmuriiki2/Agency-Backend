@@ -1565,6 +1565,8 @@ public class ApiRequestController {
         String id = otpRequest.get("id");
         String cbs_auth = otpRequest.get("cbs_auth");
         String client_id = otpRequest.get("clientId");
+        String message = otpRequest.getOrDefault("message", "");
+        String msg = "";
         //String agentStoreId  = otpRequest.get("agentStoreId");
 
         LOGGER.info("initiateOtp/{id}/{msisdn}/{cbs_auth}/{client_id}/{store_user_id}");
@@ -1617,9 +1619,15 @@ public class ApiRequestController {
                         int otp = otpService.generateOTP(id, client_id);
                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
                         if (SharedFunctions.validPhoneNumber(msisdn)) {
-                            String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                            if (message !=null && !message.isEmpty()) {
+                                LOGGER.info("overdraft message", message.toString());
+                                 msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode(message + "\nAgency Banking OTP: " + otp, "UTF-8");
+                            }else {
+                                msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
 
-                            LOGGER.debug(msg);
+                            }
+                            LOGGER.debug("Final SMS URL: {}", msg);  // This is safe now
+
                             if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
                                 LOGGER.info("SMS Successfully");
                             } else {
@@ -1661,8 +1669,12 @@ public class ApiRequestController {
                                     SpStoreUsers storeUser = optionalStoreUser.get();
                                     int otp = otpService.generateOTP(id, client_id);
                                     crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                                    String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
-                                    LOGGER.debug(msg);
+                                    if (message != null && !message.isEmpty()) {
+                                        msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode(message+"\n Agency Banking OTP: " + otp + message, "UTF-8");
+                                    }else {
+                                        msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                                    }
+                                    LOGGER.debug("Final SMS URL: {}", msg);  // This is safe now
                                     if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
                                         LOGGER.info("SMS Successfully");
                                     } else {
@@ -4869,7 +4881,7 @@ public class ApiRequestController {
         LOGGER.info("RESPONSE :: " + new Gson().toJson(response));
 
 
-        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                 .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
 
     }
