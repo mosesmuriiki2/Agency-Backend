@@ -280,6 +280,24 @@ public class SharedFunctions {
         }
     };
 
+    public String messageTemplateFormatter(SpMsgTemplates messageTemplate, HashMap<String, String> payload){
+        String msg = "";
+        try {
+            if (messageTemplate != null && messageTemplate.getStatus().toString().equals("1")
+                    && !ObjectUtils.isEmpty(messageTemplate.getTemplateMessage())){
+                String msgTemplate = messageTemplate.getTemplateMessage();
+
+                for (Map.Entry<String, String> entry : payload.entrySet()) {
+                    String placeholder = "<" + entry.getKey() + ">";
+                    msg = msgTemplate.replaceAll(placeholder, entry.getValue());
+                }
+            }
+        }
+        catch (Exception e){e.printStackTrace(); msg = "";}
+
+        return msg;
+    };
+
     public XMLGregorianCalendar timeStringToXMLGregorianCalendarTime(String timeInput) {
         LOGGER.info("Converting Date :" + timeInput + " with Format HH:mm:ss");
 

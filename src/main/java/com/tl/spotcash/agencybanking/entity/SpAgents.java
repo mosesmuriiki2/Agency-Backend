@@ -184,6 +184,8 @@ public class SpAgents implements Serializable {
 
     @Column(name = "CUSTOMER_PIN_RETRIES")
     private Integer customerPinRetries;
+    @Column(name = "ACCOUNT_OVERDRAFT")
+    private BigInteger accountOverdraft;
 
     @Getter
     @Setter
@@ -617,6 +619,8 @@ public class SpAgents implements Serializable {
     public Integer getCustomerPinRetries() { return customerPinRetries; }
 
     public void setCustomerPinRetries(Integer customerPinRetries) { this.customerPinRetries = customerPinRetries; }
+    public BigInteger getAccountOverdraft() { return accountOverdraft; }
+    public void setAccountOverdraft(BigInteger accountOverdraft) { this.accountOverdraft = accountOverdraft; }
 
     @Override
     public int hashCode() {

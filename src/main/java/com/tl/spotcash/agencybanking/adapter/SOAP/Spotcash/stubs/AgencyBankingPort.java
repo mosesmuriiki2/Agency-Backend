@@ -446,4 +446,19 @@ public interface AgencyBankingPort {
             javax.xml.ws.Holder<java.lang.String> responseMessage
 
     );
+    @WebMethod(operationName = "GetServiceCharge", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetServiceCharge")
+    @RequestWrapper(localName = "GetServiceCharge", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetServiceCharge")
+    @ResponseWrapper(localName = "GetServiceCharge_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.GetServiceCharge")
+    public void getServiceCharge(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "agent_phone_no", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> phoneNo,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "amount", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> amount,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "transaction_Type", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> transcationType,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "response_Code", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "response_Message", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
 }

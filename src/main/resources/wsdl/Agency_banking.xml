@@ -520,6 +520,28 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="GetServiceCharge">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="amount" type="decimal"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_Type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_Code" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_Message" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="GetServiceCharge_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="agent_phone_no" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="amount" type="decimal"/>
+                        <element minOccurs="1" maxOccurs="1" name="transaction_Type" type="int"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_Code" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="response_Message" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
 
         </schema>
     </types>
@@ -655,6 +677,12 @@
     <message name="FetchTranscationId_Result">
         <part name="parameters" element="tns:FetchTranscationId_Result"/>
     </message>
+    <message name="GetServiceCharge">
+        <part name="parameters" element="tns:GetServiceCharge"/>
+    </message>
+    <message name="GetServiceCharge_Result">
+        <part name="parameters" element="tns:GetServiceCharge_Result"/>
+    </message>
 
     <portType name="AgencyBanking_Port">
         <operation name="Spotcash">
@@ -744,6 +772,10 @@
         <operation name="FetchTranscationId">
             <input name="FetchTranscationId" message="tns:FetchTranscationId"/>
             <output name="FetchTranscationId_Result" message="tns:FetchTranscationId_Result"/>
+        </operation>
+        <operation name="GetServiceCharge">
+            <input name="GetServiceCharge" message="tns:GetServiceCharge"/>
+            <output name="GetServiceCharge_Result" message="tns:GetServiceCharge_Result"/>
         </operation>
     </portType>
     <binding name="AgencyBanking_Binding" type="tns:AgencyBanking_Port">
@@ -943,6 +975,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="FetchTranscationId_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="GetServiceCharge">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetServiceCharge" style="document"/>
+            <input name="GetServiceCharge">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="GetServiceCharge">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

@@ -18,4 +18,5 @@ public class Member {
     private String redeemStatus;
     private String timeRegistered;
     private String authenticationMode;
+    private String message;
 }

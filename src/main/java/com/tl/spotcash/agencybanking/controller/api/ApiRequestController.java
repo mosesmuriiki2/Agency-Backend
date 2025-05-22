@@ -1285,7 +1285,20 @@ public class ApiRequestController {
                 int otp = otpService.generateOTP(id, clientId);
 
                 if (SharedFunctions.validPhoneNumber(msisdn)) {
-                    String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                    String otpMsg = "Your Event Registration OTP is " + otp;
+
+                    SpMsgTemplates messageTemplate = crudTransactions.fetchMessageTemplate(
+                            BigInteger.valueOf(Long.parseLong(clientId)), "MENTOR_EVENTS_REG_OTP");
+                    if(null != messageTemplate){
+                        HashMap<String, String> templatePayload = new HashMap<>();
+                        templatePayload.put("otp", String.valueOf(otp));
+                        templatePayload.put("msisdn", msisdn);
+
+                        String formattedMsg = sharedFunctions.messageTemplateFormatter(messageTemplate, templatePayload);
+                        if (!ObjectUtils.isEmpty(formattedMsg)) otpMsg = formattedMsg;
+                    }
+
+                    String msg = smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode(otpMsg, "UTF-8");
 
                     LOGGER.debug(msg);
                     if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
@@ -1552,6 +1565,8 @@ public class ApiRequestController {
         String id = otpRequest.get("id");
         String cbs_auth = otpRequest.get("cbs_auth");
         String client_id = otpRequest.get("clientId");
+        String message = otpRequest.getOrDefault("message", "");
+        String msg = "";
         //String agentStoreId  = otpRequest.get("agentStoreId");
 
         LOGGER.info("initiateOtp/{id}/{msisdn}/{cbs_auth}/{client_id}/{store_user_id}");
@@ -1604,9 +1619,15 @@ public class ApiRequestController {
                         int otp = otpService.generateOTP(id, client_id);
                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
                         if (SharedFunctions.validPhoneNumber(msisdn)) {
-                            String msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                            if (message !=null && !message.isEmpty()) {
+                                LOGGER.info("overdraft message", message.toString());
+                                 msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode(message + "\nAgency Banking OTP: " + otp, "UTF-8");
+                            }else {
+                                msg = "" + smsUrl + "&dest=" + msisdn + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
 
-                            LOGGER.debug(msg);
+                            }
+                            LOGGER.debug("Final SMS URL: {}", msg);  // This is safe now
+
                             if (SharedFunctions.makeGetRequest(msg).contains("Success")) {
                                 LOGGER.info("SMS Successfully");
                             } else {
@@ -1648,8 +1669,12 @@ public class ApiRequestController {
                                     SpStoreUsers storeUser = optionalStoreUser.get();
                                     int otp = otpService.generateOTP(id, client_id);
                                     crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
-                                    String msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
-                                    LOGGER.debug(msg);
+                                    if (message != null && !message.isEmpty()) {
+                                        msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode(message+"\n Agency Banking OTP: " + otp + message, "UTF-8");
+                                    }else {
+                                        msg = "" + smsUrl + "&dest=" + spCustomer.getMsisdn() + "&msg=" + URLEncoder.encode("Agency Banking OTP: " + otp, "UTF-8");
+                                    }
+                                    LOGGER.debug("Final SMS URL: {}", msg);  // This is safe now
                                     if (sharedFunctions.makeGetRequest(msg).contains("Success")) {
                                         LOGGER.info("SMS Successfully");
                                     } else {
@@ -4751,6 +4776,116 @@ public class ApiRequestController {
             return null;
         }
     }
+    @RequestMapping(value = "/getServiceCharge", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getServiceCharge(@RequestBody String payload, HttpServletResponse resp) throws Exception {
+        LOGGER.info("GET SERVICE CHARGE REQUEST :: " + new Gson().toJson(payload));
+        GetServiceChargeCbsResponse response = new GetServiceChargeCbsResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+        ResponseEntity<GetServiceChargeCbsResponse> responseEntity = new ResponseEntity<>(response, HttpStatus.OK);
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if(!ObjectUtils.isEmpty(deviceId)){
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
+            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+        }
+
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
+        else{
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response1 = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response1), encryptionKey);
+
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+
+//        HashMap<String, String> requestMap = new ObjectMapper().readValue(payload, HashMap.class);
+        LOGGER.info("fetching service charges...");
+        LOGGER.info(payload.toString());
+        ApiResponse error = new ApiResponse();
+        error.setSuccessStatus("01");
+        error.setNarration("Invalid Response from CBS");
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        // Step 1: Parse outer JSON
+        Map<String, String> outerMap = objectMapper.readValue(payload, Map.class);
+
+        // Step 2: Get the stringified inner JSON from the "data" field
+        String dataJson = outerMap.get("data");
+
+        // Step 3: Parse the inner JSON string into a map
+        Map<String, String> requestMap = objectMapper.readValue(dataJson, Map.class);
+
+        // Step 4: Map values to your request object
+        ServiceChargeRequest request = new ServiceChargeRequest();
+        request.setAmount(requestMap.get("amount"));
+        request.setClientId(requestMap.get("clientId"));
+        request.setTransactionType("58");
+        request.setCustomerPhoneNumber(requestMap.get("customerPhoneNumber"));
+        request.setIdNumber(requestMap.get("idNumber"));
+
+
+        try{
+            //Check if phoneNumber and CLientID have been provided.
+            if(!ObjectUtils.isEmpty(request.getClientId()) && !ObjectUtils.isEmpty(request.getCustomerPhoneNumber())){
+                //Fetch VPN Configs
+                Optional<GetServiceChargeCbsResponse> optionalGetServiceChargeResponse = Optional.ofNullable(cbsService.getServiceCharge(request));
+                if (optionalGetServiceChargeResponse.isPresent()) {
+                    GetServiceChargeCbsResponse cbsResponse = optionalGetServiceChargeResponse.get();
+
+                    //Check status of the CBS Response
+                    if(cbsResponse.getResponseCode().equalsIgnoreCase("00")){
+                        response.setResponseMessage(cbsResponse.getResponseMessage());
+                    }
+                    else{
+                        String errMsg = !ObjectUtils.isEmpty(cbsResponse.getResponseCode())
+                                ? cbsResponse.getResponseCode() : "Service  Charge not found";
+                        response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                        response.setErrorMessage(errMsg);
+                    }
+
+                }
+                else {
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage("Service Charge not found");
+                }
+            }
+            else{
+                //bad request
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request");
+                responseEntity = new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+            }
+        }
+        catch (Exception e){
+            LOGGER.error("FAILED TO FETCH REDEEMED REWARDS. REQUEST(" + new Gson().toJson(request) + "). ERROR :: " +e.getMessage());
+            e.printStackTrace();
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Error occurred on fetching member details.");
+            responseEntity = new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        LOGGER.info("RESPONSE :: " + new Gson().toJson(response));
+
+
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
+
+    }
+
 
 
 

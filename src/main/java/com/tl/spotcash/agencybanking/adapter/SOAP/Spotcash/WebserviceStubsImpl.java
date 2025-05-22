@@ -2166,5 +2166,107 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+	public GetServiceChargeCbsResponse getServiceChargeResponse(ServiceChargeRequest request) {
+		logger.info("fetching service  charges for customer phone ", request.getCustomerPhoneNumber());
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		GetServiceChargeCbsResponse cbsResponse = new GetServiceChargeCbsResponse();
+
+		//CBS Request
+		Holder<String> phoneNo = new Holder<>(request.getCustomerPhoneNumber());
+		Holder<String> amount = new Holder<>(request.getAmount());
+		Holder<String> transactionType = new Holder<>(request.getTransactionType());
+		Holder<String> responseCode = new Holder<>("");
+		Holder<String> responseMessage = new Holder<>("");
+
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		// Implementation to check for table locking.
+		int count = 1;
+
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt service charge number " + count + " for call to CBS for redeemed rewards for event id: "+request.getCustomerPhoneNumber());
+				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+
+				if (useXmlTemplates) {
+					HashMap<String, String> hashMap = new HashMap<>();
+					hashMap.put("phoneNo", request.getCustomerPhoneNumber());
+					hashMap.put("amount", String.valueOf(request.getAmount()));
+					hashMap.put("transcationType", request.getTransactionType());
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetServiceCharge", this.clientId);
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(this.clientId);
+					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+
+					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")) {
+						logger.info("Request to CBS for GetServiceCharge call " +request);
+						String response1 = sharedFunctions.postToCbs("GetServiceCharge", cbsRequest, this.cbsUrl, this.userName, this.password);
+						logger.info("Response from Cbs for GetServiceCharge call "+response1);
+						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+					}
+					else {
+						String res = "";
+						RestTemplate restTemplate = new RestTemplate();
+						HttpHeaders headers = new HttpHeaders();
+						headers.setContentType(MediaType.TEXT_XML);
+						// Encrypt and return the response
+						String encryptRequestMap = Crypt.encrypt(cbsRequest, sharedFunctions.getSecretKey(environment));
+						HttpEntity<String> entity = new HttpEntity<>(encryptRequestMap, headers);
+						ResponseEntity<String> response = restTemplate.exchange(bridgeConfigs.getHostUrl() , HttpMethod.POST, entity, String.class);
+
+						res =  response.getBody();
+						if (res != null && !res.isEmpty()) {
+							res = Crypt.decrypt(res, environment.getRequiredProperty("bridgeEncryptionKey.key"));
+							responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, res, "responseMessage");
+							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, res, "responseCode");
+						}
+					}
+				}
+				else portType.getServiceCharge(phoneNo, amount, transactionType, responseCode, responseMessage);
+				break;
+			}
+			catch (ServerSOAPFaultException serverSOAPFaultException) {
+				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+					logger.info("Count is at " + count);
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+						logger.error("Exception Message -- " + e.getMessage());
+					}
+				} else {
+					break;
+				}
+			}
+			catch (Exception e) { throw new RuntimeException(e); }
+		}
+
+		try {
+			logger.info("attempting to fetch service charge from CBS");
+			cbsResponse.setResponseCode(responseCode.value);
+			logger.info("get service charge response code {} ", responseCode.value.trim());
+			logger.info("get service charge  response message {} ", responseMessage.value.trim());
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+				logger.info("Fetching service charge  successful");
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+			else {
+				logger.info("Error fetch");
+				cbsResponse.setResponseCode(responseMessage.value);
+			}
+		}
+		catch (Exception e) {
+			cbsResponse.setResponseCode("Failed to fetch redeemed rewards from CBS");
+			logger.warn("Exception thrown {} ", e);
+		}
+		return cbsResponse;
+	}
 
 }
