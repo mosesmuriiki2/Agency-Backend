@@ -38,6 +38,7 @@ import org.springframework.web.client.RestTemplate;
 
 import javax.xml.ws.BindingProvider;
 import javax.xml.ws.Holder;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.Authenticator;
@@ -252,92 +253,219 @@ public class WebserviceStubsImpl {
 		return cbsresponse;
 	}
 
-	public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNumberString) {
-		logger.info("Agent request id and balance triggered . agent with phone number: "+agentPhoneNumberString);
-		AgencyBanking service = new AgencyBanking();
-		AgencyBankingPort portType = service.getAgencyBankingPort();
-		AgentIdAndBalanceResponseMapper agentResponse = new AgentIdAndBalanceResponseMapper();
+//	public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNumberString) {
+//		logger.info("Agent request id and balance triggered . agent with phone number: "+agentPhoneNumberString);
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		AgentIdAndBalanceResponseMapper agentResponse = new AgentIdAndBalanceResponseMapper();
+//
+//		Holder<String> responseMessage = new Holder<>("");
+//		Holder<BigDecimal> returnValue = new Holder<>();
+//		Holder<String> agentPhoneNumber = new Holder<>(agentPhoneNumberString);
+//
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//
+//		logger.info("Attempt for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
+//		//portType.getAgentBalance(agentPhoneNumber, responseMessage, returnValue);
+//
+//		//Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
+////				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+//				BigInteger useXmlTemplates = crudTransactionController
+//						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+//						.getUseXmlTemplate();
+//				if (useXmlTemplates.equals(BigInteger.ZERO)) {
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("agentPhoneNumber", agentPhoneNumberString);
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetAgentBalance", this.clientId);
+//					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for Agent Balance call "+request);
+//					String response1 = sharedFunctions.postToCbs("GetAgentBalance", request, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from cbs for GetAgentBalance call "+response1);
+//					String returnValue1 = sharedFunctions.responseFormatter(spXmlTemplates, response1, "return_value");
+//					returnValue.value = new BigDecimal(returnValue1);
+//					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+//				}
+//				else{
+//					portType.getAgentBalance(agentPhoneNumber, responseMessage, returnValue);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			logger.info("agent id and balance received ");
+//			agentResponse.setBalance(returnValue.value.toString());
+//			if(null != responseMessage.value){
+//				String agentId = "No Agent Id";
+//				String responseAgent = responseMessage.value;
+//				JSONObject agentObject = new JSONObject(responseAgent);
+//				if(null != agentObject.get("agentid")){
+//					if (agentObject.toString().contains("agentid")) {
+//						agentId = agentObject.getString("agentid");
+//					}
+//				}
+//				String formattedAgentId = agentId.replaceAll("^\"|\"$", "");
+//				agentResponse.setAgentId(formattedAgentId);
+//				agentResponse.setResponseMessage(responseMessage.value);
+//				logger.info("agent balance returnValue {} ", returnValue.value.toString());
+//				logger.info("agent balance response message {} ", responseMessage.value);
+//			}
+//		} catch (Exception e) {
+//			logger.info("agent id and balance call failed: ");
+//			e.printStackTrace();
+//		}
+//
+//		return agentResponse;
+//	}
 
-		Holder<String> responseMessage = new Holder<>("");
-		Holder<BigDecimal> returnValue = new Holder<>();
-		Holder<String> agentPhoneNumber = new Holder<>(agentPhoneNumberString);
 
 
-		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNumberString) {
+	logger.info("Agent request id and balance triggered. Agent phone number: " + agentPhoneNumberString);
 
+	AgencyBanking service = new AgencyBanking();
+	AgencyBankingPort portType = service.getAgencyBankingPort();
+	AgentIdAndBalanceResponseMapper agentResponse = new AgentIdAndBalanceResponseMapper();
 
-		logger.info("Attempt for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
-		//portType.getAgentBalance(agentPhoneNumber, responseMessage, returnValue);
+	Holder<String> responseMessage = new Holder<>("");
+	Holder<BigDecimal> returnValue = new Holder<>();
+	Holder<String> agentPhoneNumber = new Holder<>(agentPhoneNumberString);
 
-		//Implementation to check for table locking.
-		int count = 1;
-		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
-		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
-		while (count <= retryCount) {
-			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching agent balance with phoneNumber: "+agentPhoneNumberString);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
-				if (useXmlTemplates) {
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("agentPhoneNumber", agentPhoneNumberString);
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetAgentBalance", this.clientId);
-					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for Agent Balance call "+request);
-					String response1 = sharedFunctions.postToCbs("GetAgentBalance", request, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from cbs for GetAgentBalance call "+response1);
-					String returnValue1 = sharedFunctions.responseFormatter(spXmlTemplates, response1, "return_value");
-					returnValue.value = new BigDecimal(returnValue1);
-					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
-				}
-				else{
-					portType.getAgentBalance(agentPhoneNumber, responseMessage, returnValue);
-				}
-				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
-					count++;
-					try {
-						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
-					}
-				} else {
-					break;
-				}
-			}
-		}
+	BindingProvider bindingProvider = (BindingProvider) portType;
+	bindingProvider.getRequestContext().put(
+			BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+			host
+	);
 
+	logger.info("Initiating CBS call to fetch agent balance for phone number: " + agentPhoneNumberString);
+
+	int count = 1;
+	int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+	long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+	while (count <= retryCount) {
 		try {
-			logger.info("agent id and balance received ");
-			agentResponse.setBalance(returnValue.value.toString());
-			if(null != responseMessage.value){
-				String agentId = "No Agent Id";
-				String responseAgent = responseMessage.value;
-				JSONObject agentObject = new JSONObject(responseAgent);
-				if(null != agentObject.get("agentid")){
-					if (agentObject.toString().contains("agentid")) {
-						agentId = agentObject.getString("agentid");
-					}
-				}
-				String formattedAgentId = agentId.replaceAll("^\"|\"$", "");
-				agentResponse.setAgentId(formattedAgentId);
-				agentResponse.setResponseMessage(responseMessage.value);
-				logger.info("agent balance returnValue {} ", returnValue.value.toString());
-				logger.info("agent balance response message {} ", responseMessage.value);
+			logger.info("Attempt #" + count + " to fetch agent balance for phone number: " + agentPhoneNumberString);
+
+			BigInteger useXmlTemplates = crudTransactionController
+					.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+					.getUseXmlTemplate();
+
+			if (useXmlTemplates.equals(BigInteger.ZERO)) {
+				// Use XML Template
+				HashMap<String, String> hashMap = new HashMap<>();
+				hashMap.put("agentPhoneNumber", agentPhoneNumberString);
+
+				SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetAgentBalance", this.clientId);
+				String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+				logger.info("Request to CBS for Agent Balance: " + request);
+
+				String response = sharedFunctions.postToCbs("GetAgentBalance", request, this.cbsUrl, this.userName, this.password);
+				logger.info("Response from CBS for Agent Balance: " + response);
+
+				String returnValueStr = sharedFunctions.responseFormatter(spXmlTemplates, response, "return_value");
+				returnValue.value = new BigDecimal(returnValueStr);
+
+				responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response, "responseMessage");
+
+			} else if (useXmlTemplates.equals(BigInteger.valueOf(2))) {
+				// Use REST-based bridge integration
+				SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+				String authenticateUrl = bridgeConfigs.getHostUrl() + "/authenticate";
+
+				ObjectMapper mapper = new ObjectMapper();
+				Map<String, String> paramMap = mapper.readValue(bridgeConfigs.getApiParams(), Map.class);
+
+				String sessionId = Httpfunctions.obtainBridgeHandshake(authenticateUrl, paramMap.get("cbsUser"), paramMap.get("cbsPassword"));
+
+				String processUrl = bridgeConfigs.getHostUrl() + "/agency/GetAgentBalance";
+				HashMap<String, String> hashMap = new HashMap<>();
+				hashMap.put("agentPhoneNumber", agentPhoneNumberString);
+
+				String cbsResponseString = resttemplateService.POSTRequestWithSession(processUrl, hashMap, sessionId);
+				logger.info("Response from REST CBS service:\n" + cbsResponseString);
+
+				CbsResponseData cbsResponse = new ObjectMapper().readValue(cbsResponseString, CbsResponseData.class);
+//
+			} else {
+				// Use SOAP call
+				portType.getAgentBalance(agentPhoneNumber, responseMessage, returnValue);
 			}
-		} catch (Exception e) {
-			logger.info("agent id and balance call failed: ");
-			e.printStackTrace();
+
+			break;
+
+		} catch (SOAPFaultException ex) {
+			logger.info("SOAP Fault Exception: " + ex.getMessage());
+			if (ex.getMessage().contains("locked by another user")) {
+				count++;
+				try {
+					Thread.sleep(sleepTime);
+				} catch (InterruptedException e) {
+					logger.error("Sleep interrupted: " + e.getMessage());
+				}
+			} else {
+				break;
+			}
+		} catch (RuntimeException | IOException ex) {
+			logger.error("Exception during balance fetch: ", ex);
+			break;
+		}
+	}
+
+	try {
+		logger.info("Agent balance fetched: " + returnValue.value);
+		agentResponse.setBalance(returnValue.value != null ? returnValue.value.toString() : "0");
+
+		if (responseMessage.value != null) {
+			String responseAgent = responseMessage.value;
+			logger.info("Agent response message: " + responseAgent);
+
+			try {
+				JSONObject agentObject = new JSONObject(responseAgent);
+				String agentId = agentObject.optString("agentid", "No Agent Id");
+
+				agentResponse.setAgentId(agentId);
+			} catch (Exception parseEx) {
+				logger.warn("Failed to parse agentId from response message.");
+				agentResponse.setAgentId("Unknown");
+			}
+
+			agentResponse.setResponseMessage(responseAgent);
 		}
 
-		return agentResponse;
+	} catch (Exception e) {
+		logger.error("Failed to parse response: ", e);
 	}
+
+	return agentResponse;
+}
+
 
 	public CbsAccountsResponseMapper spotcash_cbs_accounts_call(String idNumberString) {
 		logger.info("sp call accounts with id {} ", idNumberString);
