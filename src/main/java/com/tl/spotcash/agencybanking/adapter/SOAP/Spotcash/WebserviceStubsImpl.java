@@ -19,11 +19,15 @@ import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMappe
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
 import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
+import com.tl.spotcash.agencybanking.entity.SpClientsAppBridgeConfigs;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
 import com.tl.spotcash.agencybanking.entity.SpXmlTemplates;
+import com.tl.spotcash.agencybanking.service.RestTemplateService;
 import com.tl.spotcash.agencybanking.utils.Crypt;
+import com.tl.spotcash.agencybanking.utils.Httpfunctions;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
+import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -49,6 +53,9 @@ public class WebserviceStubsImpl {
 	private Environment environment;
 
 	BigInteger clientId;
+
+
+	private RestTemplateService resttemplateService;
 
 	CrudTransactionController crudTransactionController;
 
@@ -147,7 +154,11 @@ public class WebserviceStubsImpl {
 			try {
 				logger.info("Attempt number " + count + " for call to CBS for transaction "+requestId.value);
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
-				if (useXmlTemplates) {
+				BigInteger useXmlTemplates = crudTransactionController
+						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+						.getUseXmlTemplate();
+
+				if (useXmlTemplates.equals(BigInteger.ZERO)) {
 					ObjectMapper mapper = new ObjectMapper();
 					Map<String, String> requestMap = mapper.convertValue(requestData, Map.class);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("Spotcash", this.clientId);
@@ -158,11 +169,65 @@ public class WebserviceStubsImpl {
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
 					response.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
 				}
+
+
+
+
+
+
+
 				else {
 					portType.spotcash(requestId, phoneNo, transactionType, amount, trnx_charges, accountNumber, crAccount,
 							status, fKey, balance, message, response, responseMessage, agentPhoneNo, customerType,description);
 				}
 				break;
+				CorebankingResponse corebankingresponse = new CorebankingResponse();
+				if(useXmlTemplates.equals(BigInteger.valueOf(2))){
+//					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetchClientAppBridgeConfiguration(new BigInteger(requestData.getClientId()));
+//					String authenticateUrl = bridgeConfigs.getHostUrl() + "/authenticate";
+//					String sessionId = Httpfunctions.obtainBridgeHandshake(authenticateUrl, bridgeConfigs.getUsername(), bridgeConfigs.getPassword());
+
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetchClientAppBridgeConfiguration(new BigInteger(requestData.getClientId()));
+					String authenticateUrl = bridgeConfigs.getHostUrl() + "/authenticate";
+					ObjectMapper mapper = new ObjectMapper();
+					Map<String, String> paramMap = mapper.readValue(bridgeConfigs.getApiParams(), Map.class);
+					String cbsUser = paramMap.get("cbsUser");
+					String cbsPassword = paramMap.get("cbsPassword");
+
+
+					String sessionId = Httpfunctions.obtainBridgeHandshake(authenticateUrl, cbsUser, cbsPassword);
+
+					String processUrl = "";
+					if(requestData.getServiceId().equalsIgnoreCase("5") // old deposits
+							|| requestData.getServiceId().equalsIgnoreCase("6") // loan repayment
+							|| requestData.getServiceId().equalsIgnoreCase("7") // share contribution
+							|| requestData.getServiceId().equalsIgnoreCase("23") // e-loan repayment
+							|| requestData.getServiceId().equalsIgnoreCase("600") // sacco paybill deposit
+							||requestData.getServiceId().equalsIgnoreCase("601")){ // non-member deposit
+						logger.info("PROCESSING OLD DEPOSIT REQUEST SERVICE ID " + requestData.getServiceId());
+						processUrl = bridgeConfigs.getHostUrl() + "/switch/directDeposit";
+					} else if (requestData.getServiceId().equalsIgnoreCase("741")){
+						requestData.setServiceId("710");
+						processUrl = bridgeConfigs.getHostUrl() + "/switch/comprehensiveApplyLoan";
+					} else {
+						processUrl = bridgeConfigs.getHostUrl() + "/switch/service";
+					}
+					String cbsResponseString = resttemplateService.POSTRequestWithSession(processUrl, requestData, sessionId);
+					logger.info("Spotcash Service Response\n" + cbsResponseString);
+					CbsResponseData cbsResponse = new ObjectMapper().readValue(cbsResponseString, CbsResponseData.class);
+					if(null != cbsResponse) {
+						corebankingresponse = new WebserviceResponseProcessor(crudTransactionController, environment).process_soap_requests(cbsResponse, requestData, env, service);
+					}
+					else{
+						corebankingresponse.setCorebankingResponseDescription("No Response from CBS. ");
+//						corebankingresponse.setCorebankingResponseCode(ResponseCodes.SYSTEM_ERROR.getResponsecode());
+						corebankingresponse.setCorebankingResponseMessage("No Response from CBS. ");
+					}
+					break;
+
+				}
+
+
 			} catch (SOAPFaultException serverSOAPFaultException) {
 				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
 				if(serverSOAPFaultException.getMessage().contains("locked by another user")){

@@ -118,6 +118,8 @@ public class CrudTransactionController {
         return insertStatus;
     }
 
+
+
     public BigDecimal insertupdateAccounts(String operation, SpAccounts accountsData) {
         BigDecimal insertStatus = null;
         try {
@@ -128,7 +130,14 @@ public class CrudTransactionController {
 
         return insertStatus;
     }
-
+    public SpVpnclientsConfigs fetchClientAppBridgeConfiguration(BigInteger clientId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetch_vpn_configs(clientId);
+        } catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING CLIENT APP BRIDGE CONFIGURATION #" + e.getLocalizedMessage());
+            return null;
+        }
+    }
     public BigDecimal insertPaymentRecords(SpMpesaRecords paymentData) {
         BigDecimal insertStatus = null;
         try {
