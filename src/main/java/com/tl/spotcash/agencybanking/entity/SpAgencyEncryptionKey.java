@@ -33,6 +33,14 @@ public class SpAgencyEncryptionKey {
     @Column(name = "CLIENT_ID")
     private BigInteger clientId;
 
+    public BigInteger getClientId() {
+        return clientId;
+    }
+
+    public void setClientId(BigInteger clientId) {
+        this.clientId = clientId;
+    }
+
     @NotNull
     @Column(name = "ENCRYPTION_KEY")
     private String encryptionKey;

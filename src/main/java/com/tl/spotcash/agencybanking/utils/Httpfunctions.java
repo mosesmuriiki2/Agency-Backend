@@ -13,6 +13,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
@@ -117,6 +118,24 @@ public class Httpfunctions {
             sessionId = e.getMessage();
         }
         return sessionId;
+    }
+
+
+
+    public static String POSTRequestWithSession(String URL, Object requestBody, String sessionId) {
+        try {
+            HttpHeaders requestHeaders = new HttpHeaders();
+            requestHeaders.add("Cookie", "JSESSIONID=" + sessionId);
+            RestTemplate restTemplate = new RestTemplate();
+            restTemplate.getMessageConverters().add(new MappingJackson2HttpMessageConverter());
+            HttpEntity<Object> request = new HttpEntity<>(requestBody, requestHeaders);
+            String response = restTemplate.postForObject(URL, request, String.class);
+            return response;
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            LOGGER.error("Error Occured:" + ex.getMessage());
+            return null;
+        }
     }
 }
 

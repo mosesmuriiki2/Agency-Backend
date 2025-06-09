@@ -18,8 +18,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
+import org.springframework.web.client.RestTemplate;
 
 import java.math.BigInteger;
 import java.util.HashMap;
@@ -642,6 +646,24 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			LOG.error("An error occurred during fetching items to redeem" + ex);
 		}
 		return getServiceChargeResponse;
+	}
+
+
+	@Override
+	public String POSTRequestWithSession(String URL, Object requestBody, String sessionId) {
+		try {
+			HttpHeaders requestHeaders = new HttpHeaders();
+			requestHeaders.add("Cookie", "JSESSIONID=" + sessionId);
+			RestTemplate restTemplate = new RestTemplate();
+			restTemplate.getMessageConverters().add(new MappingJackson2HttpMessageConverter());
+			HttpEntity<Object> request = new HttpEntity<>(requestBody, requestHeaders);
+			String response = restTemplate.postForObject(URL, request, String.class);
+			return response;
+		} catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("Error Occured:" + ex.getMessage());
+			return null;
+		}
 	}
 
 }
