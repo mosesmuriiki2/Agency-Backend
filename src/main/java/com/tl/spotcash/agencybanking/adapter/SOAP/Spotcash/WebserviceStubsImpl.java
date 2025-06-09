@@ -1104,8 +1104,92 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 
 
 
+//	public FetchImageResponseMapper fetch_member_image_call(String idNumberString) {
+//		logger.info("fetch member image with id no {} ", idNumberString);
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		FetchImageResponseMapper fetchImageResponse = new FetchImageResponseMapper();
+//
+//		Holder<String> idNumber = new Holder<>(idNumberString);
+//		Holder<String> responseCode = new Holder<>("");
+//		Holder<String> responseMessage = new Holder<>("");
+//		Holder<String> errorMessage = new Holder<>("");
+//		Holder<Integer> returnValue = new Holder<>();
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//		logger.info("Attempt for call to CBS for transaction, fetching member image with ID: "+idNumberString);
+//		//portType.getMemberImage(idNumber, responseCode, responseMessage, errorMessage, returnValue);
+//
+//		// Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//				logger.info("Attempt number " + count + " for call to CBS for transaction, fetching member image with ID: "+idNumberString);
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+//				if (useXmlTemplates) {
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("idNumber", idNumberString);
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberImage", this.clientId);
+//					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for GetMember Image call "+request);
+//					String response1 = sharedFunctions.postToCbs("GetMemberImage", request, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from Cbs for GetMemberImage call "+response1);
+//					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+//					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+//				}
+//				else {
+//					portType.getMemberImage(idNumber, responseCode, responseMessage, errorMessage, returnValue);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			logger.info("attempting to fetch member image");
+//			fetchImageResponse.setResponseCode(responseCode.value);
+//			fetchImageResponse.setResponseMessage(responseMessage.value);
+//			logger.info("fetch member image response {} ", responseCode.value.trim());
+//			logger.info("fetch member image response message {} ", errorMessage.value.trim());
+//			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+//				logger.info("Success fetch member image.......");
+//				ObjectMapper mapper = new ObjectMapper();
+//				fetchImageResponse.setMemberDetails(mapper.readValue(responseMessage.value, MemberDetails.class));
+//			} else {
+//				logger.info("Error fetch");
+//				fetchImageResponse.setErrorString(errorMessage.value);
+//			}
+//		} catch (Exception e) {
+//			fetchImageResponse.setErrorString("Invalid CBS Error");
+//			logger.warn("Exception thrown {} ", e);
+//		}
+//		return fetchImageResponse;
+//	}
+
+
+
 	public FetchImageResponseMapper fetch_member_image_call(String idNumberString) {
-		logger.info("fetch member image with id no {} ", idNumberString);
+		logger.info("Fetching member image with ID number: {}", idNumberString);
+
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		FetchImageResponseMapper fetchImageResponse = new FetchImageResponseMapper();
@@ -1114,74 +1198,127 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 		Holder<String> errorMessage = new Holder<>("");
-		Holder<Integer> returnValue = new Holder<>();
+		Holder<Integer> returnValue = new Holder<>(0);
 
-		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+		((BindingProvider) portType).getRequestContext().put(
+				BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
-		logger.info("Attempt for call to CBS for transaction, fetching member image with ID: "+idNumberString);
-		//portType.getMemberImage(idNumber, responseCode, responseMessage, errorMessage, returnValue);
-
-		// Implementation to check for table locking.
 		int count = 1;
 		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
 		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		boolean memberDetailsAlreadySet = false;
+
 		while (count <= retryCount) {
 			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction, fetching member image with ID: "+idNumberString);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
-				if (useXmlTemplates) {
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("idNumber", idNumberString);
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberImage", this.clientId);
-					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for GetMember Image call "+request);
-					String response1 = sharedFunctions.postToCbs("GetMemberImage", request, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from Cbs for GetMemberImage call "+response1);
-					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
-					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
-				}
-				else {
+				logger.info("Attempt #{} to fetch member image for ID: {}", count, idNumberString);
+
+				BigInteger useXmlTemplates = crudTransactionController
+						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+						.getUseXmlTemplate();
+
+				ObjectMapper mapper = new ObjectMapper();
+
+				if (BigInteger.ZERO.equals(useXmlTemplates)) {
+					// === XML Template Mode ===
+					Map<String, String> paramMap = new HashMap<>();
+					paramMap.put("idNumber", idNumberString);
+
+					SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("GetMemberImage", this.clientId);
+					String requestXml = sharedFunctions.xmlRequestFormatter(template.getRequestXml(), paramMap);
+					logger.info("Request to CBS [XML]: {}", requestXml);
+
+					String responseXml = sharedFunctions.postToCbs("GetMemberImage", requestXml, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS [XML]: {}", responseXml);
+
+					responseMessage.value = sharedFunctions.responseFormatter(template, responseXml, "responseMessage");
+					responseCode.value = sharedFunctions.responseFormatter(template, responseXml, "responseCode");
+
+				} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+					// === REST (Bridge) Mode ===
+					SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+					String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+
+					Map<String, String> authParams = mapper.readValue(
+							bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {});
+
+					String sessionId = Httpfunctions.obtainBridgeHandshake(
+							authenticateUrl, authParams.get("cbsUser"), authParams.get("cbsPassword"));
+
+					String processUrl = bridgeConfig.getHostUrl() + "/agency/GetMemberImage";
+					Map<String, String> requestMap = new HashMap<>();
+					requestMap.put("idNumber", idNumberString);
+
+					String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+					logger.info("Response from REST CBS: {}", restResponse);
+
+					JsonNode jsonNode = mapper.readTree(restResponse);
+
+					responseCode.value = jsonNode.path("responseCode").asText();
+					errorMessage.value = jsonNode.path("errorString").asText();
+
+
+				} else {
+					// === Default SOAP ===
 					portType.getMemberImage(idNumber, responseCode, responseMessage, errorMessage, returnValue);
 				}
-				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
+
+				break; // exit retry loop on success
+
+			} catch (SOAPFaultException ex) {
+				logger.warn("SOAPFaultException: {}", ex.getMessage());
+				if (ex.getMessage() != null && ex.getMessage().contains("locked by another user")) {
+					logger.info("Retrying due to locked table (attempt {} of {})", count, retryCount);
 					count++;
 					try {
 						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
+					} catch (InterruptedException ie) {
+						logger.error("Interrupted during retry sleep: {}", ie.getMessage(), ie);
 					}
 				} else {
 					break;
 				}
+			} catch (Exception e) {
+				logger.error("Exception while fetching member image: {}", e.getMessage(), e);
+				break;
 			}
 		}
 
 		try {
-			logger.info("attempting to fetch member image");
-			fetchImageResponse.setResponseCode(responseCode.value);
-			fetchImageResponse.setResponseMessage(responseMessage.value);
-			logger.info("fetch member image response {} ", responseCode.value.trim());
-			logger.info("fetch member image response message {} ", errorMessage.value.trim());
-			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
-				logger.info("Success fetch member image.......");
-				ObjectMapper mapper = new ObjectMapper();
-				fetchImageResponse.setMemberDetails(mapper.readValue(responseMessage.value, MemberDetails.class));
+			logger.info("Processing CBS response for member image fetch...");
+
+			String code = StringUtils.trimToEmpty(responseCode.value);
+			String message = StringUtils.trimToEmpty(responseMessage.value);
+			String error = StringUtils.trimToEmpty(errorMessage.value);
+
+			fetchImageResponse.setResponseCode(code);
+			fetchImageResponse.setResponseMessage(message);
+
+			logger.info("Response Code: {}", code);
+			logger.info("Response Message: {}", message);
+			logger.info("Error Message: {}", error);
+
+			if (ResponseCodes.SUCCESS.getResponseCode().equals(code)
+					|| ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(code)) {
+
+				logger.info("Fetch member image successful.");
+
+				if (!memberDetailsAlreadySet && StringUtils.isNotBlank(message)) {
+					ObjectMapper mapper = new ObjectMapper();
+					MemberDetails memberDetails = mapper.readValue(message, MemberDetails.class);
+					fetchImageResponse.setMemberDetails(memberDetails);
+				}
+
 			} else {
-				logger.info("Error fetch");
-				fetchImageResponse.setErrorString(errorMessage.value);
+				logger.warn("Fetch member image failed.");
+				fetchImageResponse.setErrorString(error);
 			}
+
 		} catch (Exception e) {
+			logger.error("Exception during member image response parsing: {}", e.getMessage(), e);
 			fetchImageResponse.setErrorString("Invalid CBS Error");
-			logger.warn("Exception thrown {} ", e);
 		}
+
 		return fetchImageResponse;
 	}
 

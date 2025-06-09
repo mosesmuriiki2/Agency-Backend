@@ -82,4 +82,14 @@ public class AgencyResponseData {
 
     private String responseCode;
 
+    public String getIdNumber() {
+        return idNumber;
+    }
+
+    public void setIdNumber(String idNumber) {
+        this.idNumber = idNumber;
+    }
+
+    private String idNumber;
+
 }
