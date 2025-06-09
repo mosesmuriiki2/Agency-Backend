@@ -1,8 +1,10 @@
 package com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash;
 
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javax.xml.ws.soap.SOAPFaultException;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 import com.google.gson.Gson;
 import com.sun.xml.ws.fault.ServerSOAPFaultException;
@@ -30,6 +32,7 @@ import com.tl.spotcash.agencybanking.utils.Crypt;
 import com.tl.spotcash.agencybanking.utils.Httpfunctions;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
+import org.apache.commons.lang3.StringUtils;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -472,8 +475,93 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 	return agentResponse;
 }
 
+//	public CbsAccountsResponseMapper spotcash_cbs_accounts_call(String idNumberString) {
+//		logger.info("sp call accounts with id {} ", idNumberString);
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		CbsAccountsResponseMapper cbsresponse = new CbsAccountsResponseMapper();
+//
+//		Holder<String> idNumber = new Holder<>(idNumberString);
+//		Holder<String> responseCode = new Holder<>("");
+//		Holder<String> responseMessage = new Holder<>("");
+//		Holder<String> errorMessage = new Holder<>("");
+//		Holder<Integer> returnValue = new Holder<>();
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//
+//		logger.info("Attempt for call to CBS for transaction of fetching accounts with idNumber: "+idNumberString);
+//		//portType.getMemberAccounts(idNumber, responseCode, responseMessage, errorMessage, returnValue);
+//
+//		//Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching accounts with idNumber: "+idNumberString);
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+//				if (useXmlTemplates) {
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberAccounts", this.clientId);
+//					ObjectMapper mapper = new ObjectMapper();
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("idNumber", idNumberString);
+//
+//					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for GetMemberAccounts call "+request3);
+//					String response3 = sharedFunctions.postToCbs("GetMemberAccounts", request3, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from CBS for GetMemberAccounts call "+response3);
+//					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
+//					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
+//				}
+//				else {
+//					portType.getMemberAccounts(idNumber, responseCode, responseMessage, errorMessage, returnValue);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			logger.info("attempting to fetch accounts");
+//			cbsresponse.setResponseCode(responseCode.value);
+//			logger.info("fetch accounts response {} ", responseCode.value.trim());
+//			logger.info("fetch accounts response message {} ", errorMessage.value.trim());
+//			logger.info("fetch accounts response message {} ", responseMessage.value);
+//			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+//				logger.info("Success fetch");
+//				ObjectMapper mapper = new ObjectMapper();
+//				cbsresponse.setAccounts(mapper.readValue(responseMessage.value, CustomerAccounts.class));
+//			} else {
+//				logger.info("Error fetch");
+//				cbsresponse.setErrorString(errorMessage.value);
+//			}
+//		} catch (Exception e) {
+//			logger.warn("Exception thrown {} ", e);
+//		}
+//		return cbsresponse;
+//	}
+
+
+
 	public CbsAccountsResponseMapper spotcash_cbs_accounts_call(String idNumberString) {
-		logger.info("sp call accounts with id {} ", idNumberString);
+		logger.info("SP call accounts with ID: {}", idNumberString);
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		CbsAccountsResponseMapper cbsresponse = new CbsAccountsResponseMapper();
@@ -487,73 +575,113 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		BindingProvider bindingProvider = (BindingProvider) portType;
 		bindingProvider.getRequestContext().put(
 				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+				host
+		);
 
+		logger.info("Attempting to call CBS to fetch accounts for ID: {}", idNumberString);
 
-		logger.info("Attempt for call to CBS for transaction of fetching accounts with idNumber: "+idNumberString);
-		//portType.getMemberAccounts(idNumber, responseCode, responseMessage, errorMessage, returnValue);
-
-		//Implementation to check for table locking.
 		int count = 1;
 		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
 		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
 		while (count <= retryCount) {
 			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching accounts with idNumber: "+idNumberString);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
-				if (useXmlTemplates) {
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberAccounts", this.clientId);
-					ObjectMapper mapper = new ObjectMapper();
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("idNumber", idNumberString);
+				logger.info("Attempt number {} to CBS for ID: {}", count, idNumberString);
 
-					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for GetMemberAccounts call "+request3);
-					String response3 = sharedFunctions.postToCbs("GetMemberAccounts", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for GetMemberAccounts call "+response3);
-					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
-					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
-				}
-				else {
+				BigInteger useXmlTemplates = crudTransactionController
+						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+						.getUseXmlTemplate();
+
+				ObjectMapper mapper = new ObjectMapper();
+
+				if (BigInteger.ZERO.equals(useXmlTemplates)) {
+					// XML Template Mode
+					SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("GetMemberAccounts", this.clientId);
+					HashMap<String, String> requestMap = new HashMap<>();
+					requestMap.put("idNumber", idNumberString);
+
+
+					String requestXml = sharedFunctions.xmlRequestFormatter(template.getRequestXml(), requestMap);
+					logger.info("Request to CBS [XML]: {}", requestXml);
+
+					String responseXml = sharedFunctions.postToCbs("GetMemberAccounts", requestXml, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS [XML]: {}", responseXml);
+
+					responseMessage.value = sharedFunctions.responseFormatter(template, responseXml, "responseMessage");
+					responseCode.value = sharedFunctions.responseFormatter(template, responseXml, "responseCode");
+
+				} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+					// REST (Bridge) Mode
+					SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+					String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+
+					Map<String, String> paramMap = mapper.readValue(bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {});
+					String sessionId = Httpfunctions.obtainBridgeHandshake(authenticateUrl, paramMap.get("cbsUser"), paramMap.get("cbsPassword"));
+
+					String processUrl = bridgeConfig.getHostUrl() + "/agency/GetMemberAccounts";
+					Map<String, String> requestMap = new HashMap<>();
+					requestMap.put("idNumber", idNumberString);
+
+					String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+					logger.info("Response from REST CBS: {}", restResponse);
+
+					AgencyResponseData responseData = mapper.readValue(restResponse, AgencyResponseData.class);
+					returnValue.value = Integer.valueOf(responseData.getReturnValue());
+					responseMessage.value = mapper.writeValueAsString(responseData.getResponseMessage());
+
+				} else {
+					// Default SOAP mode
 					portType.getMemberAccounts(idNumber, responseCode, responseMessage, errorMessage, returnValue);
 				}
-				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
+
+				break; // exit retry loop if successful
+
+			} catch (SOAPFaultException ex) {
+				logger.warn("SOAPFaultException: {}", ex.getMessage());
+				if (ex.getMessage() != null && ex.getMessage().contains("locked by another user")) {
+					logger.info("Retrying due to locked table (attempt {} of {})", count, retryCount);
 					count++;
 					try {
 						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
+					} catch (InterruptedException ie) {
+						logger.error("Sleep interrupted: {}", ie.getMessage(), ie);
 					}
 				} else {
 					break;
 				}
+			} catch (Exception ex) {
+				logger.error("Unexpected exception during CBS call: {}", ex.getMessage(), ex);
+				break;
 			}
 		}
 
+		// Parse response
 		try {
-			logger.info("attempting to fetch accounts");
-			cbsresponse.setResponseCode(responseCode.value);
-			logger.info("fetch accounts response {} ", responseCode.value.trim());
-			logger.info("fetch accounts response message {} ", errorMessage.value.trim());
-			logger.info("fetch accounts response message {} ", responseMessage.value);
-			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
-				logger.info("Success fetch");
+			logger.info("Processing CBS response");
+			String code = StringUtils.trimToEmpty(responseCode.value);
+			String message = StringUtils.trimToEmpty(responseMessage.value);
+			String error = StringUtils.trimToEmpty(errorMessage.value);
+
+			cbsresponse.setResponseCode(code);
+			logger.info("CBS Response Code: {}", code);
+			logger.info("CBS Error Message: {}", error);
+			logger.info("CBS Response Message: {}", message);
+
+			if (ResponseCodes.SUCCESS.getResponseCode().equals(code) || ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(code)) {
+				logger.info("Fetch accounts success");
 				ObjectMapper mapper = new ObjectMapper();
-				cbsresponse.setAccounts(mapper.readValue(responseMessage.value, CustomerAccounts.class));
+				cbsresponse.setAccounts(mapper.readValue(message, CustomerAccounts.class));
 			} else {
-				logger.info("Error fetch");
-				cbsresponse.setErrorString(errorMessage.value);
+				logger.warn("Fetch accounts failed with error: {}", error);
+				cbsresponse.setErrorString(error);
 			}
 		} catch (Exception e) {
-			logger.warn("Exception thrown {} ", e);
+			logger.error("Exception while parsing CBS response: {}", e.getMessage(), e);
 		}
+
 		return cbsresponse;
 	}
+
 
 	public NewMember spotcash_cbs_new_registration_call(HashMap<String, String> requestMap) {
 		String memRegReqNewBioData = requestMap.getOrDefault("memRegReqNewBioData", "0");
@@ -738,8 +866,103 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		return cbsresponse;
 	}
 
+//	public ValidateAccountResponseMapper spotcash_validate_accounts_call(String accountNumberString) {
+//		logger.info("validate account with no {} ", accountNumberString);
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		ValidateAccountResponseMapper validateResponse = new ValidateAccountResponseMapper();
+//
+//		Holder<String> accountNumber = new Holder<>(accountNumberString);
+//		Holder<String> responseCode = new Holder<>("");
+//		Holder<String> responseMessage = new Holder<>("");
+//		Holder<String> errorMessage = new Holder<>("");
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//		logger.info("Attempt for call to CBS for transaction validating accounts with account number"+accountNumberString);
+//		//portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+//
+//		// Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
+//
+//				ObjectMapper mapper = new ObjectMapper();
+//				logger.info("Attempt number " + count + " for call to CBS for transaction validating accounts with account number"+accountNumberString);
+//
+//				if (useXmlTemplates) {
+//
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("account_number", accountNumberString);
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
+//					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for Validate Account details call "+request3);
+//					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
+//					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
+//					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
+//				}
+//				else {
+//					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			logger.info("attempting to verify account");
+//			logger.info("response code ::: "+responseCode.value);
+//			validateResponse.setResponseCode(responseCode.value);
+//			validateResponse.setResponseMessage(responseMessage.value);
+//			logger.info("verify account response {} ", responseCode.value.trim());
+//			logger.info("verify account response message {} ", errorMessage.value.trim());
+//			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+//				logger.info("Success verify account");
+//				//todo.. cbs not conforming. response codes and the response messages
+//				ObjectMapper mapper = new ObjectMapper();
+//				mapper.configure(JsonParser.Feature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER, true);
+//				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
+//			} else {
+//				logger.info("Error fetch");
+//				validateResponse.setErrorString(errorMessage.value);
+//			}
+//		} catch (Exception e) {
+//			logger.warn("Exception thrown {} ", e);
+//		}
+//		return validateResponse;
+//	}
+
+
+
+
+
+
+
+
 	public ValidateAccountResponseMapper spotcash_validate_accounts_call(String accountNumberString) {
-		logger.info("validate account with no {} ", accountNumberString);
+		logger.info("Validating account with number: {}", accountNumberString);
+
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		ValidateAccountResponseMapper validateResponse = new ValidateAccountResponseMapper();
@@ -749,77 +972,137 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		Holder<String> responseMessage = new Holder<>("");
 		Holder<String> errorMessage = new Holder<>("");
 
-		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+		((BindingProvider) portType).getRequestContext().put(
+				BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
-		logger.info("Attempt for call to CBS for transaction validating accounts with account number"+accountNumberString);
-		//portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
-
-		// Implementation to check for table locking.
 		int count = 1;
 		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
 		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		boolean accountDetailsAlreadySet = false;
+
 		while (count <= retryCount) {
 			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction validating accounts with account number"+accountNumberString);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
-				if (useXmlTemplates) {
-					ObjectMapper mapper = new ObjectMapper();
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("account_number", accountNumberString);
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
-					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for Validate Account details call "+request3);
-					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
-					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
-					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
-				}
-				else {
+				logger.info("Attempt #{} to validate account number: {}", count, accountNumberString);
+
+				BigInteger useXmlTemplates = crudTransactionController
+						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+						.getUseXmlTemplate();
+
+				ObjectMapper mapper = new ObjectMapper();
+
+				if (BigInteger.ZERO.equals(useXmlTemplates)) {
+					// === XML Template Mode ===
+					HashMap<String, String> paramMap = new HashMap<>();
+					paramMap.put("account_number", accountNumberString);
+
+					SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("ValidateAccountDetails", this.clientId);
+					String requestXml = sharedFunctions.xmlRequestFormatter(template.getRequestXml(), paramMap);
+					logger.info("Request to CBS [XML]: {}", requestXml);
+
+					String responseXml = sharedFunctions.postToCbs("ValidateAccountDetails", requestXml, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS [XML]: {}", responseXml);
+
+					responseMessage.value = sharedFunctions.responseFormatter(template, responseXml, "responseMessage");
+					responseCode.value = sharedFunctions.responseFormatter(template, responseXml, "responseCode");
+
+				} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+					// === REST (Bridge) Mode ===
+					SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+					String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+
+					Map<String, String> authParams = new ObjectMapper().readValue(
+							bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {}
+					);
+
+					String sessionId = Httpfunctions.obtainBridgeHandshake(
+							authenticateUrl, authParams.get("cbsUser"), authParams.get("cbsPassword"));
+
+					String processUrl = bridgeConfig.getHostUrl() + "/agency/ValidateAccountDetails";
+					Map<String, String> requestMap = new HashMap<>();
+					requestMap.put("account_number", accountNumberString);
+
+					String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+					logger.info("Response from REST CBS: {}", restResponse);
+
+					JsonNode jsonNode = mapper.readTree(restResponse);
+
+					responseCode.value = jsonNode.path("responseCode").asText();
+					errorMessage.value = jsonNode.path("errorString").asText();
+
+					JsonNode accountsNode = jsonNode.path("accounts");
+					if (!accountsNode.isMissingNode()) {
+						AccountDetails accountDetails = mapper.treeToValue(accountsNode, AccountDetails.class);
+						validateResponse.setAccountDetails(accountDetails);
+						accountDetailsAlreadySet = true;
+					}
+
+				} else {
+					// === Default SOAP ===
 					portType.validateAccountDetails(accountNumber, responseCode, responseMessage, errorMessage);
 				}
-				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
+
+				break; // exit loop on success
+
+			} catch (SOAPFaultException ex) {
+				logger.warn("SOAPFaultException: {}", ex.getMessage());
+				if (ex.getMessage() != null && ex.getMessage().contains("locked by another user")) {
+					logger.info("Retrying due to locked table (attempt {} of {})", count, retryCount);
 					count++;
 					try {
 						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
+					} catch (InterruptedException ie) {
+						logger.error("Interrupted during sleep: {}", ie.getMessage(), ie);
 					}
 				} else {
 					break;
 				}
+			} catch (Exception e) {
+				logger.error("Exception during account validation: {}", e.getMessage(), e);
+				break;
 			}
 		}
 
 		try {
-			logger.info("attempting to verify account");
-			logger.info("response code ::: "+responseCode.value);
-			validateResponse.setResponseCode(responseCode.value);
-			validateResponse.setResponseMessage(responseMessage.value);
-			logger.info("verify account response {} ", responseCode.value.trim());
-			logger.info("verify account response message {} ", errorMessage.value.trim());
-			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
-				logger.info("Success verify account");
-				//todo.. cbs not conforming. response codes and the response messages
-				ObjectMapper mapper = new ObjectMapper();
-				mapper.configure(JsonParser.Feature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER, true);
-				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
+			logger.info("Processing response for account validation");
+
+			String code = StringUtils.trimToEmpty(responseCode.value);
+			String message = StringUtils.trimToEmpty(responseMessage.value);
+			String error = StringUtils.trimToEmpty(errorMessage.value);
+
+			validateResponse.setResponseCode(code);
+			validateResponse.setResponseMessage(message);
+
+			logger.info("Validation response code: {}", code);
+			logger.info("Validation response message: {}", message);
+			logger.info("Validation error message: {}", error);
+
+			if (ResponseCodes.SUCCESS.getResponseCode().equals(code)
+					|| ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(code)) {
+
+				logger.info("Account validation successful");
+
+				// Only parse message if not already set from REST
+				if (!accountDetailsAlreadySet && StringUtils.isNotBlank(message)) {
+					ObjectMapper mapper = new ObjectMapper();
+					mapper.configure(JsonParser.Feature.ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER, true);
+					validateResponse.setAccountDetails(mapper.readValue(message, AccountDetails.class));
+				}
+
 			} else {
-				logger.info("Error fetch");
-				validateResponse.setErrorString(errorMessage.value);
+				logger.warn("Account validation failed");
+				validateResponse.setErrorString(error);
 			}
+
 		} catch (Exception e) {
-			logger.warn("Exception thrown {} ", e);
+			logger.error("Exception while processing CBS response: {}", e.getMessage(), e);
 		}
+
 		return validateResponse;
 	}
+
+
+
 
 	public FetchImageResponseMapper fetch_member_image_call(String idNumberString) {
 		logger.info("fetch member image with id no {} ", idNumberString);
@@ -982,113 +1265,424 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		return cbsResponse;
 	}
 
-	public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(String phoneNumber,
-																		String startDate, String endDate,
-																		String startTime, String endTime) {
-		AgencyBanking service = new AgencyBanking();
-		AgencyBankingPort portType = service.getAgencyBankingPort();
-		CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
+//	public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(String phoneNumber,
+//																		String startDate, String endDate,
+//																		String startTime, String endTime) {
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
+//
+//		Holder<String> agentPhoneNoHolder = new Holder<>(phoneNumber);
+//		Holder<String> start_dateHolder = new Holder<>(startDate);
+//		Holder<String> end_dateHolder = new Holder<>(endDate);
+//		Holder<String> start_timeHolder = new Holder<>(startTime);
+//		Holder<String> end_timeHolder = new Holder<>(endTime);
+//		Holder<String> transactionDataHolder = new Holder<>("");
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//		logger.info("Attempt for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
+////		portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
+////				start_timeHolder, end_timeHolder, transactionDataHolder);
+//
+//		// Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//				logger.info("Attempt number " + count + " for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
+//				if (useXmlTemplates) {
+//					ObjectMapper mapper = new ObjectMapper();
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("agentPhoneNumber", phoneNumber);
+//					hashMap.put("startDate", startDate);
+//					hashMap.put("endDate", endDate);
+//					hashMap.put("startTime", startTime);
+//					hashMap.put("endTime", endTime);
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetTransactions", this.clientId);
+//					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for GetTransactions call "+request);
+//					String response1 = sharedFunctions.postToCbs("GetTransactions", request, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from Cbs for GetTransactions Call "+response1);
+//					transactionDataHolder.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "transactionsData");
+//				}
+//				else {
+//					portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
+//							start_timeHolder, end_timeHolder, transactionDataHolder);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			if (transactionDataHolder.value.trim().length() > 0) {
+//				logger.info("Transactions Success fetch");
+//				ObjectMapper mapper = new ObjectMapper();
+//				String jsonResponse = (transactionDataHolder.value).replace("\\", "").replace("?","").replace("},]","}]");
+//				JSONObject jsonObject = new JSONObject(jsonResponse);
+//				TransactionsReport transactionsReport = new TransactionsReport();
+//				List<Transaction> transactions  = new ArrayList<Transaction>();
+//				JSONArray transList = (JSONArray) jsonObject.get("Transactions");
+//				for(int i = 0; i < transList.length(); i ++){
+//					JSONObject jObject = (JSONObject) transList.get(i);
+//					Transaction trans  = new Transaction();
+//					trans.setCustomerPhoneNo(jObject.get("customerPhoneNo").toString());
+//					trans.setAmount(jObject.get("amount").toString());
+//					trans.setDescription(jObject.get("description").toString());
+//					trans.setPostingDate(jObject.get("postingDate").toString());
+//					trans.setTransactionID(jObject.get("transactionID").toString());
+//					trans.setCustomerNo(jObject.get("customerNo").toString());
+//					trans.setCustomerName(jObject.get("customerName").toString());
+//					trans.setPostingTime(jObject.get("postingTime").toString());
+//					transactions.add(trans);
+//				}
+//				transactionsReport.setTransactions(transactions);
+//				cbsresponse.setTransactions(transactionsReport);
+//				cbsresponse.setErrorString("no error");
+//				cbsresponse.setResponseCode("000");
+//			} else {
+//				logger.info("Null Transactions fetch");
+//				ObjectMapper mapper = new ObjectMapper();
+//				cbsresponse.setResponseCode("xxx");
+//				cbsresponse.setErrorString("No Results Found");
+//				cbsresponse.setTransactions(null);
+//			}
+//		} catch (Exception e) {
+//			logger.warn("Exception thrown {} ", e);
+//			cbsresponse.setErrorString(e.getMessage());
+//		}
+//		return cbsresponse;
+//	}
 
-		Holder<String> agentPhoneNoHolder = new Holder<>(phoneNumber);
-		Holder<String> start_dateHolder = new Holder<>(startDate);
-		Holder<String> end_dateHolder = new Holder<>(endDate);
-		Holder<String> start_timeHolder = new Holder<>(startTime);
-		Holder<String> end_timeHolder = new Holder<>(endTime);
-		Holder<String> transactionDataHolder = new Holder<>("");
 
-		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
 
-		logger.info("Attempt for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
-//		portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
-//				start_timeHolder, end_timeHolder, transactionDataHolder);
 
-		// Implementation to check for table locking.
-		int count = 1;
-		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
-		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
-		while (count <= retryCount) {
-			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
-				if (useXmlTemplates) {
-					ObjectMapper mapper = new ObjectMapper();
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("agentPhoneNumber", phoneNumber);
-					hashMap.put("startDate", startDate);
-					hashMap.put("endDate", endDate);
-					hashMap.put("startTime", startTime);
-					hashMap.put("endTime", endTime);
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetTransactions", this.clientId);
-					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for GetTransactions call "+request);
-					String response1 = sharedFunctions.postToCbs("GetTransactions", request, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from Cbs for GetTransactions Call "+response1);
-					transactionDataHolder.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "transactionsData");
-				}
-				else {
-					portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
-							start_timeHolder, end_timeHolder, transactionDataHolder);
-				}
-				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
-					count++;
-					try {
-						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
-					}
-				} else {
-					break;
-				}
-			}
-		}
 
+//public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(String phoneNumber,
+//																	String startDate, String endDate,
+//																	String startTime, String endTime) {
+//	AgencyBanking service = new AgencyBanking();
+//	AgencyBankingPort portType = service.getAgencyBankingPort();
+//	CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
+//
+//	Holder<String> agentPhoneNoHolder = new Holder<>(phoneNumber);
+//	Holder<String> start_dateHolder = new Holder<>(startDate);
+//	Holder<String> end_dateHolder = new Holder<>(endDate);
+//	Holder<String> start_timeHolder = new Holder<>(startTime);
+//	Holder<String> end_timeHolder = new Holder<>(endTime);
+//	Holder<String> transactionDataHolder = new Holder<>("");
+//
+//	BindingProvider bindingProvider = (BindingProvider) portType;
+//	bindingProvider.getRequestContext().put(
+//			BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//			host);
+//
+//	logger.info("Attempt for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
+////		portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
+////				start_timeHolder, end_timeHolder, transactionDataHolder);
+//
+//	// Implementation to check for table locking.
+//	int count = 1;
+//	int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//	long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//	Holder<String> responseCode = new Holder<>("");
+//	Holder<String> responseMessage = new Holder<>("");
+//	Holder<String> errorMessage = new Holder<>("");
+//
+//	while (count <= retryCount) {
+//		try {
+//			logger.info("Attempt number " + count + " for call to CBS for transaction of getting all agent transaction with PhoneNumber: "+phoneNumber);
+//			BigInteger useXmlTemplates = crudTransactionController
+//					.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+//					.getUseXmlTemplate();
+//			if (BigInteger.ZERO.equals(useXmlTemplates)) {
+//				ObjectMapper mapper = new ObjectMapper();
+//				HashMap<String, String> hashMap = new HashMap<>();
+//				hashMap.put("agentPhoneNumber", phoneNumber);
+//				hashMap.put("startDate", startDate);
+//				hashMap.put("endDate", endDate);
+//				hashMap.put("startTime", startTime);
+//				hashMap.put("endTime", endTime);
+//				SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetTransactions", this.clientId);
+//				String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//				logger.info("Request to CBS for GetTransactions call "+request);
+//				String response1 = sharedFunctions.postToCbs("GetTransactions", request, this.cbsUrl, this.userName, this.password);
+//				logger.info("Response from Cbs for GetTransactions Call "+response1);
+//				transactionDataHolder.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "transactionsData");
+//			} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+//				// === REST (Bridge) Mode ===
+//				SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+//				String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+//
+//				Map<String, String> authParams = new ObjectMapper().readValue(
+//						bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {}
+//				);
+//
+//				String sessionId = Httpfunctions.obtainBridgeHandshake(authenticateUrl,
+//						authParams.get("cbsUser"), authParams.get("cbsPassword"));
+//
+//				String processUrl = bridgeConfig.getHostUrl() + "/agency/GetTransactions";
+//				Map<String, String> requestMap = new HashMap<>();
+//				requestMap.put("agentPhoneNumber", phoneNumber);
+//				requestMap.put("startDate", startDate);
+//				requestMap.put("endDate", endDate);
+//				requestMap.put("startTime", startTime);
+//				requestMap.put("endTime", endTime);
+//
+//				String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+//				logger.info("Response from REST CBS: {}", restResponse);
+//
+//				AgencyResponseData responseData = new ObjectMapper().readValue(restResponse, AgencyResponseData.class);
+//				responseCode.value = String.valueOf(responseData.getReturnValue());
+//				responseMessage.value = new ObjectMapper().writeValueAsString(responseData.getResponseMessage());
+//
+//			}
+//			else {
+//				portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
+//						start_timeHolder, end_timeHolder, transactionDataHolder);
+//			}
+//			break;
+//		} catch (SOAPFaultException serverSOAPFaultException) {
+//			logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//			if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//				logger.info("Count is at " + count);
+//				count++;
+//				try {
+//					Thread.sleep(sleepTime);
+//				} catch (InterruptedException e) {
+//					e.printStackTrace();
+//					logger.error("Exception Message -- " + e.getMessage());
+//				}
+//			} else {
+//				break;
+//			}
+//		}
+//	}
+//
+//	try {
+//		if (transactionDataHolder.value.trim().length() > 0) {
+//			logger.info("Transactions Success fetch");
+//			ObjectMapper mapper = new ObjectMapper();
+//			String jsonResponse = (transactionDataHolder.value).replace("\\", "").replace("?","").replace("},]","}]");
+//			JSONObject jsonObject = new JSONObject(jsonResponse);
+//			TransactionsReport transactionsReport = new TransactionsReport();
+//			List<Transaction> transactions  = new ArrayList<Transaction>();
+//			JSONArray transList = (JSONArray) jsonObject.get("Transactions");
+//			for(int i = 0; i < transList.length(); i ++){
+//				JSONObject jObject = (JSONObject) transList.get(i);
+//				Transaction trans  = new Transaction();
+//				trans.setCustomerPhoneNo(jObject.get("customerPhoneNo").toString());
+//				trans.setAmount(jObject.get("amount").toString());
+//				trans.setDescription(jObject.get("description").toString());
+//				trans.setPostingDate(jObject.get("postingDate").toString());
+//				trans.setTransactionID(jObject.get("transactionID").toString());
+//				trans.setCustomerNo(jObject.get("customerNo").toString());
+//				trans.setCustomerName(jObject.get("customerName").toString());
+//				trans.setPostingTime(jObject.get("postingTime").toString());
+//				transactions.add(trans);
+//			}
+//			transactionsReport.setTransactions(transactions);
+//			cbsresponse.setTransactions(transactionsReport);
+//			cbsresponse.setErrorString("no error");
+//			cbsresponse.setResponseCode("000");
+//		} else {
+//			logger.info("Null Transactions fetch");
+//			ObjectMapper mapper = new ObjectMapper();
+//			cbsresponse.setResponseCode("xxx");
+//			cbsresponse.setErrorString("No Results Found");
+//			cbsresponse.setTransactions(null);
+//		}
+//	} catch (Exception e) {
+//		logger.warn("Exception thrown {} ", e);
+//		cbsresponse.setErrorString(e.getMessage());
+//	}
+//	return cbsresponse;
+//}
+//
+
+
+
+
+public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
+		String phoneNumber, String startDate, String endDate,
+		String startTime, String endTime) {
+
+	AgencyBanking service = new AgencyBanking();
+	AgencyBankingPort portType = service.getAgencyBankingPort();
+	CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
+
+	Holder<String> agentPhoneNoHolder = new Holder<>(phoneNumber);
+	Holder<String> start_dateHolder = new Holder<>(startDate);
+	Holder<String> end_dateHolder = new Holder<>(endDate);
+	Holder<String> start_timeHolder = new Holder<>(startTime);
+	Holder<String> end_timeHolder = new Holder<>(endTime);
+	Holder<String> transactionDataHolder = new Holder<>("");
+
+	Holder<String> responseCode = new Holder<>("");
+	Holder<String> responseMessage = new Holder<>("");
+	Holder<String> errorMessage = new Holder<>("");
+
+	((BindingProvider) portType).getRequestContext().put(
+			BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+	logger.info("Initiating CBS transaction fetch for agent: {}", phoneNumber);
+
+	int count = 1;
+	int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+	long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+	while (count <= retryCount) {
 		try {
-			if (transactionDataHolder.value.trim().length() > 0) {
-				logger.info("Transactions Success fetch");
-				ObjectMapper mapper = new ObjectMapper();
-				String jsonResponse = (transactionDataHolder.value).replace("\\", "").replace("?","").replace("},]","}]");
-				JSONObject jsonObject = new JSONObject(jsonResponse);
-				TransactionsReport transactionsReport = new TransactionsReport();
-				List<Transaction> transactions  = new ArrayList<Transaction>();
-				JSONArray transList = (JSONArray) jsonObject.get("Transactions");
-				for(int i = 0; i < transList.length(); i ++){
-					JSONObject jObject = (JSONObject) transList.get(i);
-					Transaction trans  = new Transaction();
-					trans.setCustomerPhoneNo(jObject.get("customerPhoneNo").toString());
-					trans.setAmount(jObject.get("amount").toString());
-					trans.setDescription(jObject.get("description").toString());
-					trans.setPostingDate(jObject.get("postingDate").toString());
-					trans.setTransactionID(jObject.get("transactionID").toString());
-					trans.setCustomerNo(jObject.get("customerNo").toString());
-					trans.setCustomerName(jObject.get("customerName").toString());
-					trans.setPostingTime(jObject.get("postingTime").toString());
+			logger.info("Attempt #{} to CBS for agent transactions with phone: {}", count, phoneNumber);
+
+			BigInteger useXmlTemplates = crudTransactionController
+					.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+					.getUseXmlTemplate();
+
+			ObjectMapper mapper = new ObjectMapper();
+
+			if (BigInteger.ZERO.equals(useXmlTemplates)) {
+				// === XML TEMPLATE MODE ===
+				HashMap<String, String> paramMap = new HashMap<>();
+				paramMap.put("agentPhoneNumber", phoneNumber);
+				paramMap.put("startDate", startDate);
+				paramMap.put("endDate", endDate);
+				paramMap.put("startTime", startTime);
+				paramMap.put("endTime", endTime);
+
+				SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("GetTransactions", this.clientId);
+				String requestXml = sharedFunctions.xmlRequestFormatter(template.getRequestXml(), paramMap);
+				logger.info("CBS XML Request: {}", requestXml);
+
+				String responseXml = sharedFunctions.postToCbs("GetTransactions", requestXml, this.cbsUrl, this.userName, this.password);
+				logger.info("CBS XML Response: {}", responseXml);
+
+				transactionDataHolder.value = sharedFunctions.responseFormatter(template, responseXml, "transactionsData");
+
+			} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+				// === REST (BRIDGE) MODE ===
+				SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+				String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+
+				Map<String, String> authParams = new ObjectMapper().readValue(
+						bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {});
+
+				String sessionId = Httpfunctions.obtainBridgeHandshake(
+						authenticateUrl, authParams.get("cbsUser"), authParams.get("cbsPassword"));
+
+				String processUrl = bridgeConfig.getHostUrl() + "/agency/GetTransactions";
+				Map<String, String> requestMap = new HashMap<>();
+				requestMap.put("agentPhoneNumber", phoneNumber);
+				requestMap.put("startDate", startDate);
+				requestMap.put("endDate", endDate);
+				requestMap.put("startTime", startTime);
+				requestMap.put("endTime", endTime);
+
+				String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+				logger.info("CBS REST Response: {}", restResponse);
+
+				AgencyResponseData responseData = new ObjectMapper().readValue(restResponse, AgencyResponseData.class);
+				responseCode.value = String.valueOf(responseData.getReturnValue());
+				responseMessage.value = new ObjectMapper().writeValueAsString(responseData.getResponseMessage());
+				transactionDataHolder.value = responseMessage.value; // use response body for transaction parsing
+
+			} else {
+				// === DEFAULT SOAP MODE ===
+				portType.getTransactions(agentPhoneNoHolder, start_dateHolder, end_dateHolder,
+						start_timeHolder, end_timeHolder, transactionDataHolder);
+			}
+
+			break;
+
+		} catch (SOAPFaultException ex) {
+			logger.warn("SOAPFaultException: {}", ex.getMessage());
+			if (ex.getMessage() != null && ex.getMessage().contains("locked by another user")) {
+				logger.info("Retrying (attempt {} of {})", count, retryCount);
+				count++;
+				try {
+					Thread.sleep(sleepTime);
+				} catch (InterruptedException ie) {
+					logger.error("Sleep interrupted: {}", ie.getMessage(), ie);
+				}
+			} else {
+				break;
+			}
+		} catch (Exception ex) {
+			logger.error("Exception fetching transactions: {}", ex.getMessage(), ex);
+			break;
+		}
+	}
+
+	// Parse CBS transaction data
+	try {
+		String rawData = StringUtils.trimToEmpty(transactionDataHolder.value);
+		if (!rawData.isEmpty()) {
+			logger.info("Parsing transaction data");
+
+			String cleanedJson = rawData.replace("\\", "")
+					.replace("?", "")
+					.replace("},]", "}]");
+
+			JSONObject jsonObject = new JSONObject(cleanedJson);
+			JSONArray transList = jsonObject.optJSONArray("Transactions");
+
+			List<Transaction> transactions = new ArrayList<>();
+			if (transList != null) {
+				for (int i = 0; i < transList.length(); i++) {
+					JSONObject jObject = transList.getJSONObject(i);
+					Transaction trans = new Transaction();
+					trans.setCustomerPhoneNo(jObject.optString("customerPhoneNo"));
+					trans.setAmount(jObject.optString("amount"));
+					trans.setDescription(jObject.optString("description"));
+					trans.setPostingDate(jObject.optString("postingDate"));
+					trans.setTransactionID(jObject.optString("transactionID"));
+					trans.setCustomerNo(jObject.optString("customerNo"));
+					trans.setCustomerName(jObject.optString("customerName"));
+					trans.setPostingTime(jObject.optString("postingTime"));
 					transactions.add(trans);
 				}
-				transactionsReport.setTransactions(transactions);
-				cbsresponse.setTransactions(transactionsReport);
-				cbsresponse.setErrorString("no error");
-				cbsresponse.setResponseCode("000");
-			} else {
-				logger.info("Null Transactions fetch");
-				ObjectMapper mapper = new ObjectMapper();
-				cbsresponse.setResponseCode("xxx");
-				cbsresponse.setErrorString("No Results Found");
-				cbsresponse.setTransactions(null);
 			}
-		} catch (Exception e) {
-			logger.warn("Exception thrown {} ", e);
-			cbsresponse.setErrorString(e.getMessage());
+
+			TransactionsReport report = new TransactionsReport();
+			report.setTransactions(transactions);
+			cbsresponse.setTransactions(report);
+			cbsresponse.setErrorString("no error");
+			cbsresponse.setResponseCode("000");
+
+		} else {
+			logger.warn("No transaction data returned");
+			cbsresponse.setResponseCode("xxx");
+			cbsresponse.setErrorString("No Results Found");
+			cbsresponse.setTransactions(null);
 		}
-		return cbsresponse;
+
+	} catch (Exception e) {
+		logger.error("Exception while parsing transaction data: {}", e.getMessage(), e);
+		cbsresponse.setErrorString(e.getMessage());
 	}
+
+	return cbsresponse;
+}
+
 
 	public CbsNonMemberAccountsResponseMapper spotcash_cbs_nmaccounts_call(String clientIDString) {
 		logger.info("sp call non member accounts with clientId {}", clientIDString);
@@ -1148,109 +1742,246 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 		return response;
 	}
 
+//	public ReversalResponseMapper reverse_cbs_transaction(SpTransTempTable trx, SpTransTempTable originalTransaction) {
+//		String trxId = originalTransaction.getTrxId();
+//		logger.info("reverse transaction trx id: "+ trxId);
+//		Holder<String> requestID = new Holder<>();
+//		AgencyBanking service = new AgencyBanking();
+//		AgencyBankingPort portType = service.getAgencyBankingPort();
+//		ReversalResponseMapper cbsresponse = new ReversalResponseMapper();
+//		Holder<String> accountNumber = new Holder<>();
+//		Holder<String> agentPhoneNo = new Holder<>();
+//		if (trx.getCbsDocNo() != null){
+//			requestID = new Holder<>(trx.getCbsDocNo());
+//		}else {
+//			requestID = new Holder<>(trx.getTrxId());
+//		}
+//		Holder<String> refNo = new Holder<>(trxId);
+//		Holder<String> phoneNo = new Holder<>(originalTransaction.getMsisdn());
+//		Holder<String> transactionType = new Holder<>(originalTransaction.getServiceId().toString());
+//		if (trx.getAgentPhoneNumber() != null) {
+//		agentPhoneNo =new Holder<>(trx.getAgentPhoneNumber());
+//		}else {
+//			agentPhoneNo = new Holder<>("0");
+//		}
+//		if (trx.getAccountNumber() != null){
+//			accountNumber =  new Holder<>(trx.getAccountNumber());
+//		}else {
+//			accountNumber = new Holder<>("0");
+//		}
+//
+//
+//		Holder<String> responseCode = new Holder<>("");
+//		Holder<String> responseMessage = new Holder<>("");
+//
+//		BindingProvider bindingProvider = (BindingProvider) portType;
+//		bindingProvider.getRequestContext().put(
+//				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+//				host);
+//
+//		logger.info("Attempt for call to CBS for transaction: "+trxId);
+//		//portType.processReversal(requestID, refNo, phoneNo, transactionType, accountNumber, responseCode, responseMessage, agentPhoneNo);
+//
+//
+//		// Implementation to check for table locking.
+//		int count = 1;
+//		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+//		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+//		while (count <= retryCount) {
+//			try {
+//				logger.info("Attempt number " + count + " for call to CBS for transaction: "+trxId);
+//				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
+//				if (useXmlTemplates) {
+//					HashMap<String, String> hashMap = new HashMap<>();
+//					hashMap.put("transactionId", trx.getTrxId());
+//					hashMap.put("msisdn", originalTransaction.getMsisdn());
+//					hashMap.put("reference", originalTransaction.getTrxId());
+//					hashMap.put("serviceId", originalTransaction.getServiceId().toString());
+//					hashMap.put("account_number", trx.getAccountNumber());
+//					hashMap.put("agentPhoneNumber", trx.getAgentPhoneNumber());
+//
+//					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ProcessReversal", this.clientId);
+//					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+//					logger.info("Request to CBS for Process Reversal call "+request);
+//					String response1 = sharedFunctions.postToCbs("ProcessReversal", request, this.cbsUrl, this.userName, this.password);
+//					logger.info("Response from CBS for Process Reversal "+response1);
+//					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
+//					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+//				}
+//				else {
+//					portType.processReversal(requestID, refNo, phoneNo, transactionType, accountNumber, responseCode, responseMessage, agentPhoneNo);
+//				}
+//				break;
+//			} catch (SOAPFaultException serverSOAPFaultException) {
+//				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
+//				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
+//					logger.info("Count is at " + count);
+//					count++;
+//					try {
+//						Thread.sleep(sleepTime);
+//					} catch (InterruptedException e) {
+//						e.printStackTrace();
+//						logger.error("Exception Message -- " + e.getMessage());
+//					}
+//				} else {
+//					break;
+//				}
+//			}
+//		}
+//
+//		try {
+//			logger.info("attempting to reverse transaction");
+//			cbsresponse.setResponseCode(responseCode.value);
+//			cbsresponse.setTransactionId(requestID.value);
+//			logger.info("reverse transaction response {} ", responseCode.value.trim());
+//			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+//				logger.info("Success reverse transaction");
+//			} else {
+//				logger.info("reverse transaction error response message {} ", responseMessage.value.trim());
+//				cbsresponse.setResponseMessage(responseMessage.value);
+//			}
+//		} catch (Exception e) {
+//			logger.warn("Exception thrown {} ", e);
+//		}
+//		return cbsresponse;
+//	}
+
+
+
 	public ReversalResponseMapper reverse_cbs_transaction(SpTransTempTable trx, SpTransTempTable originalTransaction) {
 		String trxId = originalTransaction.getTrxId();
-		logger.info("reverse transaction trx id: "+ trxId);
-		Holder<String> requestID = new Holder<>();
+		logger.info("Initiating reversal for transaction ID: {}", trxId);
+
 		AgencyBanking service = new AgencyBanking();
 		AgencyBankingPort portType = service.getAgencyBankingPort();
 		ReversalResponseMapper cbsresponse = new ReversalResponseMapper();
-		Holder<String> accountNumber = new Holder<>();
-		Holder<String> agentPhoneNo = new Holder<>();
-		if (trx.getCbsDocNo() != null){
-			requestID = new Holder<>(trx.getCbsDocNo());
-		}else {
-			requestID = new Holder<>(trx.getTrxId());
-		}
+
+		// Safely initialize holders
+		Holder<String> requestID = new Holder<>(StringUtils.defaultIfBlank(trx.getCbsDocNo(), trx.getTrxId()));
 		Holder<String> refNo = new Holder<>(trxId);
 		Holder<String> phoneNo = new Holder<>(originalTransaction.getMsisdn());
 		Holder<String> transactionType = new Holder<>(originalTransaction.getServiceId().toString());
-		if (trx.getAgentPhoneNumber() != null) {
-		agentPhoneNo =new Holder<>(trx.getAgentPhoneNumber());
-		}else {
-			agentPhoneNo = new Holder<>("0");
-		}
-		if (trx.getAccountNumber() != null){
-			accountNumber =  new Holder<>(trx.getAccountNumber());
-		}else {
-			accountNumber = new Holder<>("0");
-		}
-
+		Holder<String> accountNumber = new Holder<>(StringUtils.defaultIfBlank(trx.getAccountNumber(), "0"));
+		Holder<String> agentPhoneNo = new Holder<>(StringUtils.defaultIfBlank(trx.getAgentPhoneNumber(), "0"));
 
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
-		BindingProvider bindingProvider = (BindingProvider) portType;
-		bindingProvider.getRequestContext().put(
-				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-				host);
+		((BindingProvider) portType).getRequestContext().put(
+				BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
 
-		logger.info("Attempt for call to CBS for transaction: "+trxId);
-		//portType.processReversal(requestID, refNo, phoneNo, transactionType, accountNumber, responseCode, responseMessage, agentPhoneNo);
-
-
-		// Implementation to check for table locking.
 		int count = 1;
 		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
 		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
 		while (count <= retryCount) {
 			try {
-				logger.info("Attempt number " + count + " for call to CBS for transaction: "+trxId);
-				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE)==0?true:false;
-				if (useXmlTemplates) {
-					HashMap<String, String> hashMap = new HashMap<>();
-					hashMap.put("transactionId", trx.getTrxId());
-					hashMap.put("msisdn", originalTransaction.getMsisdn());
-					hashMap.put("reference", originalTransaction.getTrxId());
-					hashMap.put("serviceId", originalTransaction.getServiceId().toString());
-					hashMap.put("account_number", trx.getAccountNumber());
-					hashMap.put("agentPhoneNumber", trx.getAgentPhoneNumber());
+				logger.info("Attempt #{} to reverse transaction ID: {}", count, trxId);
 
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ProcessReversal", this.clientId);
-					String request = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for Process Reversal call "+request);
-					String response1 = sharedFunctions.postToCbs("ProcessReversal", request, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for Process Reversal "+response1);
-					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
-					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
+				BigInteger useXmlTemplates = crudTransactionController
+						.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue()))
+						.getUseXmlTemplate();
+
+				ObjectMapper mapper = new ObjectMapper();
+
+				if (BigInteger.ZERO.equals(useXmlTemplates)) {
+					// XML TEMPLATE MODE
+					HashMap<String, String> map = new HashMap<>();
+					map.put("transactionId", trx.getTrxId());
+					map.put("msisdn", originalTransaction.getMsisdn());
+					map.put("reference", trxId);
+					map.put("serviceId", originalTransaction.getServiceId().toString());
+					map.put("account_number", trx.getAccountNumber());
+					map.put("agentPhoneNumber", trx.getAgentPhoneNumber());
+
+					SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("ProcessReversal", this.clientId);
+					String request = sharedFunctions.xmlRequestFormatter(template.getRequestXml(), map);
+					logger.info("CBS Reversal XML Request: {}", request);
+
+					String response = sharedFunctions.postToCbs("ProcessReversal", request, cbsUrl, userName, password);
+					logger.info("CBS XML Response: {}", response);
+
+					responseCode.value = sharedFunctions.responseFormatter(template, response, "responseCode");
+					responseMessage.value = sharedFunctions.responseFormatter(template, response, "responseMessage");
+
+				} else if (BigInteger.valueOf(2).equals(useXmlTemplates)) {
+					// REST (BRIDGE) MODE
+					SpVpnclientsConfigs bridgeConfig = crudTransactionController.fetchClientAppBridgeConfiguration(this.clientId);
+					String authenticateUrl = bridgeConfig.getHostUrl() + "/authenticate";
+
+					Map<String, String> authParams = mapper.readValue(
+							bridgeConfig.getApiParams(), new TypeReference<Map<String, String>>() {});
+
+					String sessionId = Httpfunctions.obtainBridgeHandshake(
+							authenticateUrl, authParams.get("cbsUser"), authParams.get("cbsPassword"));
+
+					String processUrl = bridgeConfig.getHostUrl() + "/agency/ProcessReversal"; // ✅ FIXED endpoint
+					Map<String, String> requestMap = new HashMap<>();
+					requestMap.put("transactionId", trx.getTrxId());
+					requestMap.put("msisdn", originalTransaction.getMsisdn());
+					requestMap.put("reference", trxId);
+					requestMap.put("serviceId", originalTransaction.getServiceId().toString());
+					requestMap.put("account_number", trx.getAccountNumber());
+					requestMap.put("agentPhoneNumber", trx.getAgentPhoneNumber());
+
+					String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
+					logger.info("CBS REST Response: {}", restResponse);
+
+					AgencyResponseData responseData = mapper.readValue(restResponse, AgencyResponseData.class);
+					responseCode.value = String.valueOf(responseData.getReturnValue());
+					responseMessage.value = mapper.writeValueAsString(responseData.getResponseMessage());
+
+				} else {
+					// DEFAULT SOAP
+					portType.processReversal(requestID, refNo, phoneNo, transactionType,
+							accountNumber, responseCode, responseMessage, agentPhoneNo);
 				}
-				else {
-					portType.processReversal(requestID, refNo, phoneNo, transactionType, accountNumber, responseCode, responseMessage, agentPhoneNo);
-				}
+
 				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
-				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
-				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
-					logger.info("Count is at " + count);
+
+			} catch (SOAPFaultException ex) {
+				logger.warn("SOAPFaultException: {}", ex.getMessage());
+				if (ex.getMessage() != null && ex.getMessage().contains("locked by another user")) {
 					count++;
+					logger.info("Retrying (attempt {} of {})", count, retryCount);
 					try {
 						Thread.sleep(sleepTime);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-						logger.error("Exception Message -- " + e.getMessage());
+					} catch (InterruptedException ie) {
+						logger.error("Interrupted during retry sleep: {}", ie.getMessage(), ie);
 					}
 				} else {
 					break;
 				}
+			} catch (Exception ex) {
+				logger.error("Exception during reversal call: {}", ex.getMessage(), ex);
+				break;
 			}
 		}
 
 		try {
-			logger.info("attempting to reverse transaction");
-			cbsresponse.setResponseCode(responseCode.value);
+			logger.info("Parsing CBS reversal response for trxId: {}", trxId);
 			cbsresponse.setTransactionId(requestID.value);
-			logger.info("reverse transaction response {} ", responseCode.value.trim());
-			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
-				logger.info("Success reverse transaction");
+			cbsresponse.setResponseCode(responseCode.value);
+
+			String code = StringUtils.trimToEmpty(responseCode.value);
+			String message = StringUtils.trimToEmpty(responseMessage.value);
+
+			if (ResponseCodes.SUCCESS.getResponseCode().equals(code) ||
+					ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(code)) {
+				logger.info("Reversal succeeded for trxId: {}", trxId);
 			} else {
-				logger.info("reverse transaction error response message {} ", responseMessage.value.trim());
-				cbsresponse.setResponseMessage(responseMessage.value);
+				logger.warn("Reversal failed. Message: {}", message);
+				cbsresponse.setResponseMessage(message);
 			}
+
 		} catch (Exception e) {
-			logger.warn("Exception thrown {} ", e);
+			logger.error("Exception parsing reversal response: {}", e.getMessage(), e);
 		}
+
 		return cbsresponse;
 	}
+
+
 
 
 	public GetMemberCbsResponse getMember(GetMemberRequest request) {
