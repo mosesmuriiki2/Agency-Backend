@@ -1,36 +1,26 @@
 package com.tl.spotcash.agencybanking.pojo;
 
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.AccountDetails;
+import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.Member;
+
+import java.util.List;
+import java.util.Map;
 
 public class AgencyResponseData {
 
-    public AgentBalanceResponseMessage getResponseMessage() {
-        return responseMessage;
-    }
+    private String idNumber;
 
-    public void setResponseMessage(AgentBalanceResponseMessage responseMessage) {
-        this.responseMessage = responseMessage;
-    }
 
-    public String getAgentPhoneNo() {
-        return agentPhoneNo;
-    }
-
-    public void setAgentPhoneNo(String agentPhoneNo) {
-        this.agentPhoneNo = agentPhoneNo;
-    }
-
-    public String getReturnValue() {
-        return returnValue;
-    }
-
-    public void setReturnValue(String returnValue) {
-        this.returnValue = returnValue;
-    }
-
+    private Member member;
     private AgentBalanceResponseMessage responseMessage;
     private String agentPhoneNo;
     private String returnValue;
+
+    public void setAccounts(List<Map<String, Object>> accounts) {
+        this.accounts = accounts;
+    }
+
+    private List<Map<String, Object>> accounts;
 
     public String getAccount_number() {
         return account_number;
@@ -61,17 +51,17 @@ public class AgencyResponseData {
     private String errorString;
     private String transaction_type;
 
-    public AccountDetails getAccounts() {
-        return accounts;
-    }
-
-    public void setAccounts(AccountDetails accounts) {
-        this.accounts = accounts;
-    }
-
-    private AccountDetails accounts;
-
-
+//    public AccountDetails getAccounts() {
+//        return accounts;
+//    }
+//
+//    public void setAccounts(AccountDetails accounts) {
+//        this.accounts = accounts;
+//    }
+//
+//    private AccountDetails accounts;
+//
+//
     public String getResponseCode() {
         return responseCode;
     }
@@ -89,7 +79,38 @@ public class AgencyResponseData {
     public void setIdNumber(String idNumber) {
         this.idNumber = idNumber;
     }
+    public AgentBalanceResponseMessage getResponseMessage() {
+        return responseMessage;
+    }
 
-    private String idNumber;
+    public void setResponseMessage(AgentBalanceResponseMessage responseMessage) {
+        this.responseMessage = responseMessage;
+    }
+
+
+    public Member getMember() {
+        return member;
+    }
+
+    public void setMember(Member member) {
+        this.member = member;
+    }
+
+    public String getAgentPhoneNo() {
+        return agentPhoneNo;
+    }
+
+    public void setAgentPhoneNo(String agentPhoneNo) {
+        this.agentPhoneNo = agentPhoneNo;
+    }
+
+    public String getReturnValue() {
+        return returnValue;
+    }
+
+    public void setReturnValue(String returnValue) {
+        this.returnValue = returnValue;
+    }
+
 
 }
