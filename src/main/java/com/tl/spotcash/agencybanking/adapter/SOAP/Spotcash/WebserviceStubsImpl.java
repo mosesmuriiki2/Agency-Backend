@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import javax.xml.ws.soap.SOAPFaultException;
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.sun.xml.ws.fault.ServerSOAPFaultException;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBanking;
@@ -1221,7 +1222,7 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 
 				if (BigInteger.ZERO.equals(useXmlTemplates)) {
 					// === XML Template Mode ===
-					Map<String, String> paramMap = new HashMap<>();
+					HashMap<String, String> paramMap = new HashMap<>();
 					paramMap.put("idNumber", idNumberString);
 
 					SpXmlTemplates template = crudTransactionController.fetchXmlTemplate("GetMemberImage", this.clientId);
@@ -1256,6 +1257,13 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 
 					responseCode.value = jsonNode.path("responseCode").asText();
 					errorMessage.value = jsonNode.path("errorString").asText();
+					JsonNode member = jsonNode.path("responseMessage").path("member");
+					ObjectNode wrapper = mapper.createObjectNode();
+					wrapper.set("member", member);
+					responseMessage.value = wrapper.toString();
+
+//					responseMessage.value = member.toString();  // Set entire JSON object as String
+
 
 
 				} else {
