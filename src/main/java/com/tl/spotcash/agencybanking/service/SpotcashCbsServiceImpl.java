@@ -6,6 +6,8 @@ import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.WebserviceStubsImpl;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
 import com.tl.spotcash.agencybanking.custommodels.NewMember;
 import com.tl.spotcash.agencybanking.custommodels.SOACbsAuthParams;
+import com.tl.spotcash.agencybanking.custommodels.ValidateEventCodeRequest;
+import com.tl.spotcash.agencybanking.custommodels.ValidateEventsResponse;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
@@ -445,6 +447,38 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		}
 		return getEventsrCbsResponse;
 	}
+
+
+
+
+	@Override
+	public ValidateEventsResponse validateEventCode (ValidateEventCodeRequest request) {
+		ValidateEventsResponse getValidateEventsResponse = null;
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(request.getClientId());
+
+			if (null != cbsClientConfigData) {
+
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(), cbsClientConfigData.getHostUrl(),environment,crudTransactions,cbsClientConfigData.getHostUrl(),(request.getClientId()));
+				stubsresults.authenticate_to_corebanking();
+				getValidateEventsResponse = stubsresults.validateEventCode(request);
+			}
+			else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", request.getClientId());
+			}
+
+		}
+		catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.error("An error occurred during fetching events for CBS_client_ID " + request.getClientId() + " | error thrown \n" + ex);
+		}
+		return getValidateEventsResponse;
+	}
+
+
 
 	@Override
 	public EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request) {

@@ -1,6 +1,8 @@
 package com.tl.spotcash.agencybanking.service;
 
 import com.tl.spotcash.agencybanking.custommodels.NewMember;
+import com.tl.spotcash.agencybanking.custommodels.ValidateEventCodeRequest;
+import com.tl.spotcash.agencybanking.custommodels.ValidateEventsResponse;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
@@ -41,6 +43,9 @@ public interface SpotcashCbsService {
     GetMemberCbsResponse getMemberImage(GetMemberRequest request);
 
     GetEventsCbsResponse getEvents(GetEventsRequest request);
+
+
+    ValidateEventsResponse validateEventCode(ValidateEventCodeRequest request);
 
     EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request);
 

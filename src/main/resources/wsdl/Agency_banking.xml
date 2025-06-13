@@ -152,6 +152,8 @@
                     </sequence>
                 </complexType>
             </element>
+
+
             <element name="GetNonMemberAccounts">
                 <complexType>
                     <sequence>
@@ -543,13 +545,32 @@
                 </complexType>
             </element>
 
+            <element name="validateMemberRegistered">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
         </schema>
     </types>
     <message name="Spotcash">
         <part name="parameters" element="tns:Spotcash"/>
     </message>
+
     <message name="Spotcash_Result">
         <part name="parameters" element="tns:Spotcash_Result"/>
+    </message>
+    <message name="validateMemberRegistered">
+        <part name="parameters" element="tns:validateMemberRegistered"/>
+    </message>
+    <message name="validateMemberRegistered_Result">
+        <part name="parameters" element="tns:validateMemberRegistered_Result"/>
     </message>
     <message name="GetAgentBalance">
         <part name="parameters" element="tns:GetAgentBalance"/>
@@ -705,10 +726,11 @@
             <input name="GetMemberAccounts" message="tns:GetMemberAccounts"/>
             <output name="GetMemberAccounts_Result" message="tns:GetMemberAccounts_Result"/>
         </operation>
-        <operation name="GetNonMemberAccounts">
-            <input name="GetNonMemberAccounts" message="tns:GetNonMemberAccounts"/>
-            <output name="GetNonMemberAccounts_Result" message="tns:GetNonMemberAccounts_Result"/>
+        <operation name="validateMemberRegistered">
+            <input name="validateMemberRegistered" message="tns:GetNonMemberAccounts"/>
+            <output name="validateMemberRegistered_Result" message="tns:GetNonMemberAccounts_Result"/>
         </operation>
+
         <operation name="ValidateAccountDetails">
             <input name="ValidateAccountDetails" message="tns:ValidateAccountDetails"/>
             <output name="ValidateAccountDetails_Result" message="tns:ValidateAccountDetails_Result"/>
@@ -804,6 +826,16 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="GetMemberBalance_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+
+        <operation name="validateMemberRegistered">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:GetMemberBalance" style="document"/>
+            <input name="validateMemberRegistered">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="validateMemberRegistered_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

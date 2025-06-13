@@ -11,12 +11,11 @@ import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBankingPo
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.MobileBanking;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.MobileBankingPort;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
-import com.tl.spotcash.agencybanking.custommodels.CbsRequestData;
-import com.tl.spotcash.agencybanking.custommodels.CbsResponseData;
-import com.tl.spotcash.agencybanking.custommodels.NewMember;
+import com.tl.spotcash.agencybanking.custommodels.*;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponse;
 import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
+import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.ResponseCodes;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
 import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
@@ -1352,6 +1351,129 @@ public class WebserviceStubsImpl {
 		}
 		return cbsResponse;
 	}
+
+
+
+
+	public ValidateEventsResponse validateEventCode(ValidateEventCodeRequest request) {
+		logger.info("Attempting Events Validation for clientID {}", request.getClientId());
+
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		ValidateEventsResponse cbsResponse = new ValidateEventsResponse();
+
+
+		Holder<String> idNumber = new Holder<>(request.getIdNumber());
+		Holder<String> eventId = new Holder<>(request.getEventId());
+		Holder<String> eventCode = new Holder<>(request.getEventCode());
+		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
+		Holder<String> devicePhoneNo = new Holder<>(storeUserMsisdn);
+		Holder<String> responseCode = new Holder<>("");
+
+		Holder<String> responseMessage = new Holder<>("");
+
+		// Set SOAP endpoint
+		BindingProvider bindingProvider = (BindingProvider) portType;
+		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+
+		// Retry config
+		int count = 1;
+		int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+		long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+		while (count <= retryCount) {
+			try {
+				logger.info("Attempt number {} for event code validation, clientID {}", count, request.getClientId());
+
+				boolean useXmlTemplates = crudTransactionController
+						.fetchclient_type(new BigDecimal(request.getClientId()))
+						.getUseXmlTemplate()
+						.compareTo(BigInteger.ONE) == 0;
+
+				if (useXmlTemplates) {
+					// XML Template and Bridge config
+					HashMap<String, String> hashMap = new HashMap<>();
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateMemberRegistered", request.getClientId());
+					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(request.getClientId());
+					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
+
+					if ("0".equals(bridgeConfigs.getBridgeConfigs().toString())) {
+						logger.info("Sending request directly to CBS");
+						String response = sharedFunctions.postToCbs("ValidateMemberRegistered", cbsRequest, cbsUrl, userName, password);
+						logger.info("Response from CBS: {}", response);
+						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response, "responseMessage");
+						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response, "responseCode");
+					} else {
+						// Encrypted bridge route
+						logger.info("Sending encrypted request via bridge");
+						RestTemplate restTemplate = new RestTemplate();
+						HttpHeaders headers = new HttpHeaders();
+						headers.setContentType(MediaType.TEXT_XML);
+
+						String encryptedRequest = Crypt.encrypt(cbsRequest, sharedFunctions.getSecretKey(environment));
+						HttpEntity<String> entity = new HttpEntity<>(encryptedRequest, headers);
+						ResponseEntity<String> responseEntity = restTemplate.exchange(
+								bridgeConfigs.getHostUrl(), HttpMethod.POST, entity, String.class
+						);
+
+						String encryptedResponse = responseEntity.getBody();
+						if (encryptedResponse != null && !encryptedResponse.isEmpty()) {
+							String decrypted = Crypt.decrypt(encryptedResponse, environment.getRequiredProperty("bridgeEncryptionKey.key"));
+							responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, decrypted, "responseMessage");
+							responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, decrypted, "responseCode");
+						} else {
+							logger.warn("Empty response received from bridge.");
+						}
+					}
+				} else {
+					// Standard SOAP fallback
+					portType.validateMemberRegistered( idNumber, eventId, eventCode, responseCode, responseMessage);
+				}
+
+				break; // Success - exit retry loop
+
+			} catch (ServerSOAPFaultException soapEx) {
+				logger.warn("SOAP Fault: {}", soapEx.getMessage());
+				if (soapEx.getMessage().contains("locked by another user")) {
+					count++;
+					try {
+						Thread.sleep(sleepTime);
+					} catch (InterruptedException ie) {
+						logger.error("Sleep interrupted", ie);
+						Thread.currentThread().interrupt(); // preserve interrupt status
+					}
+				} else {
+					break; // non-retryable SOAP error
+				}
+			} catch (Exception e) {
+				logger.error("Unexpected exception during CBS event validation", e);
+				throw new RuntimeException("CBS validation failed", e);
+			}
+		}
+
+		// Prepare final response
+		try {
+			logger.info("Processing CBS response: code={}, message={}", responseCode.value, responseMessage.value);
+			cbsResponse.setResponseCode(responseCode.value);
+
+			if (ResponseCodes.SUCCESS.getResponseCode().equals(responseCode.value.trim()) ||
+					ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(responseCode.value.trim())) {
+
+				logger.info("Successful response from CBS");
+				ValidateEventsResponse parsedResponse = new Gson().fromJson(responseMessage.value, ValidateEventsResponse.class);
+				cbsResponse.setResponseMessage(String.valueOf(parsedResponse));
+			} else {
+				logger.warn("CBS responded with error code {}", responseCode.value);
+				cbsResponse.setResponseMessage(responseMessage.value);
+			}
+		} catch (Exception e) {
+			logger.error("Failed to parse CBS response", e);
+			cbsResponse.setResponseMessage("Failed to fetch member from CBS");
+		}
+
+		return cbsResponse;
+	}
+
 
 	public EventRegistrationCbsResponse registerMemberToEvent(RegisterMemberRequest request) {
 		logger.info("Registering member with ID number: {}, to eventID: {}, for clientID: {} ",
