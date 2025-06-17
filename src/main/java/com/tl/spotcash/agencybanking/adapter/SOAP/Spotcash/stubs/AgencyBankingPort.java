@@ -323,9 +323,9 @@ public interface AgencyBankingPort {
 
 
 
-    @WebMethod(operationName = "validateMemberRegistered", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:FetchEvents")
-    @RequestWrapper(localName = "validateMemberRegistered", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchEvents")
-    @ResponseWrapper(localName = "validateMemberRegistered", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.FetchEvents")
+    @WebMethod(operationName = "validateMemberRegistered", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:validateMemberRegistered")
+    @RequestWrapper(localName = "validateMemberRegistered", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMemberRegistered")
+    @ResponseWrapper(localName = "validateMemberRegistered_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMemberRegistered")
     public void validateMemberRegistered(
             @WebParam(mode = WebParam.Mode.INOUT, name = "idNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> idNumber,
