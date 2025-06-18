@@ -1893,12 +1893,35 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 				requestMap.put("endTime", endTime);
 
 				String restResponse = Httpfunctions.POSTRequestWithSession(processUrl, requestMap, sessionId);
-				logger.info("CBS REST Response: {}", restResponse);
+				logger.info("CBS ZED Report response Response: {}", restResponse);
 
-				AgencyResponseData responseData = new ObjectMapper().readValue(restResponse, AgencyResponseData.class);
-				responseCode.value = String.valueOf(responseData.getReturnValue());
-				responseMessage.value = new ObjectMapper().writeValueAsString(responseData.getResponseMessage());
-				transactionDataHolder.value = responseMessage.value; // use response body for transaction parsing
+//				AgencyResponseData responseData = new ObjectMapper().readValue(restResponse, AgencyResponseData.class);
+//				responseCode.value = String.valueOf(responseData.getReturnValue());
+//				responseMessage.value = new ObjectMapper().writeValueAsString(responseData.getResponseMessage());
+//				transactionDataHolder.value = responseMessage.value; // use response body for transaction parsing
+
+
+				JsonNode restRoot = mapper.readTree(restResponse);
+
+// Get just the transactions array
+
+
+// Build custom response JSON manually
+				ObjectNode customJson = mapper.createObjectNode();
+
+
+				customJson.put("start_timeHolder", startTime);
+				customJson.put("end_timeHolder", endTime);
+				// Access "transactionData"
+				JsonNode transactionData = restRoot.path("transactionData");
+				transactionDataHolder.value = mapper.writeValueAsString(transactionData);
+
+
+
+
+
+
+
 
 			} else {
 				// === DEFAULT SOAP MODE ===

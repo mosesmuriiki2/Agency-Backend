@@ -16,6 +16,10 @@ public class AgencyResponseData {
     private String agentPhoneNo;
     private String returnValue;
 
+
+
+    private String narration;
+
     public void setAccounts(List<Map<String, Object>> accounts) {
         this.accounts = accounts;
     }
@@ -110,6 +114,13 @@ public class AgencyResponseData {
 
     public void setReturnValue(String returnValue) {
         this.returnValue = returnValue;
+    }
+    public String getNarration() {
+        return narration;
+    }
+
+    public void setNarration(String narration) {
+        this.narration = narration;
     }
 
 
