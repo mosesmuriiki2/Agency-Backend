@@ -11,11 +11,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 
@@ -84,6 +89,53 @@ public class Httpfunctions {
             }
         }
         return apiResponse;
+    }
+    public static String obtainBridgeHandshake(String authenticationUrl, String username, String password) {
+        String sessionId = "";
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers1 = new HttpHeaders();
+            headers1.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+            MultiValueMap<String, String> parametersMap = new LinkedMultiValueMap<>();
+            parametersMap.add("username", username);
+            parametersMap.add("password", password);
+
+            HttpEntity<MultiValueMap<String, String>> request1 = new HttpEntity<>(parametersMap, headers1);
+            ResponseEntity<String> response1 = restTemplate.postForEntity(authenticationUrl, request1, String.class);
+            LOGGER.info("Spotcash Bridge Services Authentication Response: " + response1);
+            List<String> cookies = response1.getHeaders().get("Set-Cookie");
+            if (cookies != null) {
+                for (String cookie : cookies) {
+                    LOGGER.info("CookieP Test:" + cookie);
+                    sessionId = cookie.substring(cookie.indexOf("JSESSIONID=") + "JSESSIONID=".length(), cookie.indexOf(";"));
+                }
+            }
+            LOGGER.info("Session id:" + sessionId);
+        } catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.error("Error Occurred during Auth: ", e);
+            sessionId = e.getMessage();
+        }
+        return sessionId;
+    }
+
+
+
+    public static String POSTRequestWithSession(String URL, Object requestBody, String sessionId) {
+        try {
+            HttpHeaders requestHeaders = new HttpHeaders();
+            requestHeaders.add("Cookie", "JSESSIONID=" + sessionId);
+            RestTemplate restTemplate = new RestTemplate();
+            restTemplate.getMessageConverters().add(new MappingJackson2HttpMessageConverter());
+            HttpEntity<Object> request = new HttpEntity<>(requestBody, requestHeaders);
+            String response = restTemplate.postForObject(URL, request, String.class);
+            return response;
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            LOGGER.error("Error Occured:" + ex.getMessage());
+            return null;
+        }
     }
 }
 
