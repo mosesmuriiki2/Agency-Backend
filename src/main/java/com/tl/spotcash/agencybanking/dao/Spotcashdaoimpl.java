@@ -161,12 +161,6 @@ public class Spotcashdaoimpl {
     }
 
 
-    public SpClientsAppBridgeConfigs fetchClientAppBridgeConfiguration(BigInteger clientId) {
-        LOGGER.info("FETCHING APP BRIDGE DETAILS USING CLIENT ID " + clientId);
-        List<SpClientsAppBridgeConfigs> spClientsAppBridgeConfigs = databaseCrudService.fetchWithHibernateQuery("Select r from SpClientsAppBridgeConfigs r "
-                + "where clientId= '" + clientId + "' and inTrash='NO' and rownum<=1", Collections.EMPTY_MAP);
-        return spClientsAppBridgeConfigs.isEmpty() ? null : spClientsAppBridgeConfigs.get(0);
-    }
 
 
 
