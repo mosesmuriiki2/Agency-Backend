@@ -37,6 +37,8 @@ public class CbsRequestData {
     @Getter @Setter private String endTime;
     @Getter @Setter private String fKey;
     @Getter @Setter private String cr_account;
+    @Getter @Setter private String depositorName;
+    @Getter @Setter private String depositorIdNumber;
 
 
     public void setAgent_store_code(String agent_store_code) {

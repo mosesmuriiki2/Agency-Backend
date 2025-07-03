@@ -262,7 +262,7 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 							cbsClientConfigData.getHostUrl(),environment,
 							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
 					stubsresults.authenticate_to_corebanking();
-					fetchImageResponseMapper = stubsresults.spotcash_validate_accounts_call(identifier);
+					fetchImageResponseMapper = stubsresults.spotcash_validate_accounts_call(identifier, "");
 				}
 				else{
 					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
@@ -279,6 +279,42 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 		} catch (Exception ex) {
 			ex.printStackTrace();
 			LOG.info("...........................Identifier(ID/MSISDN/Account Number) " + identifier);
+			LOG.error("An error occurred during fetch image for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
+		}
+		return fetchImageResponseMapper;
+	}
+
+	@Override
+	public FetchImageResponseMapper fetchMemberImage(String identifierValue, String cbs_client_id, String identifier) {
+		FetchImageResponseMapper fetchImageResponseMapper  = new FetchImageResponseMapper();
+		try {
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(new BigInteger(cbs_client_id));
+
+			if (null != cbsClientConfigData) {
+				SOACbsAuthParams authParams = new ObjectMapper().readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				if(cbsClientConfigData.getUseMobileBanking() == 1) {
+					MobileWebserviceStubsImpl stubsresults = new MobileWebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,
+							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					fetchImageResponseMapper = stubsresults.spotcash_validate_accounts_call(identifierValue, identifier);
+				}
+				else{
+					WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(authParams.getCbsUser(), authParams.getCbsPassword(),
+							cbsClientConfigData.getHostUrl(),environment,
+							crudTransactions,cbsClientConfigData.getHostUrl(),new BigInteger(cbs_client_id));
+					stubsresults.authenticate_to_corebanking();
+					fetchImageResponseMapper = stubsresults.fetch_member_image_call(identifierValue);
+				}
+			} else {
+				LOG.info(".............CLIENT CONFIGS IS NULL.............");
+				LOG.warn("CBS client data is not provided, check CB_CLIENT_CONFIGS table for client configurations for client with client_id {} ", cbs_client_id);
+			}
+
+		} catch (Exception ex) {
+			ex.printStackTrace();
+			LOG.info("...........................Identifier(ID/MSISDN/Account Number) " + identifierValue);
 			LOG.error("An error occurred during fetch image for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return fetchImageResponseMapper;

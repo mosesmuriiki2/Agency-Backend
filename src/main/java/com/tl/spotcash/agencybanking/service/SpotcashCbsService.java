@@ -29,6 +29,7 @@ public interface SpotcashCbsService {
     ValidateAccountResponseMapper validateCustomerAccounts(String accountNumber, String cbs_client_id);
 
     FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id);
+    FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id, String identifier);
 
     CbsResponseMapper lockCustomerAccount(String accountNumber, String idNumber, String clientId);
 

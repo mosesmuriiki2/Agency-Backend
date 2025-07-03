@@ -89,6 +89,12 @@ public class RequestData {
     @JsonProperty("locality")
     private String locality;
 
+    @JsonProperty("depositorName")
+    private String depositorName;
+
+    @JsonProperty("depositorIdNumber")
+    private String depositorIdNumber;
+
 
     public String getLatitude() {
         return latitude;
@@ -309,4 +315,13 @@ public class RequestData {
     public String getAgentSid() {return agentSid;}
 
     public void setAgentSid(String agentSid) {this.agentSid = agentSid;}
+
+    public String getDepositorName() { return depositorName; }
+
+    public void setDepositorName(String depositorName) { this.depositorName = depositorName; }
+
+    public String getDepositorIdNumber() { return depositorIdNumber; }
+
+    public void setDepositorIdNumber(String depositorIdNumber) { this.depositorIdNumber = depositorIdNumber; }
+
 }

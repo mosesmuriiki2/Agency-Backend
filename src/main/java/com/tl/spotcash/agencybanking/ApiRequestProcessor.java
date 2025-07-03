@@ -269,7 +269,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 										response = new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().transactionFailureResponse());
 									}
 								}
-							} else {
+							}
+							else {
 								try {
 									transresponse = createTransTempPayment(transactionDataObj, spAgent, agentStoreData, requestData);
 									response = new JsonResponseConstructor().posResponse(new ApiTransactionsResponseBuilder().transTempPaymentResponse(transresponse, requestData.getHeader().getMsisdn()));
@@ -462,6 +463,8 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			cbsRequestObj.setAgentPhoneNumber(msisdn);
 			cbsRequestObj.setNewPrintDesign(spAgent.getNewPrintDesign().toString());
 			cbsRequestObj.setWithdrawal_sms(spAgent.getEnable_withdrawals_sms().toString());
+			cbsRequestObj.setDepositorName(requestData.getRequestData().getDepositorName());
+			cbsRequestObj.setDepositorIdNumber(requestData.getRequestData().getDepositorIdNumber());
 
 			String serviceId = transactionDataObj.getSpotcash_service_id();
 

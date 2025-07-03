@@ -152,7 +152,7 @@ public class SharedFunctions {
                 "description", "startDate", "endDate", "startTime", "endTime", "firstName", "middleName", "branchCode", "surname",
                 "iDNo", "pinNo", "address", "applicationNo", "gender", "occupation", "phoneNo", "email", "passportPhoto", "frontID",
                 "backID", "signature", "dateOfBirth", "introducer", "maritalStatus", "iDIssueDate", "reference", "emailAddress",
-                "cr_account", "status", "mobileServiceId", "mobilePhoneNo", "requestID"));
+                "cr_account", "status", "mobileServiceId", "mobilePhoneNo", "requestID", "identifier"));
 
         for(String requestKey : requestKeys){
             xmlTemplate = requestMap.containsKey(requestKey) && !ObjectUtils.isEmpty(requestMap.get(requestKey))
@@ -257,6 +257,7 @@ public class SharedFunctions {
                 msg = msg.replace("<customer_phone_number>", cbsRequestData.getMsisdn() == null?"": cbsRequestData.getMsisdn());
                 msg = msg.replace("<agent_phone_number>", cbsRequestData.getAgentPhoneNumber() == null?"": cbsRequestData.getAgentPhoneNumber());
                 msg = msg.replace("<description>", cbsRequestData.getDescription() == null?"": cbsRequestData.getDescription());
+                msg = msg.replace("<depositor_name>", cbsRequestData.getDepositorName() == null?"": cbsRequestData.getDepositorName());
                 msg = msg.replace("<service_charge>", cbsRequestData.getService_charge() == null?"": cbsRequestData.getService_charge());
                 msg = msg.replace("<transaction_type>", cbsResponseData.getTransactionType() == null?"": cbsResponseData.getTransactionType());
                 msg = msg.replace("<status>", cbsResponseData.getStatus() == null? "": cbsResponseData.getStatus());
