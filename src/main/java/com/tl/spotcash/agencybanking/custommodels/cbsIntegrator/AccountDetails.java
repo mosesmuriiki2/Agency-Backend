@@ -31,6 +31,8 @@ public class AccountDetails {
     private String MobileNo;
     @JsonProperty("IDNo")
     private String IDNo;
+    @JsonProperty("CustomerId")
+    private String CustomerId;
 
     @JsonProperty("OwnerName")
     public String getOwnerName() {
@@ -81,5 +83,12 @@ public class AccountDetails {
     public void setIDNo(String IDNo) {
         this.IDNo = IDNo;
     }
+
+    @JsonProperty("CustomerId")
+    public String getCustomerId() { return CustomerId; }
+
+    @JsonProperty("CustomerId")
+    public void setCustomerId(String customerId) { CustomerId = customerId; }
+
 
 }
