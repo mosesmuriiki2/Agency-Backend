@@ -12,6 +12,7 @@ import com.tl.spotcash.agencybanking.custommodels.IsoResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.ResponseCodes;
 import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
 import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
+import com.tl.spotcash.agencybanking.service.ReserveFundsConfiguration;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -30,9 +31,11 @@ public class CorebankingSystemInvokerImpl {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CorebankingSystemInvokerImpl.class);
     private CrudTransactionController crudTransactions;
+    private ReserveFundsConfiguration reserveFundsConfiguration;
 
-    public CorebankingSystemInvokerImpl(CrudTransactionController crudTransactions) {
+    public CorebankingSystemInvokerImpl(CrudTransactionController crudTransactions,ReserveFundsConfiguration reserveFundsConfiguration) {
         this.crudTransactions = crudTransactions;
+        this.reserveFundsConfiguration = reserveFundsConfiguration;
     }
 
     /**
@@ -86,7 +89,7 @@ public class CorebankingSystemInvokerImpl {
                 break;
             case "SOAP":
                 LOGGER.info("ENDPOINT_IS_SOAP");
-                corebankingresponse = new WebserviceResponseProcessor(crudTransactions, environment).process_soap_requests(requestData, cbs_client_config_data);
+                corebankingresponse = new WebserviceResponseProcessor(crudTransactions, environment,reserveFundsConfiguration).process_soap_requests(requestData, cbs_client_config_data);
                 break;
             default:
                 break;
@@ -138,7 +141,7 @@ public class CorebankingSystemInvokerImpl {
                 break;
             case "SOAP":
                 LOGGER.info("ENDPOINT_IS_SOAP");
-                corebankingresponse = new WebserviceResponseProcessor(crudTransactions, environment).process_soap_requests(requestData, cbs_client_config_data);
+                corebankingresponse = new WebserviceResponseProcessor(crudTransactions, environment,reserveFundsConfiguration).process_soap_requests(requestData, cbs_client_config_data);
                 break;
             default:
                 break;

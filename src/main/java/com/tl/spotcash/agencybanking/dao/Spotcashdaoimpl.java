@@ -261,6 +261,18 @@ public class Spotcashdaoimpl {
             if (null != updateData.getIntermediateStatus()) {
                 e.setIntermediateStatus(updateData.getIntermediateStatus());
             }
+            if (updateData.getToAccount() != null) {
+                e.setToAccount(updateData.getToAccount());
+            } else {
+                e.setToAccount(""); // or skip / log / leave null
+            }
+
+            if (updateData.getPaymentReference() != null) {
+                e.setPaymentReference(updateData.getPaymentReference());
+            } else {
+                e.setPaymentReference(""); // or skip / log / leave null
+            }
+
             databaseCrudService.saveOrUpdate(e);
             String theupdateresponseid = "";
             if ("00".equals(updateData.getRespCode())) {
@@ -705,6 +717,15 @@ public class Spotcashdaoimpl {
             return null;
         }
     }
+    public SpMessages insertAgentMsgs(SpMessages msgsObj) {
+        try {
+            databaseCrudService.save(msgsObj);
+            return msgsObj;
+        } catch (Exception e) {
+            LOGGER.error("There was an error persisting gancy messages " + e.toString());
+            return null;
+        }
+    }
 
 
     public List<ChargeableAccounts> chargeableAccounts(BigInteger service_id) {
@@ -857,6 +878,12 @@ public class Spotcashdaoimpl {
 
         return customers.isEmpty() ? null : customers.get(0);
     }
+    public SpCustomers fetchSpCustomerByClientIdAndMsisdn(Long clientId, String msisdn) {
+        List<SpCustomers> customers = databaseCrudService.fetchWithHibernateQuery("select r from SpCustomers r"
+                + " where msisdn='" + msisdn + "' and clientId='" + clientId + "' ", Collections.EMPTY_MAP);
+
+        return customers.isEmpty() ? null : customers.get(0);
+    }
 
     public SpCustomers fetchCustomerByClientIdAndNationalId(Long clientId, String nationalId) {
         if (clientId != null) {
@@ -864,6 +891,16 @@ public class Spotcashdaoimpl {
         } else {
             List<SpCustomers> customers = databaseCrudService.fetchWithHibernateQuery("select r from SpCustomers r"
                     + " where nationalId='" + nationalId + "' ", Collections.EMPTY_MAP);
+            return customers.isEmpty() ? null : customers.get(0);
+        }
+    }
+
+    public SpCustomers fetchCustomerByClientIdAndMsisdn(Long clientId, String msisdn) {
+        if (clientId != null) {
+            return fetchSpCustomerByClientIdAndMsisdn(clientId, msisdn);
+        } else {
+            List<SpCustomers> customers = databaseCrudService.fetchWithHibernateQuery("select r from SpCustomers r"
+                    + " where msisdn='" + msisdn + "' ", Collections.EMPTY_MAP);
             return customers.isEmpty() ? null : customers.get(0);
         }
     }

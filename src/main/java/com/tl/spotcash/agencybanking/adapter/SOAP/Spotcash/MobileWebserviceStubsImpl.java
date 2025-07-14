@@ -104,7 +104,15 @@ public class MobileWebserviceStubsImpl {
 		 * example of mutable types in Java See
 		 * <link>https://docs.oracle.com/javaee/7/api/javax/xml/ws/Holder.html</link>
 		 */
-		Holder<String> crAccount = new Holder<>(!ObjectUtils.isEmpty(requestData.getCr_account()) ? requestData.getCr_account(): "");
+		Holder<String> crAccount = new Holder<>();
+		if (requestData.getCr_account() != null) {
+		crAccount = new Holder<>(!ObjectUtils.isEmpty(requestData.getCr_account()) ? requestData.getCr_account(): "");
+
+
+		}else {
+			crAccount = new Holder<>(!ObjectUtils.isEmpty(requestData.getDestinationAccount()) ? requestData.getDestinationAccount(): "");
+
+		}
 		Holder<String> status = new Holder<>("");
 		Holder<String> fKey = new Holder<>(!ObjectUtils.isEmpty(requestData.getFKey()) ? requestData.getFKey() : "");
 		Holder<String> balance = new Holder<>("0");

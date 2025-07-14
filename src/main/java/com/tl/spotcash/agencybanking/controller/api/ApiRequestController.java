@@ -63,6 +63,7 @@ public class ApiRequestController {
     private HttpServletRequest request;
     int ChainedStatus = 0;
     SharedFunctions sharedFunctions1 = new SharedFunctions();
+    ReserveFundsConfiguration reserveFundsConfigurations;
 
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiRequestController.class);
@@ -71,7 +72,7 @@ public class ApiRequestController {
     public ApiRequestController(CrudTransactionController crudTransactions, TransactionService transactionService,
                                 SpotcashCbsService cbsService, OtpService otpService, JwtTokenUtil jwtUtil,
                                 Environment environment, WorkingHoursService workingHoursService,
-                                ErrorMessageService errorMessageService) {
+                                ErrorMessageService errorMessageService,ReserveFundsConfiguration reserveFundsConfigurations) {
         this.crudTransactions = crudTransactions;
         this.transactionService = transactionService;
         this.cbsService = cbsService;
@@ -80,6 +81,7 @@ public class ApiRequestController {
         this.environment = environment;
         this.workingHoursService = workingHoursService;
         this.errorMessageService = errorMessageService;
+        this.reserveFundsConfigurations = reserveFundsConfigurations;
     }
 
     /**
@@ -332,7 +334,7 @@ public class ApiRequestController {
                         }
                     }
 
-                    PosResponseMapper isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                    PosResponseMapper isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request,reserveFundsConfigurations).call();
                     LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
                     LOGGER.info("Archiving request logs...");
                     transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
@@ -663,7 +665,7 @@ public class ApiRequestController {
                             }
                         }
 
-                        isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request).call();
+                        isoresponseData = new ApiRequestProcessor(crudTransactions, requestParams, environment, request,reserveFundsConfigurations).call();
                         LOGGER.info("----------------- RESPONSE \n" + isoresponseData.getResponseData());
                         if (isoresponseData.getResponseCode() != null) {
                             httpStatusCode = Integer.parseInt(isoresponseData.getResponseCode());
@@ -4757,7 +4759,7 @@ public class ApiRequestController {
     public CorebankingResponse invokecorebankingsystem(CrudTransactionController crudTransactions, CbsRequestData vpnConfigs) {
         LOGGER.info("CBSREQUESTADATA " + vpnConfigs);
         try {
-            return new CorebankingSystemInvokerImpl(crudTransactions).callCBS(vpnConfigs, environment);
+            return new CorebankingSystemInvokerImpl(crudTransactions,reserveFundsConfigurations).callCBS(vpnConfigs, environment);
         }  catch (Exception ex) {
             LOGGER.error("Error invoking CBS - Exception " + ex.toString());
             ex.printStackTrace();

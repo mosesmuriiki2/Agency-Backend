@@ -29,6 +29,7 @@ public enum ResponseCodes {
     TRANSACTION_NOT_POSTED("04"),
     FAILED_REVERSIBLE_TRANSACTION("33"),
     INVALID_EMAIL_ADDRESS("57"),
+    FAILED_NO_RESPONSE("39"),
     UNKNOWN("");
 
     private String responsecode;

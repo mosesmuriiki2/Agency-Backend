@@ -9,6 +9,7 @@ import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.CbsMinistatement
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.MiniStatement;
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.MiniStatements;
 import com.tl.spotcash.agencybanking.entity.*;
+import com.tl.spotcash.agencybanking.service.ReserveFundsConfiguration;
 import com.tl.spotcash.agencybanking.utils.Httpfunctions;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
@@ -33,14 +34,16 @@ public class WebserviceResponseProcessor {
 	private static final Logger LOGGER = LoggerFactory.getLogger(WebserviceResponseProcessor.class);
 	SharedFunctions sharedFunctions = new SharedFunctions();
 	private Environment env;
+	private ReserveFundsConfiguration reverseFundsConfiguration;
 
 	public WebserviceResponseProcessor(CrudTransactionController crudTransactions) {
 		this.crudTransactions = crudTransactions;
 	}
 
-	public WebserviceResponseProcessor(CrudTransactionController crudTransactions, Environment env) {
+	public WebserviceResponseProcessor(CrudTransactionController crudTransactions, Environment env, ReserveFundsConfiguration reverseFundsConfiguration) {
 		this.crudTransactions = crudTransactions;
 		this.env = env;
+		this.reverseFundsConfiguration = reverseFundsConfiguration;
 	}
 
 	/**
@@ -125,6 +128,7 @@ public class WebserviceResponseProcessor {
 					CbsRequestData mobileCbsRequestData =  new Gson().fromJson(new Gson().toJson(cbsrequestdata), CbsRequestData.class);
 					if (SpotcashTransactionService.CLIENT_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
 							|| SpotcashTransactionService.CLIENT_WITHDRAWAL.getServiceId().equals(cbsrequestdata.getServiceId())
+							|| SpotcashTransactionService.MPESA_FLOAT_PURCHASE.getServiceId().equals(cbsrequestdata.getServiceId())
 							|| SpotcashTransactionService.EXTERNAL_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())
 							|| SpotcashTransactionService.CLIENT_MINISTATEMENT.getServiceId().equals(cbsrequestdata.getServiceId())
 							|| SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())
@@ -289,6 +293,8 @@ public class WebserviceResponseProcessor {
 						case INVALID_EMAIL_ADDRESS:
 							corebankingresponse.setCorebankingResponseDescription("Invalid email Address");
 							break;
+						case FAILED_NO_RESPONSE:
+							corebankingresponse.setCorebankingResponseDescription("Invalid Transaction Input");
 						default:
 							corebankingresponse.setCorebankingResponseDescription("Transaction failed to complete");
 							break;
@@ -302,6 +308,7 @@ public class WebserviceResponseProcessor {
 				 * ministatement request
 				 */
 				SpTransResponseTable msgObject = new SpTransResponseTable();
+				SpMessages msgObjectAgent = new SpMessages();
 
 				if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 					LOGGER.info("Persisting messages for mini statement, client balance or non member deposits");
@@ -604,13 +611,50 @@ public class WebserviceResponseProcessor {
 								transatempObj.setIntermediateStatus(new BigInteger("5"));
 							}
 							break;
+						case MPESA_FLOAT_PURCHASE:
+							LOGGER.info("Persisting mpesa float purchase messages for client withdrawals");
+							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
+								String sms_enabled = "1";
+								LOGGER.info("Withdrawal enabled: "+sms_enabled);
+                                String msg = "Dear Customer, you have withdrawn Ksh " + cbsrequestdata.getAmount() + " from account " + cbsrequestdata.getAccountName();
+                                msgObject.setMessage(msg);
+                                //Implement message templates
+                                if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
+                                    String messageType = "AB_" + service_id +"_"+ response_code;
+
+                                    messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+                                    if(null != messageTemplate){
+                                        //Additional Data that may be required for the message and is not part of the cbs request and response data
+                                        AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										SpTransTempTable spTransTempTable = crudTransactions.getTransaction(cbsrequestdata.getTransactionId());
+										cbsrequestdata.setCustomer_name(spTransTempTable.getCustomerName());
+										cbsrequestdata.setAgentNo(spTransTempTable.getRefId());
+
+                                        msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+                                        if (null != msg) {
+                                            msgObject.setMessage(msg);
+                                        }
+                                    }
+                                }
+
+
+                                msgObject.setTrxId(cbsrequestdata.getTransactionId());
+                                corebankingresponse.setCorebankingResponseMessage(msg);
+                                corebankingresponse.setIsPrintable(Boolean.TRUE);
+                                transatempObj.setIntermediateStatus(BigInteger.ONE);
+								transatempObj.setToAccount(cbsrequestdata.getAgentNo());
+								transatempObj.setPaymentReference(cbsrequestdata.getStoreNo());
+
+							}
+
+							break;
 						case CLIENT_WITHDRAWAL:
-							LOGGER.info("Persisting messages for client withdrawals");
+							LOGGER.info("Persisting messages for mpesa float purchase");
 							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 								String sms_enabled = cbsrequestdata.getWithdrawal_sms();
-								LOGGER.info("Withdrawal enabled: "+sms_enabled);
+								LOGGER.info("Mpesa Float SMS enabled: "+sms_enabled);
 								if(sms_enabled.equals("1")) {
-									String msg ="Dear Customer, you have withdrawn Ksh " + cbsrequestdata.getAmount() + " from account " +cbsrequestdata.getAccountName();
+									String msg ="Dear Customer, you have deposited  Ksh " + cbsrequestdata.getAmount() +" to your mpesa float " + " from account " +cbsrequestdata.getAccountName();
 									msgObject.setMessage(msg);
 									//Implement message templates
 									if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
@@ -635,8 +679,66 @@ public class WebserviceResponseProcessor {
 								}
 							}
 							break;
+						case INTER_ACCOUNT_TRANSFER:
+							LOGGER.info("Persisting inter account transfer  messages for client withdrawals");
+							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
+								String sms_enabled = "1";
+								LOGGER.info("Inter Account Transfer enabled: "+sms_enabled);
+								String msg = "Dear Customer, you have transfered Ksh " + cbsrequestdata.getAmount() + " from account " + cbsrequestdata.getAccountName();
+								msgObject.setMessage(msg);
+								//Implement message templates
+								if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
+									String messageType = "AB_" + service_id +"_"+ response_code;
+
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+									if(null != messageTemplate){
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+
+										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+										if (null != msg) {
+											msgObject.setMessage(msg);
+										}
+									}
+									if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+										//send agent message
+										 messageType = "AGENT_TRANSACTION_MSG";
+
+										messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+										if(null != messageTemplate){
+											//Additional Data that may be required for the message and is not part of the cbs request and response data
+											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+											cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+
+											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+											if (null != msg) {
+												msgObjectAgent.setMessage(msg);
+												msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+												msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+												msgObjectAgent.setMessageType("TRANSACTION");
+												msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+												msgObjectAgent.setStatus(BigInteger.ZERO);
+												msgObjectAgent.setSmsEmail("SMS");
+												msgObjectAgent.setDateTime(new Date());
+												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											}
+										}
+									}
+								}
+
+
+								msgObject.setTrxId(cbsrequestdata.getTransactionId());
+								corebankingresponse.setCorebankingResponseMessage(msg);
+								corebankingresponse.setIsPrintable(Boolean.TRUE);
+								transatempObj.setIntermediateStatus(BigInteger.valueOf(5));
+//
+							}
+
+							break;
 					}
 					crudTransactions.insertAgencyMsgs(msgObject);
+					crudTransactions.insertAgentMsgs(msgObjectAgent);
 				}
 				else {
 					LOGGER.info("Persisting messages for mst or client balance | 3");
