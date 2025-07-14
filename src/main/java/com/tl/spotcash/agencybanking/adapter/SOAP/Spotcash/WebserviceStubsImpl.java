@@ -138,6 +138,7 @@ public class WebserviceStubsImpl {
 		);
 		if (requestData.getDestinationAccount() != null) {
 			crAccount = new Holder<>(!ObjectUtils.isEmpty(requestData.getDestinationAccount()) ? requestData.getDestinationAccount(): "");
+			requestData.setOtherAccountNumber(requestData.getDestinationAccount());
 		}
 
 		logger.info("Posting to CBS with values: {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
@@ -190,6 +191,7 @@ public class WebserviceStubsImpl {
 						default:
 							processUrl = bridgeConfigs.getHostUrl() + "/agency/Spotcash";
 					}
+
 					String cbsResponseString = Httpfunctions.POSTRequestWithSession(processUrl, requestData, sessionId);
 					logger.info("Bridge CBS Response: {}", cbsResponseString);
 

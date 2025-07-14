@@ -295,6 +295,8 @@ public class WebserviceResponseProcessor {
 							break;
 						case FAILED_NO_RESPONSE:
 							corebankingresponse.setCorebankingResponseDescription("Invalid Transaction Input");
+						case ACCOUNT_NOT_OK:
+							corebankingresponse.setCorebankingResponseDescription("Account not Ok");
 						default:
 							corebankingresponse.setCorebankingResponseDescription("Transaction failed to complete");
 							break;
@@ -308,6 +310,8 @@ public class WebserviceResponseProcessor {
 				 * ministatement request
 				 */
 				SpTransResponseTable msgObject = new SpTransResponseTable();
+				SpTransResponseTable msgObjectAgent1 = new SpTransResponseTable();
+
 				SpMessages msgObjectAgent = new SpMessages();
 
 				if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
@@ -382,11 +386,48 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
 
 										msgResponse.setMiniStatement(sbstmt.toString());
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
+										}
+									}
+								}
+								if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+									//send agent message
+									String messageType = "AGENT_TRANSACTION_MSG";
+
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+									if(null != messageTemplate){
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										if (null != spClients) {
+											msgResponse.setClientName(spClients.getClientName());
+										}
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
+
+										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+										if (null != msg) {
+											msgObjectAgent.setMessage(msg);
+											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+											msgObjectAgent.setMessageType("TRANSACTION");
+											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setStatus(BigInteger.ZERO);
+											msgObjectAgent.setSmsEmail("SMS");
+											msgObjectAgent.setDateTime(new Date());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
 								}
@@ -412,10 +453,46 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
+										}
+									}
+								}
+								if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+									//send agent message
+									String messageType = "AGENT_TRANSACTION_MSG";
+
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+									if(null != messageTemplate){
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										if (null != spClients) {
+											msgResponse.setClientName(spClients.getClientName());
+										}
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
+
+										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+										if (null != msg) {
+											msgObjectAgent.setMessage(msg);
+											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+											msgObjectAgent.setMessageType("TRANSACTION");
+											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setStatus(BigInteger.ZERO);
+											msgObjectAgent.setSmsEmail("SMS");
+											msgObjectAgent.setDateTime(new Date());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
 								}
@@ -473,10 +550,46 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
+										}
+									}
+								}
+								if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+									//send agent message
+									String messageType = "AGENT_TRANSACTION_MSG";
+
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+									if(null != messageTemplate){
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										if (null != spClients) {
+											msgResponse.setClientName(spClients.getClientName());
+										}
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
+
+										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+										if (null != msg) {
+											msgObjectAgent.setMessage(msg);
+											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+											msgObjectAgent.setMessageType("TRANSACTION");
+											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setStatus(BigInteger.ZERO);
+											msgObjectAgent.setSmsEmail("SMS");
+											msgObjectAgent.setDateTime(new Date());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
 								}
@@ -626,6 +739,10 @@ public class WebserviceResponseProcessor {
                                     if(null != messageTemplate){
                                         //Additional Data that may be required for the message and is not part of the cbs request and response data
                                         AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
 										SpTransTempTable spTransTempTable = crudTransactions.getTransaction(cbsrequestdata.getTransactionId());
 										cbsrequestdata.setCustomer_name(spTransTempTable.getCustomerName());
 										cbsrequestdata.setAgentNo(spTransTempTable.getRefId());
@@ -635,7 +752,36 @@ public class WebserviceResponseProcessor {
                                             msgObject.setMessage(msg);
                                         }
                                     }
+
                                 }
+								if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+									//send agent message
+									String messageType = "AGENT_TRANSACTION_MSG";
+
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+									if(null != messageTemplate){
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										if (null != spClients) {
+											msgResponse.setClientName(spClients.getClientName());
+										}
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
+
+
+										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+										if (null != msg) {
+											msgObjectAgent1.setMessage(msg);
+											msgObjectAgent1.setTrxId(cbsrequestdata.getTransactionId()+"_AGENT");
+											crudTransactions.insertAgencyMsgs(msgObjectAgent1);
+
+										}
+									}
+								}
 
 
                                 msgObject.setTrxId(cbsrequestdata.getTransactionId());
@@ -664,10 +810,47 @@ public class WebserviceResponseProcessor {
 										if(null != messageTemplate){
 											//Additional Data that may be required for the message and is not part of the cbs request and response data
 											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											if (null != spStoreUsers) {
+												msgResponse.setAgentName(spStoreUsers.getContactName());
+											}
 
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObject.setMessage(msg);
+											}
+										}
+									}
+									if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+										//send agent message
+										String messageType = "AGENT_TRANSACTION_MSG";
+
+										messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+										if(null != messageTemplate){
+											//Additional Data that may be required for the message and is not part of the cbs request and response data
+											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+											cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+											SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+											if (null != spClients) {
+												msgResponse.setClientName(spClients.getClientName());
+											}
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											if (null != spStoreUsers) {
+												msgResponse.setAgentName(spStoreUsers.getContactName());
+											}
+
+											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+											if (null != msg) {
+												msgObjectAgent.setMessage(msg);
+												msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+												msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+												msgObjectAgent.setMessageType("TRANSACTION");
+												msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+												msgObjectAgent.setStatus(BigInteger.ZERO);
+												msgObjectAgent.setSmsEmail("SMS");
+												msgObjectAgent.setDateTime(new Date());
+												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+												crudTransactions.insertAgentMsgs(msgObjectAgent);
 											}
 										}
 									}
@@ -710,6 +893,14 @@ public class WebserviceResponseProcessor {
 											//Additional Data that may be required for the message and is not part of the cbs request and response data
 											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
 											cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+											SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+											if (null != spClients) {
+												msgResponse.setClientName(spClients.getClientName());
+											}
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											if (null != spStoreUsers) {
+												msgResponse.setAgentName(spStoreUsers.getContactName());
+											}
 
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
@@ -722,6 +913,8 @@ public class WebserviceResponseProcessor {
 												msgObjectAgent.setSmsEmail("SMS");
 												msgObjectAgent.setDateTime(new Date());
 												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+												crudTransactions.insertAgentMsgs(msgObjectAgent);
+
 											}
 										}
 									}
@@ -736,9 +929,44 @@ public class WebserviceResponseProcessor {
 							}
 
 							break;
+						case CLIENT_DEPOSIT:
+							if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
+								//send agent message
+								String messageType = "AGENT_TRANSACTION_MSG";
+
+								messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
+								if(null != messageTemplate){
+									//Additional Data that may be required for the message and is not part of the cbs request and response data
+									AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+									SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+									if (null != spClients) {
+										msgResponse.setClientName(spClients.getClientName());
+									}
+									SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
+									if (null != spStoreUsers) {
+										msgResponse.setAgentName(spStoreUsers.getContactName());
+									}
+									cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+
+									String msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
+									if (null != msg) {
+										msgObjectAgent.setMessage(msg);
+										msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+										msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+										msgObjectAgent.setMessageType("TRANSACTION");
+										msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+										msgObjectAgent.setStatus(BigInteger.ZERO);
+										msgObjectAgent.setSmsEmail("SMS");
+										msgObjectAgent.setDateTime(new Date());
+										msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+										crudTransactions.insertAgentMsgs(msgObjectAgent);
+
+									}
+								}
+							}
+							break;
 					}
 					crudTransactions.insertAgencyMsgs(msgObject);
-					crudTransactions.insertAgentMsgs(msgObjectAgent);
 				}
 				else {
 					LOGGER.info("Persisting messages for mst or client balance | 3");
