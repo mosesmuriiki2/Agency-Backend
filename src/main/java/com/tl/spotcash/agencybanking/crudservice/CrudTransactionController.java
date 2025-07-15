@@ -1325,6 +1325,7 @@ public class CrudTransactionController {
 
 
 public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeUserId) {
+
     String query = "SELECT COUNT(*) AS COUNT_RESULT\n" +
             "FROM SP_STORE_USER_SERVICE_SUBSCRIPTION\n" +
             "WHERE CLIENT_ID = :clientId\n" +
@@ -1375,6 +1376,21 @@ public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb) {
         if (!result.isEmpty()) {
             Object agentId = result.get(0);  // It’s already a scalar value (e.g., BigDecimal)
             return agentId != null ? agentId.toString() : null;
+        }
+        return null;
+    }
+
+
+    public String fetchServiceCode(String serviceCode) {
+        String query = "SELECT SERVICE_CODE FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode";
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("serviceCode", serviceCode);
+
+        List<Object> result = crudService.fetchWithNativeQuery(query, params, 0, 1); // one column, so List<Object>
+
+        if (!result.isEmpty()) {
+            return result.get(0) != null ? result.get(0).toString() : null;
         }
         return null;
     }

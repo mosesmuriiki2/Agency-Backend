@@ -209,17 +209,13 @@ public class ApiRequestController {
             try {
                 String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(storeId));
                 LOGGER.info("Agent ID from DB for storeId {}: {}", storeId, agentIdFromDb);
+                String validServiceCode = crudTransactions.fetchServiceCode(serviceCode);
+
 
                 boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
-                if (!agentServiceEnabled) {
-                    PosResponseMapper response = new PosResponseMapper();
-                    response.setResponseCode("01");
-                    response.setResponseData(Collections.singletonMap("message", "Agent is not subscribed to the requested service"));
-                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
-                }
-                else {
+                boolean skipStoreUserSubscriptionCheck = "AGBAL".equalsIgnoreCase(serviceCode);
 
+                if (!skipStoreUserSubscriptionCheck && agentServiceEnabled) {
                     // Check if store user is subscribed to the same service
                     boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
                             serviceCode,
@@ -230,7 +226,7 @@ public class ApiRequestController {
                     if (!storeUserSubscribed) {
                         LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
 
-                        String errorMessage = "You are not subscribed to this service";
+                       String errorMessage = "You are not subscribed to this service";
 
                         // Build response object
                         PosResponseMapper response = new PosResponseMapper();
@@ -879,81 +875,55 @@ public class ApiRequestController {
             while (keys.hasNext()) {
                 String serviceName = keys.next();
                 String serviceCode = serviceMap.getString(serviceName);
-
                 JSONObject serviceResult = new JSONObject();
                 serviceResult.put("serviceName", serviceName);
                 serviceResult.put("serviceCode", serviceCode);
 
-                SpServiceSubscriptions clientSubscription =
-                        crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+                boolean skipCheck = "AGBAL".equalsIgnoreCase(serviceCode);
 
-                if (clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus())) {
+                SpServiceSubscriptions clientSubscription = crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+
+                boolean isSubscribed = clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus());
+                serviceResult.put("subscribed", isSubscribed);
+
+                if (isSubscribed) {
                     atLeastOneSubscribed = true;
                     subscribedServices.add(serviceName);
-                    //check if  AGENT_SERVICE_SUBSCRIPTION is On
 
+                    if (!skipCheck) {
+                        String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(agentId));
+                        LOGGER.info("Agent ID from DB for storeId {}: {}", storeUserId, agentIdFromDb);
 
-                    /// ////////////////////////////////
+                        boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
+                        serviceResult.put("agentServiceEnabled", agentServiceEnabled);
 
-                    String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(agentId));
-                    LOGGER.info("Agent ID from DB for storeId {}: {}", storeUserId, agentIdFromDb);
-
-                    boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
-                    if (!agentServiceEnabled) {
-                        PosResponseMapper errorResponse = new PosResponseMapper();
-                        errorResponse.setResponseCode("01");
-                        errorResponse.setResponseData(Collections.singletonMap("message", "Agent is not subscribed to the requested service"));
-                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
-                        return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
-                    }
-
-                    else {
-
-                        // Check if store user is subscribed to the same service
                         boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
                                 serviceCode,
                                 Long.parseLong(clientId),
                                 Long.parseLong(storeUserId)
                         );
+                        serviceResult.put("storeUserSubscribed", storeUserSubscribed);
+
+                        if (!agentServiceEnabled) {
+                            LOGGER.warn("Agent [{}] is NOT subscribed to service [{}]", agentIdFromDb, serviceCode);
+                        }
 
                         if (!storeUserSubscribed) {
                             LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
-
-                            String errorMessage = "You are not subscribed to this service";
-
-                            // Build response object
-                            PosResponseMapper errorResponse = new PosResponseMapper();
-                            errorResponse.setResponseCode("01");
-
-                            // Header section
-                            Map<String, String> header = new HashMap<>();
-                            header.put("sc", "01"); // Status code
-                            header.put("sd", errorMessage); // Status description
-                            errorResponse.setHeader(header);
-
-                            // Body section
-                            Map<String, Object> responseData = new HashMap<>();
-                            responseData.put("message", errorMessage);
-                            errorResponse.setResponseData(responseData);
-
-                            // Encrypt and return
-                            String encryptedResponse = Crypt.encrypt(
-                                    new ObjectMapper().writeValueAsString(response),
-                                    secretKey
-                            );
-
-                            return ResponseEntity
-                                    .status(HttpStatus.FORBIDDEN)
-                                    .headers(responseHeaders)
-                                    .body(encryptedResponse);
                         }
+                    } else {
+                        serviceResult.put("agentServiceEnabled", true);
+                        serviceResult.put("storeUserSubscribed", true);
                     }
+
+                } else {
+                    unsubscribedServices.add(serviceName);
+                    serviceResult.put("agentServiceEnabled", false);
+                    serviceResult.put("storeUserSubscribed", false);
                 }
+
                 results.put(serviceResult);
             }
-
-            response.put("data", results);
-            response.put("code", "00");
 
         } catch (Exception e) {
             response.put("message", "You are not subscribed to this service...");
