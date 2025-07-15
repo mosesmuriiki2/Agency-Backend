@@ -6,13 +6,11 @@ import com.tl.spotcash.agencybanking.repository.CrudService;
 import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
-import org.hibernate.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -1325,13 +1323,16 @@ public class CrudTransactionController {
     }
 
 
-//    public boolean isStoreUserSubscribedToService(String serviceCode, long l, long l1) {
-//    }
+
 public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeUserId) {
-    String query = "SELECT COUNT(*) AS COUNT_RESULT FROM SP_STORE_USER_SERVICE_SUBSCRIPTION " +
-            "WHERE CLIENT_ID = :clientId AND STORE_USER_ID = :storeUserId " +
-            "AND SERVICE_ID = (SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode AND AGENCY_SERVICES = 1) " +
-            "AND STATUS = 1";
+    String query = "SELECT COUNT(*) AS COUNT_RESULT\n" +
+            "FROM SP_STORE_USER_SERVICE_SUBSCRIPTION\n" +
+            "WHERE CLIENT_ID = :clientId\n" +
+            "  AND STORE_USER_ID = :storeUserId\n" +
+            "  AND SERVICE_ID = (\n" +
+            "    SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode\n" +
+            "  )\n" +
+            "  AND STATUS = 1\n";
 
     Map<String, Object> params = new HashMap<>();
     params.put("clientId", clientId);
@@ -1351,6 +1352,32 @@ public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId,
 
     return false;
 }
+
+
+//    public boolean isAgentServiceSubscriptionEnabled(long l) {
+//    }
+public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb) {
+    String query = "SELECT AGENT_SERVICE_SUBSCRIPTION FROM SP_AGENTS WHERE AGENT_ID = :agentIdFromDb AND AGENT_SERVICE_SUBSCRIPTION = 1";
+
+    Map<String, Object> params = new HashMap<>();
+    params.put("agentIdFromDb", agentIdFromDb);
+
+    List<Object> result = crudService.fetchWithNativeQuery(query, params, 0, 1);
+
+    return !result.isEmpty(); // If any record returned, service subscription is enabled
+}
+    public String fetchAgentIdFromStoreId(BigDecimal storeId) {
+        String sql = "SELECT AGENT_ID FROM SP_AGENT_STORES WHERE AGENT_STORE_ID = :storeId";
+        Map<String, Object> params = new HashMap<>();
+        params.put("storeId", storeId);
+
+        List<Object> result = crudService.fetchWithNativeQuery(sql, params, 0, 1);
+        if (!result.isEmpty()) {
+            Object agentId = result.get(0);  // It’s already a scalar value (e.g., BigDecimal)
+            return agentId != null ? agentId.toString() : null;
+        }
+        return null;
+    }
 
 
 }

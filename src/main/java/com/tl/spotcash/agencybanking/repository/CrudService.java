@@ -167,4 +167,5 @@ public interface CrudService {
     SessionFactory getSessionFactory();
 
 
+   // List<Object> fetchWithNativeQuery(String query, Map<String, Object> params);
 }

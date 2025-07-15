@@ -207,42 +207,58 @@ public class ApiRequestController {
             LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " + serviceCode);
 
             try {
-                // Check if store user is subscribed to the same service
-                boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
-                        serviceCode,
-                        Long.parseLong(clientID),
-                        Long.parseLong(storeUserId)
-                );
+                String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(storeId));
+                LOGGER.info("Agent ID from DB for storeId {}: {}", storeId, agentIdFromDb);
 
-                if (!storeUserSubscribed) {
-                    LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
-
-                    String errorMessage = "You are not subscribed to this service";
-
+                boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
+                if (!agentServiceEnabled) {
                     PosResponseMapper response = new PosResponseMapper();
                     response.setResponseCode("01");
+                    response.setResponseData(Collections.singletonMap("message", "Agent is not subscribed to the requested service"));
+                    String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
+                }
+                else {
 
-                    // Optional: add header (sc = status code, sd = status description)
-                    Map<String, String> header = new HashMap<>();
-                    header.put("sc", "01");
-                    header.put("sd", errorMessage);
-                    response.setHeader(header);
-
-                    // Add response message
-                    Map<String, Object> responseData = new HashMap<>();
-                    responseData.put("message", errorMessage);
-                    response.setResponseData(responseData);
-
-                    String encryptedResponse = Crypt.encrypt(
-                            new ObjectMapper().writeValueAsString(response),
-                            secretKey
+                    // Check if store user is subscribed to the same service
+                    boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
+                            serviceCode,
+                            Long.parseLong(clientID),
+                            Long.parseLong(storeUserId)
                     );
 
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .headers(responseHeaders)
-                            .body(encryptedResponse);
-                }
+                    if (!storeUserSubscribed) {
+                        LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
 
+                        String errorMessage = "You are not subscribed to this service";
+
+                        // Build response object
+                        PosResponseMapper response = new PosResponseMapper();
+                        response.setResponseCode("01");
+
+                        // Header section
+                        Map<String, String> header = new HashMap<>();
+                        header.put("sc", "01"); // Status code
+                        header.put("sd", errorMessage); // Status description
+                        response.setHeader(header);
+
+                        // Body section
+                        Map<String, Object> responseData = new HashMap<>();
+                        responseData.put("message", errorMessage);
+                        response.setResponseData(responseData);
+
+                        // Encrypt and return
+                        String encryptedResponse = Crypt.encrypt(
+                                new ObjectMapper().writeValueAsString(response),
+                                secretKey
+                        );
+
+                        return ResponseEntity
+                                .status(HttpStatus.FORBIDDEN)
+                                .headers(responseHeaders)
+                                .body(encryptedResponse);
+                    }
+                }
 
                 boolean chargeableService = crudTransactions.isServiceChargeable(serviceCode);
                 JSONObject errorMessageObject = new JSONObject();
