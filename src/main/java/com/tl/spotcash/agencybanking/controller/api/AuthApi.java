@@ -206,6 +206,11 @@ public class AuthApi {
         String decodedUniqueID = requestMap.get("uniqueId");
         String deviceId = requestMap.get("deviceId");
         String clientId = requestMap.get("clientId");
+        Float appVersion = null;
+        try {
+            if(!ObjectUtils.isEmpty(requestMap.get("appVersion"))) appVersion = Float.parseFloat(requestMap.get("appVersion"));
+        }
+        catch (Exception e) {e.printStackTrace();}
 
         try {
             if (decodedMsisdn != null && decodedPassword != null) {
@@ -230,6 +235,10 @@ public class AuthApi {
 
                 //Reset the pin retry count to 0 after successful authentication
                 crudTransactions.resetStoreUserPinRetry(decodedMsisdn);
+
+                //Gets the agentId using the agentStoreId and verifies if the agentStore and agent are active.
+                // If not, restrict access.
+                String agentId = crudTransactions.fetchAgentIdForAuthentication(String.valueOf(storeUser.getAgentStoreId()));
 
                 //checks if the agent is blacklisted
                 if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUser.getStoreUserId().toString()))) {
@@ -265,18 +274,98 @@ public class AuthApi {
                     }
 
                     if (crudTransactions.fetchforceUpdateStatus(spAgentStore.getClientId()).equals("1")) {
-                        crudTransactions.sendSmswithLink(spAgentStore.getClientId(), storeUser.getContactMsisdn());
-                        LOGGER.error(" ---------------- AGENT STORE APP VERSION DEPRECATED ---------------- ");
-                        String errorNarration = errorMessageService.getErrorMessage(
-                                clientId, "appVersionDeprecated",
-                                "Agent app you're using is of a lower version, Kindly check Sms with link to download the new app!");
+                        Float currentVersion = transactionService.getCurrentVersion(agentId);
+                        if(ObjectUtils.isEmpty(appVersion) || (!ObjectUtils.isEmpty(currentVersion) && Float.compare(appVersion, currentVersion) < 0)){
+                            crudTransactions.sendSmswithLink(spAgentStore.getClientId(), storeUser.getContactMsisdn());
+                            LOGGER.error(" ---------------- AGENT STORE APP VERSION DEPRECATED ---------------- ");
+                            String errorNarration = errorMessageService.getErrorMessage(
+                                    clientId, "appVersionDeprecated",
+                                    "Agent app you're using is of a lower version, Kindly check Sms with link to download the new app!");
 
-                        response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
-                        response.setErrorNarration(errorNarration);
-                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
-                                        encryptionKey));
+                            response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
+                            response.setErrorNarration(errorNarration);
+                            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                            encryptionKey));
+                        }
+                        else {
+                            if (spAgentStore.getDeviceId().equals("0")) {
+                                LOGGER.info("**********************First time onboarding agent. Saving new device to db");
+                                crudTransactions.saveNewDeviceId(spAgentStore.getAgentStoreId(), deviceId);
+                                spAgentStore.setContactMsisdn(storeUser.getContactMsisdn());
+                                spAgentStore.setContactName(storeUser.getContactName());
+                                response.setAgentStores(spAgentStore);
+                            }
+                            else {
+                                if (spAgentStore.getDeviceId().equals(deviceId)) {
+                                    LOGGER.info(" ---------------- AGENT STORE DEVICE ID VERIFIED SUCCESSFULLY ---------------- ");
 
+                                    //Reset the deactivation count to 0 after successful check
+                                    crudTransactions.resetStoreUserDeactivationCount(decodedMsisdn);
+
+                                    spAgentStore.setContactMsisdn(storeUser.getContactMsisdn());
+                                    spAgentStore.setContactName(storeUser.getContactName());
+                                    response.setAgentStores(spAgentStore);
+                                }
+                                else {
+                                    LOGGER.error(" ---------------- INVALID AGENT DEVICE: {} ---------------- ", deviceId);
+
+                                    //Get the count
+                                    SpAgents spAgent = crudTransactions.fetchAgentData(BigInteger.valueOf(Long.parseLong(clientId)));
+                                    int deactivationCount = spAgent != null ?  spAgent.getDeactivationCount() : 0;
+                                    String spAgentId = spAgent != null ? String.valueOf(spAgent.getAgentId())  : "0";
+
+                                    if(deactivationCount > 0){
+                                        //check if the storeUser/Agent has exceeded the count
+                                        int retryCount = storeUser.getDeactivationCount();
+
+                                        //update store user deactivation count
+                                        crudTransactions.updateStoreUserDeactivationCount(decodedMsisdn,
+                                                String.valueOf(++retryCount));
+
+                                        if(retryCount >= deactivationCount){
+                                            //Deactivate the store user
+                                            crudTransactions.deactivatedStoreUser(decodedMsisdn);
+                                            SpAgentDeactivations spAgentDeactivations = new SpAgentDeactivations();
+                                            spAgentDeactivations.setDateCreated(new Date(System.currentTimeMillis()));
+                                            spAgentDeactivations.setAgentId(BigInteger.valueOf(Long.parseLong(spAgentId)));
+                                            spAgentDeactivations.setClientId(BigInteger.valueOf(Long.parseLong(clientId)));
+                                            spAgentDeactivations.setDeactivationType("Store User Deactivation");
+                                            spAgentDeactivations.setStatus("Pending");
+                                            spAgentDeactivations.setStoreUserId(storeUser.getStoreUserId());
+                                            spAgentDeactivations.setDeactivationReason("Deactivated for using an invalid device.");
+                                            spAgentDeactivations.setAgentStoreId(storeUser.getAgentStoreId());
+                                            databaseCrudService.save(spAgentDeactivations);
+
+                                            //Reset the deactivation count to 0
+                                            crudTransactions.resetStoreUserDeactivationCount(decodedMsisdn);
+
+                                            String errorNarration = errorMessageService.getErrorMessage(
+                                                    clientId, "invalidDeviceDeactivation",
+                                                    "Your account has been deactivated for using the wrong device!" +
+                                                            " Contact sacco for activation");
+
+                                            response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                                            response.setErrorNarration(errorNarration);
+
+                                            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                                                    Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                                            encryptionKey));
+                                        }
+                                    }
+
+                                    String errorNarration = errorMessageService.getErrorMessage(
+                                            clientId, "invalidDevice",
+                                            "Dear Agent, we have noticed a change in device. " +
+                                                    "Please use the correct device to prevent your account from being deactivated.");
+                                    response.setSuccessStatus(ResponseCodes.FAILURE.getCode());
+                                    response.setErrorNarration(errorNarration);
+                                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response),
+                                                    encryptionKey));
+                                }
+                            }
+                        }
                     }
                     else {
                         if (spAgentStore.getDeviceId().equals("0")) {
@@ -389,9 +478,7 @@ public class AuthApi {
                     }
                 }
 
-                //Gets the agentId using the agentStoreId and verifies if the agentStore and agent are active.
-                // If not, restrict access.
-                String agentId = crudTransactions.fetchAgentIdForAuthentication(String.valueOf(storeUser.getAgentStoreId()));
+
                 String storeId = String.valueOf(storeUser.getAgentStoreId());
                 boolean requireOTP = false;
 
@@ -408,6 +495,7 @@ public class AuthApi {
                 if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
                     requireOTP = transactionService.checkUniqueDeviceId(storeId, decodedUniqueID);
                 }
+                else requireOTP = transactionService.isOtpOnLoginRequired(agentId);
 
                 String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
                 if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {
@@ -445,8 +533,7 @@ public class AuthApi {
                 }
                 if (requireOTP) {
                     response.setRequireOTP(requireOTP);
-                    return ResponseEntity.ok().body(
-                            Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
+                    return ResponseEntity.ok().body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey));
                 }
                 String sec = jwtUtil.generateRandomKey(16);//transactionService.generateRandomString();
 
