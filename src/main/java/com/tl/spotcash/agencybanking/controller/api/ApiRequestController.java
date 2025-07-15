@@ -870,8 +870,6 @@ public class ApiRequestController {
             JSONObject serviceMap = new JSONObject(serviceIdJson);
             Iterator<String> keys = serviceMap.keys();
 
-            boolean isStoreUserSubscriptionEnabled =
-                    "1".equalsIgnoreCase(crudTransactions.fetchSystemConfigValue("AGENT_SERVICE_SUBSCRIPTION"));
 
             boolean atLeastOneSubscribed = false;
             JSONArray results = new JSONArray();
@@ -892,51 +890,70 @@ public class ApiRequestController {
                 if (clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus())) {
                     atLeastOneSubscribed = true;
                     subscribedServices.add(serviceName);
+                    //check if  AGENT_SERVICE_SUBSCRIPTION is On
 
-                    if (isStoreUserSubscriptionEnabled) {
-                        SpServiceSubscriptions storeUserSubscription =
-                                crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
 
-                        if (storeUserSubscription != null && "1".equalsIgnoreCase(storeUserSubscription.getStatus())) {
-                            serviceResult.put("status", "subscribed");
-                            serviceResult.put("scope", "storeUser");
-                            serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(storeUserSubscription)));
-                        } else {
-                            serviceResult.put("status", "not_subscribed");
-                            serviceResult.put("scope", "storeUser");
-                            unsubscribedServices.add(serviceName);
-                        }
-                    } else {
-                        serviceResult.put("status", "subscribed");
-                        serviceResult.put("scope", "client");
-                        serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(clientSubscription)));
+                    /// ////////////////////////////////
+
+                    String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(agentId));
+                    LOGGER.info("Agent ID from DB for storeId {}: {}", storeUserId, agentIdFromDb);
+
+                    boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
+                    if (!agentServiceEnabled) {
+                        PosResponseMapper errorResponse = new PosResponseMapper();
+                        errorResponse.setResponseCode("01");
+                        errorResponse.setResponseData(Collections.singletonMap("message", "Agent is not subscribed to the requested service"));
+                        String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(responseHeaders).body(encryptedRes);
                     }
-                } else {
-                    serviceResult.put("status", "not_subscribed");
-                    serviceResult.put("scope", "client");
-                    unsubscribedServices.add(serviceName);
-                }
 
+                    else {
+
+                        // Check if store user is subscribed to the same service
+                        boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
+                                serviceCode,
+                                Long.parseLong(clientId),
+                                Long.parseLong(storeUserId)
+                        );
+
+                        if (!storeUserSubscribed) {
+                            LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
+
+                            String errorMessage = "You are not subscribed to this service";
+
+                            // Build response object
+                            PosResponseMapper errorResponse = new PosResponseMapper();
+                            errorResponse.setResponseCode("01");
+
+                            // Header section
+                            Map<String, String> header = new HashMap<>();
+                            header.put("sc", "01"); // Status code
+                            header.put("sd", errorMessage); // Status description
+                            errorResponse.setHeader(header);
+
+                            // Body section
+                            Map<String, Object> responseData = new HashMap<>();
+                            responseData.put("message", errorMessage);
+                            errorResponse.setResponseData(responseData);
+
+                            // Encrypt and return
+                            String encryptedResponse = Crypt.encrypt(
+                                    new ObjectMapper().writeValueAsString(response),
+                                    secretKey
+                            );
+
+                            return ResponseEntity
+                                    .status(HttpStatus.FORBIDDEN)
+                                    .headers(responseHeaders)
+                                    .body(encryptedResponse);
+                        }
+                    }
+                }
                 results.put(serviceResult);
             }
 
             response.put("data", results);
             response.put("code", "00");
-
-            if (!subscribedServices.isEmpty()) {
-                response.put("subscribedMessage", "Subscribed services: " + String.join(", ", subscribedServices));
-            }
-
-            if (!unsubscribedServices.isEmpty()) {
-                response.put("unsubscribedMessage", "Not subscribed to: " + String.join(", ", unsubscribedServices));
-            }
-
-            if (subscribedServices.isEmpty()) {
-                response.put("message", "You are not subscribed to this service.");
-                response.put("code", "01");
-            } else {
-                response.put("message", "Subscription check complete.");
-            }
 
         } catch (Exception e) {
             response.put("message", "You are not subscribed to this service...");
@@ -945,128 +962,11 @@ public class ApiRequestController {
                     .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
         }
 
-
-//        try {
-//            String serviceIdJson = requestMap.get("serviceID"); // JSON string
-//            clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
-//            storeUserId = requestMap.get("ID");
-//
-//            JSONObject serviceMap = new JSONObject(serviceIdJson);
-//            Iterator<String> keys = serviceMap.keys();
-//
-//            boolean isStoreUserSubscriptionEnabled =
-//                    "1".equalsIgnoreCase(crudTransactions.fetchSystemConfigValue("AGENCY_SERVICES"));
-//
-//            boolean atLeastOneSubscribed = false;
-//            JSONArray results = new JSONArray();
-//
-//            while (keys.hasNext()) {
-//                String serviceName = keys.next();
-//                String serviceCode = serviceMap.getString(serviceName);
-//
-//                JSONObject serviceResult = new JSONObject();
-//                serviceResult.put("serviceName", serviceName);
-//                serviceResult.put("serviceCode", serviceCode);
-//
-//                SpServiceSubscriptions clientSubscription =
-//                        crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
-//
-//                if (clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus())) {
-//                    atLeastOneSubscribed = true;
-//
-//                    if (isStoreUserSubscriptionEnabled) {
-//                        SpServiceSubscriptions storeUserSubscription =
-//                                crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
-//
-//                        if (storeUserSubscription != null && "1".equalsIgnoreCase(storeUserSubscription.getStatus())) {
-//                            serviceResult.put("status", "subscribed");
-//                            serviceResult.put("scope", "storeUser");
-//                            serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(storeUserSubscription)));
-//                        } else {
-//                            serviceResult.put("status", "not_subscribed");
-//                            serviceResult.put("scope", "storeUser");
-//                        }
-//                    } else {
-//                        serviceResult.put("status", "subscribed");
-//                        serviceResult.put("scope", "client");
-//                        serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(clientSubscription)));
-//                    }
-//
-//                } else {
-//                    serviceResult.put("status", "not_subscribed");
-//                    serviceResult.put("scope", "client");
-//                }
-//
-//                results.put(serviceResult);
-//            }
-//
-//            if (atLeastOneSubscribed) {
-//                response.put("message", "Subscribed");
-//                response.put("code", "00");
-//                response.put("data", results);
-//            } else {
-//                response.put("message", "You are not subscribed to this service.");
-//                response.put("code", "01");
-//                response.put("data", results);
-//            }
-//
-//        }
-//
-//
-//        catch (Exception e) {
-//            response.put("message", "You are not subscribed to this service...");
-//            response.put("code", "01");
-//            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-//                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-//            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
-//        }
-//        return ResponseEntity.status(HttpStatus.OK)
-//                .headers(responseHeaders)
-//                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-
         return ResponseEntity.status(HttpStatus.OK)
                 .headers(responseHeaders)
                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
     }
 
-//        try {
-//            String serviceIdJson = requestMap.get("serviceID"); // JSON string: {"customerbalance":"SCBE", ...}
-//             clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
-//             storeUserId = requestMap.get("ID");
-//
-//            JSONObject serviceMap = new JSONObject(serviceIdJson); // parse JSON map
-//
-//            JSONArray results = new JSONArray();
-//
-//            Iterator<String> keys = serviceMap.keys();
-//            while (keys.hasNext()) {
-//                String serviceName = keys.next(); // e.g. "cashdeposit"
-//                String serviceCode = serviceMap.getString(serviceName); // e.g. "SDT"
-//
-//                SpServiceSubscriptions subscription = crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
-//
-//                JSONObject serviceResult = new JSONObject();
-//                serviceResult.put("serviceName", serviceName);
-//                serviceResult.put("serviceCode", serviceCode);
-//
-//                if (subscription != null && "1".equalsIgnoreCase(subscription.getStatus())) {
-//                    serviceResult.put("status", "subscribed");
-//                    serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(subscription)));
-//                } else {
-//                    serviceResult.put("status", "not_subscribed");
-//                }
-//
-//                results.put(serviceResult);
-//            }
-//
-//            response.put("code", "00");
-//            response.put("message", "Subscriptions fetched successfully");
-//            response.put("entity", results);
-//
-//            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-//                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-//
-//        }
 
 
 
