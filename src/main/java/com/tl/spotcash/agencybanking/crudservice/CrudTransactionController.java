@@ -1,27 +1,25 @@
 package com.tl.spotcash.agencybanking.crudservice;
 
-import com.sun.org.apache.xerces.internal.impl.xs.util.ShortListImpl;
 import com.tl.spotcash.agencybanking.dao.Spotcashdaoimpl;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.repository.CrudService;
 import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
+import org.hibernate.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.sql.Time;
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * @author liam
@@ -31,6 +29,11 @@ public class CrudTransactionController {
 
     @Autowired
     Environment environment;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+
+
 
     @Autowired
     CrudService crudService;
@@ -38,7 +41,9 @@ public class CrudTransactionController {
     @Autowired
     ErrorMessageService errorMessageService;
 
+
     private static final Logger LOGGER = LoggerFactory.getLogger(CrudTransactionController.class);
+
 
 
     public String fetchBMSdata(String query) {
@@ -262,9 +267,9 @@ public class CrudTransactionController {
     }
 
     //overloaded
-    public SpServiceSubscriptions fetchServicesubscriptionData1(String serviceCode, BigInteger client_id) {
+    public SpServiceSubscriptions fetchServicesubscriptionData1(String serviceCode, String client_id, String ID) {
         try {
-            return new Spotcashdaoimpl(environment, crudService).fetchServicesubscriptionData1(serviceCode, client_id);
+            return new Spotcashdaoimpl(environment, crudService).fetchServicesubscriptionData1(serviceCode, client_id,ID);
         } catch (Exception e) {
             LOGGER.error("THERE WAS AN ERROR FETCHING SERVICE SUBSCRIPTION DATA #" + e.getLocalizedMessage());
             return null;
@@ -1311,6 +1316,41 @@ public class CrudTransactionController {
             return null;
         }
     }
+
+    public String fetchSystemConfigValue(String configKey) {
+        // Here we assume you're trying to check if AGENCY_SERVICES = 1
+        String sql = "SELECT AGENCY_SERVICES FROM SP_SERVICES WHERE AGENCY_SERVICES = 1";
+        List<String> results = jdbcTemplate.queryForList(sql, String.class);
+        return results.isEmpty() ? null : results.get(0);
+    }
+
+
+//    public boolean isStoreUserSubscribedToService(String serviceCode, long l, long l1) {
+//    }
+public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeUserId) {
+    String query = "SELECT COUNT(*) AS COUNT_RESULT FROM SP_STORE_USER_SERVICE_SUBSCRIPTION " +
+            "WHERE CLIENT_ID = :clientId AND STORE_USER_ID = :storeUserId " +
+            "AND SERVICE_ID = (SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode AND AGENCY_SERVICES = 1) " +
+            "AND STATUS = 1";
+
+    Map<String, Object> params = new HashMap<>();
+    params.put("clientId", clientId);
+    params.put("storeUserId", storeUserId);
+    params.put("serviceCode", serviceCode);
+
+
+    List<Object> result = crudService.fetchWithNativeQuery(query, params, 0, 1);
+    if (result.isEmpty()) return false;
+
+    Object countValue = result.get(0);
+    if (countValue instanceof BigDecimal) {
+        return ((BigDecimal) countValue).intValue() > 0;
+    } else if (countValue instanceof Number) {
+        return ((Number) countValue).intValue() > 0;
+    }
+
+    return false;
+}
 
 
 }

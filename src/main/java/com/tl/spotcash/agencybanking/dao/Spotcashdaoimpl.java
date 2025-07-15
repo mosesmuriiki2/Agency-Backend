@@ -458,7 +458,7 @@ public class Spotcashdaoimpl {
     }
 
 
-    public SpServiceSubscriptions fetchServicesubscriptionData1(String service_code, BigInteger client_id) {
+    public SpServiceSubscriptions fetchServicesubscriptionData1(String service_code, String client_id, String ID) {
         List<SpServiceSubscriptions> serviceSubscriptionses = databaseCrudService.fetchWithHibernateQuery("Select r from SpServiceSubscriptions r "
                 + "where serviceId in (Select s.id from SpServices s where serviceCode= '"+service_code+"' ) and clientId= '" + client_id + "' ", Collections.EMPTY_MAP);
         return serviceSubscriptionses.isEmpty() ? null : serviceSubscriptionses.get(0);

@@ -25,6 +25,7 @@ import com.tl.spotcash.agencybanking.utils.SharedFunctions;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
 import com.tl.spotcash.agencybanking.xiputils.SpotcashTrxDetails;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -87,6 +88,7 @@ public class ApiRequestController {
     /**
      * This endpoint handles all transactions performed by an Agent excluding utility transactions.
      * Utility transactions are handled by the '/utilities' endpoint.
+     *
      * @param payload
      * @param request
      * @return
@@ -104,11 +106,14 @@ public class ApiRequestController {
 
         String encryptionKey = environment.getRequiredProperty("app.secretKey");
         //Tokens that contain the deviceId use a dynamic encryption Key
-        if(!ObjectUtils.isEmpty(deviceId)){
+        if (!ObjectUtils.isEmpty(deviceId)) {
             //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
-            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
-            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
         }
 
         EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
@@ -117,8 +122,9 @@ public class ApiRequestController {
         // Fetch dataKey from the DB using the received token
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
-        else{
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
@@ -148,7 +154,7 @@ public class ApiRequestController {
         }
 
         // checks if the request is within working hours
-        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
             // Transaction is outside working hours.
             LOGGER.error("Transaction Request is outside working hours!");
             String errorNarration = errorMessageService.getErrorMessage(
@@ -160,7 +166,7 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
         }
 
-        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""),  secretKey);
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""), secretKey);
         LOGGER.info("REQUEST FROM DEVICE " + requestParams);
         HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
         String storeId = requestBody.getRequestData().getAgentSid();
@@ -168,7 +174,7 @@ public class ApiRequestController {
         String clientID = requestBody.getHeader().getClientId();
         String serviceCode = requestBody.getRequestData().getTxnType();
         String amount = requestBody.getRequestData().getAmount();
-        boolean clientSubscribed = transactionService.checkSubscription(serviceCode,clientID);
+        boolean clientSubscribed = transactionService.checkSubscription(serviceCode, clientID);
 
         if (crudTransactions.fetchAgentWithId(agentId).getFence().equals(BigInteger.ONE)) {
             Optional<SpAgentStores> optionalAgentStore = Optional.ofNullable(
@@ -197,11 +203,49 @@ public class ApiRequestController {
             }
         }
 
-        if(clientSubscribed){
-            LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " +serviceCode);
+        if (clientSubscribed) {
+            LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE ----- " + serviceCode);
+
             try {
+                // Check if store user is subscribed to the same service
+                boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
+                        serviceCode,
+                        Long.parseLong(clientID),
+                        Long.parseLong(storeUserId)
+                );
+
+                if (!storeUserSubscribed) {
+                    LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
+
+                    String errorMessage = "You are not subscribed to this service";
+
+                    PosResponseMapper response = new PosResponseMapper();
+                    response.setResponseCode("01");
+
+                    // Optional: add header (sc = status code, sd = status description)
+                    Map<String, String> header = new HashMap<>();
+                    header.put("sc", "01");
+                    header.put("sd", errorMessage);
+                    response.setHeader(header);
+
+                    // Add response message
+                    Map<String, Object> responseData = new HashMap<>();
+                    responseData.put("message", errorMessage);
+                    response.setResponseData(responseData);
+
+                    String encryptedResponse = Crypt.encrypt(
+                            new ObjectMapper().writeValueAsString(response),
+                            secretKey
+                    );
+
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .headers(responseHeaders)
+                            .body(encryptedResponse);
+                }
+
+
                 boolean chargeableService = crudTransactions.isServiceChargeable(serviceCode);
-                JSONObject errorMessageObject  = new JSONObject();
+                JSONObject errorMessageObject = new JSONObject();
 
                 SpServiceSubscriptions spServiceSubscriptions;
                 BigDecimal transactionAmt = new BigDecimal(amount);
@@ -211,24 +255,27 @@ public class ApiRequestController {
                 BigDecimal totalTrxAmount = BigDecimal.ZERO;
 
                 //Fetch subscription data only when it is a chargeable service
-                if(chargeableService){
+                if (chargeableService) {
                     spServiceSubscriptions = crudTransactions.fetchServicesubscriptionData(
-                            serviceCode,new BigInteger(clientID));
+                            serviceCode, new BigInteger(clientID));
 
-                    try{ errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages()); }
-                    catch (JSONException e) {e.printStackTrace();}
+                    try {
+                        errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
+                    } catch (JSONException e) {
+                        e.printStackTrace();
+                    }
 
                     minAmount = spServiceSubscriptions.getMinAmount() == null
                             ? BigDecimal.ZERO : spServiceSubscriptions.getMinAmount();
-                    maxAmount = spServiceSubscriptions.getMaxAmount()  == null
-                            ?  BigDecimal.ZERO : spServiceSubscriptions.getMaxAmount();
+                    maxAmount = spServiceSubscriptions.getMaxAmount() == null
+                            ? BigDecimal.ZERO : spServiceSubscriptions.getMaxAmount();
                     maxDaily = spServiceSubscriptions.getMaxDaily() == null
                             ? BigDecimal.ZERO : BigDecimal.valueOf(spServiceSubscriptions.getMaxDaily().longValue());
                     totalTrxAmount = crudTransactions.getMaximumDailyAmount(
                             clientID, requestBody.getHeader().getMsisdn(), serviceCode).add(transactionAmt);
                 }
 
-                if(!chargeableService || (transactionAmt.compareTo(maxAmount) < 1 // Less than or equal to max Amount
+                if (!chargeableService || (transactionAmt.compareTo(maxAmount) < 1 // Less than or equal to max Amount
                         && totalTrxAmount.compareTo(maxDaily) < 1 // Less than or equal to max Daily
                         && transactionAmt.compareTo(minAmount) >= 0)) { // Greater than or equal to min amount
                     if (!transactionService.deviceJourneyIsValidForTransaction(request, requestParams)) {
@@ -245,7 +292,7 @@ public class ApiRequestController {
                             .noneMatch(serviceCode::equalsIgnoreCase);
 
                     //checks if Agent is Blacklisted.
-                    if(shouldCheckIfBlacklisted) {
+                    if (shouldCheckIfBlacklisted) {
                         if (transactionService.agentIsBlacklisted(requestParams)) {
                             LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
                             String errorNarration = errorMessageService.getErrorMessage(
@@ -254,29 +301,27 @@ public class ApiRequestController {
 
                             PosResponseMapper isoresponseData = new PosResponseMapper();
                             isoresponseData.setResponseCode("02");
-                            Map<String, String> header = new HashMap<String, String>(){{
+                            Map<String, String> header = new HashMap<String, String>() {{
                                 put("sc", "02");
                                 put("sd", errorNarration);
                             }};
                             isoresponseData.setHeader(header);
-                            Map<String, Object> responseData = new HashMap<String, Object>(){{
+                            Map<String, Object> responseData = new HashMap<String, Object>() {{
                                 put("msm", errorNarration);
                                 put("message", errorNarration);
                             }};
                             isoresponseData.setResponseData(responseData);
                             String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                             return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
-                        }
-                        else{
+                        } else {
                             LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
                         }
-                    }
-                    else{
+                    } else {
                         LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
                     }
 
                     //checks if customer is Blacklisted.
-                    if(shouldCheckIfBlacklisted) {
+                    if (shouldCheckIfBlacklisted) {
                         if (transactionService.customerIsBlacklisted(requestParams)) {
                             LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
                             String errorNarration = errorMessageService.getErrorMessage(
@@ -284,12 +329,12 @@ public class ApiRequestController {
                                     "Transaction Incomplete. Customer account blocked from transacting through agency banking. Contact sacco for activation.");
                             PosResponseMapper isoresponseData = new PosResponseMapper();
                             isoresponseData.setResponseCode("02");
-                            Map<String, String> header = new HashMap<String, String>(){{
+                            Map<String, String> header = new HashMap<String, String>() {{
                                 put("sc", "02");
                                 put("sd", errorNarration);
                             }};
                             isoresponseData.setHeader(header);
-                            Map<String, Object> responseData = new HashMap<String, Object>(){{
+                            Map<String, Object> responseData = new HashMap<String, Object>() {{
                                 put("msm", errorNarration);
                                 put("message", errorNarration);
                             }};
@@ -298,12 +343,10 @@ public class ApiRequestController {
                             //encryptedResponse.setTransTemp(encryptedRes);
                             //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                             return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
-                        }
-                        else {
+                        } else {
                             LOGGER.info("Customer is not blacklisted, proceeding to process...");
                         }
-                    }
-                    else {
+                    } else {
                         LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
                     }
 
@@ -313,16 +356,16 @@ public class ApiRequestController {
                             .stream()
                             .noneMatch(serviceCode::equalsIgnoreCase);
 
-                    if(exemptedServicesStatus){
+                    if (exemptedServicesStatus) {
                         LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
-                        if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                        if (crudTransactions.checkForDuplicateTransactions(requestBody)) {
                             PosResponseMapper isoresponseData = new PosResponseMapper();
                             isoresponseData.setResponseCode("03");
                             String errorNarration = errorMessageService.getErrorMessage(
                                     requestBody.getHeader().getClientId(), "duplicateTransaction",
                                     "A similar transaction is currently being processed. Please wait as we complete the transaction");
 
-                            Map<String, String> header = new HashMap<String, String>(){{
+                            Map<String, String> header = new HashMap<String, String>() {{
                                 put("sc", "03");
                                 put("sd", errorNarration);
                             }};
@@ -343,15 +386,14 @@ public class ApiRequestController {
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                     //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
-                }
-                else {
+                } else {
                     LOGGER.info("Error: Transaction out of the limits set in service subscription");
                     PosResponseMapper isoresponseData = new PosResponseMapper();
                     Map<String, String> header = new HashMap<>();
                     header.put("sc", "01");
-                    try{
+                    try {
                         header.put("sd", errorMessageObject.getString("limits"));
-                    }catch (Exception xx){
+                    } catch (Exception xx) {
                         header.put("sd", "Transaction amount out of the set limits");
                     }
                     isoresponseData.setHeader(header);
@@ -360,16 +402,14 @@ public class ApiRequestController {
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                     //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
-            }
-            catch (Exception e) {
+            } catch (Exception e) {
                 LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
                 e.printStackTrace();
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders).build();
                 //return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);00
             }
-        }
-        else{
-            LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
+        } else {
+            LOGGER.error("CLIENT WITH ID " + clientID + " IS NOT SUBSCRIBED TO SERVICE WITH CODE " + serviceCode);
             PosResponseMapper isoresponseData = new PosResponseMapper();
             isoresponseData.setResponseCode("01");
             isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
@@ -381,6 +421,7 @@ public class ApiRequestController {
 
     /**
      * This endpoint handles all utility transactions including buyAirtime.
+     *
      * @param payload
      * @param request
      * @return String
@@ -398,18 +439,22 @@ public class ApiRequestController {
 
         String encryptionKey = environment.getRequiredProperty("app.secretKey");
         //Tokens that contain the deviceId use a dynamic encryption Key
-        if(!ObjectUtils.isEmpty(deviceId)){
+        if (!ObjectUtils.isEmpty(deviceId)) {
             //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
-            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
-            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
         }
 
         // Fetch dataKey from the DB using the received token
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
-        else{
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
@@ -438,7 +483,7 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
             // Transaction is outside working hours.
             LOGGER.error("Transaction Request is outside working hours!");
             String errorNarration = errorMessageService.getErrorMessage(
@@ -454,7 +499,7 @@ public class ApiRequestController {
 
         EncryptedData encryptedData = new Gson().fromJson(payload, EncryptedData.class);
         String encryptedPayload = encryptedData.getTransTemp();
-        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n",""), secretKey);
+        String requestParams = Crypt.decrypt(encryptedPayload.replace("\n", ""), secretKey);
 
         HttpProcessorRequest requestBody = new SpotcashUtilities().returnMappedXipRequest(requestParams);
 
@@ -494,14 +539,14 @@ public class ApiRequestController {
         String serviceCode = requestBody.getRequestData().getTxnType();
         String amount = requestBody.getRequestData().getAmount();
         if (serviceCode.equalsIgnoreCase("KP") || serviceCode.equalsIgnoreCase("KT")) serviceCode = "UTIL";
-        boolean clientSubscribed = transactionService.checkSubscription(serviceCode,clientID);
+        boolean clientSubscribed = transactionService.checkSubscription(serviceCode, clientID);
         JSONObject errorMessageObject = new JSONObject();
-        if(clientSubscribed){
+        if (clientSubscribed) {
             LOGGER.info(" -------- AGENCY START TRANSACTION ------- SERVICE CODE -----" + serviceCode + " ");
             BigDecimal transactionAmt = new BigDecimal(amount);
             SpServiceSubscriptions spServiceSubscriptions = crudTransactions
-                    .fetchServicesubscriptionData(serviceCode,new BigInteger(clientID));
-            try{
+                    .fetchServicesubscriptionData(serviceCode, new BigInteger(clientID));
+            try {
                 errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
             } catch (JSONException e) {
                 e.printStackTrace();
@@ -518,7 +563,7 @@ public class ApiRequestController {
 
             //check whether there is some float in the service subscription account
             //using the amount account id for the floats
-            SpAccounts spAccount =  crudTransactions.getAccountDetails(
+            SpAccounts spAccount = crudTransactions.getAccountDetails(
                     String.valueOf(spServiceSubscriptions.getAmountAccId()));
             //validate the amount against min,max,daily in service subscriptions
             BigDecimal commission;
@@ -526,7 +571,7 @@ public class ApiRequestController {
             BigDecimal serviceCharge;
             //get the commission
             Map<String, BigDecimal> comissionChargeData = transactionService.getComissionServiceChargeData(
-                    spServiceSubscriptions.getServiceId(),new BigInteger(clientID),transactionAmt);
+                    spServiceSubscriptions.getServiceId(), new BigInteger(clientID), transactionAmt);
             LOGGER.info("COMMISSION MAP RETURNED ## " + comissionChargeData);
             if (comissionChargeData != null) {
                 //Check using service id type
@@ -537,19 +582,19 @@ public class ApiRequestController {
                 //Non commission transaction
                 commission = BigDecimal.ZERO;
                 serviceCharge = BigDecimal.ZERO;
-                saccoCommission =BigDecimal.ZERO;
+                saccoCommission = BigDecimal.ZERO;
             }
             BigDecimal totalCharge = (serviceCharge != null ? serviceCharge : new BigDecimal("0")).add(
                     (commission != null ? commission : new BigDecimal("0"))).add(
-                            (saccoCommission != null ? saccoCommission : new BigDecimal("0")));
-            BigDecimal  totalAmount = transactionAmt.add(totalCharge);
-            LOGGER.info("amount reserved ..."+totalAmount);
+                    (saccoCommission != null ? saccoCommission : new BigDecimal("0")));
+            BigDecimal totalAmount = transactionAmt.add(totalCharge);
+            LOGGER.info("amount reserved ..." + totalAmount);
             LOGGER.info(new ObjectMapper().writeValueAsString(spAccount));
-            BigDecimal availableBalance  = spAccount.getAvailBal() != null?spAccount.getAvailBal():new BigDecimal("0.00");
-            if((totalAmount).compareTo(availableBalance) < 1){
-                if(transactionAmt.compareTo(maxAmount) < 1 &&
+            BigDecimal availableBalance = spAccount.getAvailBal() != null ? spAccount.getAvailBal() : new BigDecimal("0.00");
+            if ((totalAmount).compareTo(availableBalance) < 1) {
+                if (transactionAmt.compareTo(maxAmount) < 1 &&
                         totalTrxAmount.compareTo(maxDaily) < 1
-                        && transactionAmt.compareTo(minAmount) >= 0){
+                        && transactionAmt.compareTo(minAmount) >= 0) {
                     transactionService.updateUnclearedBalance(totalAmount, String.valueOf(spAccount.getId()));
                     LOGGER.info(" ---------------- AGENCY START TRANSACTION ------------------- ");
                     try {
@@ -572,7 +617,7 @@ public class ApiRequestController {
                                 .noneMatch(serviceCode::equalsIgnoreCase);
 
                         //checks if Agent is Blacklisted.
-                        if(shouldCheckIfBlacklisted) {
+                        if (shouldCheckIfBlacklisted) {
                             if (transactionService.agentIsBlacklisted(requestParams)) {
                                 LOGGER.warn("Agent blacklisted - requestParams :: {}", requestParams);
                                 String errorNarration = errorMessageService.getErrorMessage(
@@ -581,12 +626,12 @@ public class ApiRequestController {
 
                                 isoresponseData = new PosResponseMapper();
                                 isoresponseData.setResponseCode("02");
-                                Map<String, String> header = new HashMap<String, String>(){{
+                                Map<String, String> header = new HashMap<String, String>() {{
                                     put("sc", "02");
                                     put("sd", errorNarration);
                                 }};
                                 isoresponseData.setHeader(header);
-                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                Map<String, Object> responseData = new HashMap<String, Object>() {{
                                     put("msm", errorNarration);
                                     put("message", errorNarration);
                                 }};
@@ -595,17 +640,15 @@ public class ApiRequestController {
                                 //encryptedResponse.setTransTemp(encryptedRes);
                                 return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                                 //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
-                            }
-                            else{
+                            } else {
                                 LOGGER.info("Agent is not blacklisted, proceeding to check if customer is blacklisted...");
                             }
-                        }
-                        else{
+                        } else {
                             LOGGER.info("Service Code :: {} exempted from agent blacklist check, proceeding to check if customer is blacklisted...", serviceCode);
                         }
 
                         //checks if customer is Blacklisted.
-                        if(shouldCheckIfBlacklisted) {
+                        if (shouldCheckIfBlacklisted) {
                             if (transactionService.customerIsBlacklisted(requestParams)) {
                                 LOGGER.warn("Customer blacklisted - requestParams :: {}", requestParams);
                                 String errorNarration = errorMessageService.getErrorMessage(
@@ -614,12 +657,12 @@ public class ApiRequestController {
 
                                 isoresponseData = new PosResponseMapper();
                                 isoresponseData.setResponseCode("02");
-                                Map<String, String> header = new HashMap<String, String>(){{
+                                Map<String, String> header = new HashMap<String, String>() {{
                                     put("sc", "02");
                                     put("sd", errorNarration);
                                 }};
                                 isoresponseData.setHeader(header);
-                                Map<String, Object> responseData = new HashMap<String, Object>(){{
+                                Map<String, Object> responseData = new HashMap<String, Object>() {{
                                     put("msm", errorNarration);
                                     put("message", errorNarration);
                                 }};
@@ -628,12 +671,10 @@ public class ApiRequestController {
                                 //encryptedResponse.setTransTemp(encryptedRes);
                                 return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                                 //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
-                            }
-                            else {
+                            } else {
                                 LOGGER.info("Customer is not blacklisted, proceeding to process...");
                             }
-                        }
-                        else {
+                        } else {
                             LOGGER.info("Service Code :: {} exempted from customer blacklist check, proceeding to process ...", serviceCode);
                         }
 
@@ -643,16 +684,16 @@ public class ApiRequestController {
                                 .stream()
                                 .noneMatch(serviceCode::equalsIgnoreCase);
 
-                        if(exemptedServicesStatus){
+                        if (exemptedServicesStatus) {
                             LOGGER.info("<><><>CHECKING FOR A DUPLICATE TRANSACTION BEFORE INVOKING THE CBS<><><>");
-                            if(crudTransactions.checkForDuplicateTransactions(requestBody)){
+                            if (crudTransactions.checkForDuplicateTransactions(requestBody)) {
                                 String errorNarration = errorMessageService.getErrorMessage(
                                         requestBody.getHeader().getClientId(), "duplicateTransaction",
                                         "A similar transaction is currently being processed. Please wait as we complete the transaction");
 
                                 isoresponseData = new PosResponseMapper();
                                 isoresponseData.setResponseCode("03");
-                                Map<String, String> header = new HashMap<String, String>(){{
+                                Map<String, String> header = new HashMap<String, String>() {{
                                     put("sc", "03");
                                     put("sd", errorNarration);
                                 }};
@@ -675,8 +716,7 @@ public class ApiRequestController {
                             transactionService.archiveRequestLogs(SharedFunctions.getRemoteIpAddress(request, environment));
                         }
                         LOGGER.info("----------------- AGENCY END TRANSACTION -----------------");
-                    }
-                    catch (Exception e) {
+                    } catch (Exception e) {
                         LOGGER.error("TRANSACTION EXCEPTION CAUGHT " + e.getMessage());
                         e.printStackTrace();
                         apiResponse.setMessage("ERROR");
@@ -689,15 +729,14 @@ public class ApiRequestController {
                     String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(isoresponseData), secretKey);
                     return ResponseEntity.status(HttpStatus.valueOf(httpStatusCode)).headers(responseHeaders).body(encryptedRes);
                     //return new ResponseEntity<>(encryptedRes, HttpStatus.valueOf(httpStatusCode));
-                }
-                else {
+                } else {
                     LOGGER.info("error : transaction out of the limits set in service subscription");
                     isoresponseData = new PosResponseMapper();
                     Map<String, String> header = new HashMap<>();
                     header.put("sc", "01");
-                    try{
+                    try {
                         header.put("sd", errorMessageObject.getString("limits"));
-                    }catch (Exception xx){
+                    } catch (Exception xx) {
                         header.put("sd", "Transaction amount out of the set limits");
                     }
                     isoresponseData.setHeader(header);
@@ -705,14 +744,13 @@ public class ApiRequestController {
                     return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                     //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
                 }
-            }
-            else{
+            } else {
                 isoresponseData = new PosResponseMapper();
                 Map<String, String> header = new HashMap<>();
                 header.put("sc", "01");
-                try{
+                try {
                     header.put("sd", errorMessageObject.getString("balance"));
-                }catch (Exception xx){
+                } catch (Exception xx) {
                     header.put("sd", "Float account does not have sufficient funds");
                 }
                 isoresponseData.setHeader(header);
@@ -720,9 +758,8 @@ public class ApiRequestController {
                 return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedRes);
                 //return new ResponseEntity<>(encryptedRes, HttpStatus.OK);
             }
-        }
-        else{
-            LOGGER.error("CLIENT WITH ID "+clientID+" IS NOT SUBSCRIBED TO SERVICE WITH CODE "+serviceCode);
+        } else {
+            LOGGER.error("CLIENT WITH ID " + clientID + " IS NOT SUBSCRIBED TO SERVICE WITH CODE " + serviceCode);
             isoresponseData = new PosResponseMapper();
             isoresponseData.setResponseCode("01");
             isoresponseData.setResponseData(Collections.singletonMap("message", "You are not subscribed to this service"));
@@ -743,18 +780,22 @@ public class ApiRequestController {
 
         String encryptionKey = environment.getRequiredProperty("app.secretKey");
         //Tokens that contain the deviceId use a dynamic encryption Key
-        if(!ObjectUtils.isEmpty(deviceId)){
+        if (!ObjectUtils.isEmpty(deviceId)) {
             //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
-            if(spAgencyEncryptionKey != null){ encryptionKey = spAgencyEncryptionKey.getEncryptionKey(); }
-            else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
         }
 
         // Fetch dataKey from the DB using the received token
         String secretKey;
         SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
-        if(tokenKey != null && token.equals(tokenKey.getJwtToken())){ secretKey = tokenKey.getDataKey(); }
-        else{
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
             // JWT token is invalid
             LOGGER.error("JWT token is invalid thus requires Agent to login again");
             AuthResponse response = new AuthResponse("01",
@@ -783,7 +824,7 @@ public class ApiRequestController {
             return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
         }
 
-        if(!workingHoursService.requestIsWithinWorkingHours(agentStoreId)){
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
             // Transaction is outside working hours.
             LOGGER.error("Action Request is outside working hours!");
             String errorNarration = errorMessageService.getErrorMessage(
@@ -802,59 +843,216 @@ public class ApiRequestController {
                 encryptedPayload.replace("\n", ""),
                 secretKey);
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
-        Map<String,Object> response = new HashMap<>();
+        Map<String, Object> response = new HashMap<>();
         response.put("message", "You are not subscribed to this service.");
         response.put("code", "01");
+        try {
+            String serviceIdJson = requestMap.get("serviceID");
+            clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
+            storeUserId = requestMap.get("ID");
 
-        try{
-            //deal with the status
-            SpServiceSubscriptions spServiceSubscriptions = crudTransactions.fetchServicesubscriptionData1(requestMap.get("serviceID"),
-                    new BigInteger(requestMap.get("clientID")));
-            System.out.println(new ObjectMapper().writeValueAsString(spServiceSubscriptions));
-            JSONObject errorMessageObject = new JSONObject();
-            if(spServiceSubscriptions != null) {
-                //check the subscription status
-                try{
-                    errorMessageObject = new JSONObject(spServiceSubscriptions.getAgencyMessages());
-                } catch (JSONException e) {
-                    e.printStackTrace();
-                }
-                if(spServiceSubscriptions.getStatus().equalsIgnoreCase("1")){
-                    response.put("message", "subscription found");
-                    response.put("code", "00");
-                    response.put("entity", spServiceSubscriptions);
-                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
-                }
-                else{
-                    try{
-                        response.put("message",errorMessageObject.getString("subscription"));
-                    }catch (Exception ex){
-                        response.put("message","You are not subscribed to this service.");
+            JSONObject serviceMap = new JSONObject(serviceIdJson);
+            Iterator<String> keys = serviceMap.keys();
+
+            boolean isStoreUserSubscriptionEnabled =
+                    "1".equalsIgnoreCase(crudTransactions.fetchSystemConfigValue("AGENT_SERVICE_SUBSCRIPTION"));
+
+            boolean atLeastOneSubscribed = false;
+            JSONArray results = new JSONArray();
+            List<String> subscribedServices = new ArrayList<>();
+            List<String> unsubscribedServices = new ArrayList<>();
+
+            while (keys.hasNext()) {
+                String serviceName = keys.next();
+                String serviceCode = serviceMap.getString(serviceName);
+
+                JSONObject serviceResult = new JSONObject();
+                serviceResult.put("serviceName", serviceName);
+                serviceResult.put("serviceCode", serviceCode);
+
+                SpServiceSubscriptions clientSubscription =
+                        crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+
+                if (clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus())) {
+                    atLeastOneSubscribed = true;
+                    subscribedServices.add(serviceName);
+
+                    if (isStoreUserSubscriptionEnabled) {
+                        SpServiceSubscriptions storeUserSubscription =
+                                crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+
+                        if (storeUserSubscription != null && "1".equalsIgnoreCase(storeUserSubscription.getStatus())) {
+                            serviceResult.put("status", "subscribed");
+                            serviceResult.put("scope", "storeUser");
+                            serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(storeUserSubscription)));
+                        } else {
+                            serviceResult.put("status", "not_subscribed");
+                            serviceResult.put("scope", "storeUser");
+                            unsubscribedServices.add(serviceName);
+                        }
+                    } else {
+                        serviceResult.put("status", "subscribed");
+                        serviceResult.put("scope", "client");
+                        serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(clientSubscription)));
                     }
-                    //response.put("code","01");
-                    return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                            .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                    //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+                } else {
+                    serviceResult.put("status", "not_subscribed");
+                    serviceResult.put("scope", "client");
+                    unsubscribedServices.add(serviceName);
                 }
+
+                results.put(serviceResult);
             }
-            else {
-                //response.put("message","You are not subscribed to this service..");
-                //response.put("code","01");
-                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
-                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-                //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+
+            response.put("data", results);
+            response.put("code", "00");
+
+            if (!subscribedServices.isEmpty()) {
+                response.put("subscribedMessage", "Subscribed services: " + String.join(", ", subscribedServices));
             }
-        }
-        catch (Exception e){
+
+            if (!unsubscribedServices.isEmpty()) {
+                response.put("unsubscribedMessage", "Not subscribed to: " + String.join(", ", unsubscribedServices));
+            }
+
+            if (subscribedServices.isEmpty()) {
+                response.put("message", "You are not subscribed to this service.");
+                response.put("code", "01");
+            } else {
+                response.put("message", "Subscription check complete.");
+            }
+
+        } catch (Exception e) {
             response.put("message", "You are not subscribed to this service...");
             response.put("code", "01");
             return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                     .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
-            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
         }
+
+
+//        try {
+//            String serviceIdJson = requestMap.get("serviceID"); // JSON string
+//            clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
+//            storeUserId = requestMap.get("ID");
+//
+//            JSONObject serviceMap = new JSONObject(serviceIdJson);
+//            Iterator<String> keys = serviceMap.keys();
+//
+//            boolean isStoreUserSubscriptionEnabled =
+//                    "1".equalsIgnoreCase(crudTransactions.fetchSystemConfigValue("AGENCY_SERVICES"));
+//
+//            boolean atLeastOneSubscribed = false;
+//            JSONArray results = new JSONArray();
+//
+//            while (keys.hasNext()) {
+//                String serviceName = keys.next();
+//                String serviceCode = serviceMap.getString(serviceName);
+//
+//                JSONObject serviceResult = new JSONObject();
+//                serviceResult.put("serviceName", serviceName);
+//                serviceResult.put("serviceCode", serviceCode);
+//
+//                SpServiceSubscriptions clientSubscription =
+//                        crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+//
+//                if (clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus())) {
+//                    atLeastOneSubscribed = true;
+//
+//                    if (isStoreUserSubscriptionEnabled) {
+//                        SpServiceSubscriptions storeUserSubscription =
+//                                crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+//
+//                        if (storeUserSubscription != null && "1".equalsIgnoreCase(storeUserSubscription.getStatus())) {
+//                            serviceResult.put("status", "subscribed");
+//                            serviceResult.put("scope", "storeUser");
+//                            serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(storeUserSubscription)));
+//                        } else {
+//                            serviceResult.put("status", "not_subscribed");
+//                            serviceResult.put("scope", "storeUser");
+//                        }
+//                    } else {
+//                        serviceResult.put("status", "subscribed");
+//                        serviceResult.put("scope", "client");
+//                        serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(clientSubscription)));
+//                    }
+//
+//                } else {
+//                    serviceResult.put("status", "not_subscribed");
+//                    serviceResult.put("scope", "client");
+//                }
+//
+//                results.put(serviceResult);
+//            }
+//
+//            if (atLeastOneSubscribed) {
+//                response.put("message", "Subscribed");
+//                response.put("code", "00");
+//                response.put("data", results);
+//            } else {
+//                response.put("message", "You are not subscribed to this service.");
+//                response.put("code", "01");
+//                response.put("data", results);
+//            }
+//
+//        }
+//
+//
+//        catch (Exception e) {
+//            response.put("message", "You are not subscribed to this service...");
+//            response.put("code", "01");
+//            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+//                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+//            //return new ResponseEntity<>(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey), HttpStatus.OK);
+//        }
+//        return ResponseEntity.status(HttpStatus.OK)
+//                .headers(responseHeaders)
+//                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
     }
+
+//        try {
+//            String serviceIdJson = requestMap.get("serviceID"); // JSON string: {"customerbalance":"SCBE", ...}
+//             clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
+//             storeUserId = requestMap.get("ID");
+//
+//            JSONObject serviceMap = new JSONObject(serviceIdJson); // parse JSON map
+//
+//            JSONArray results = new JSONArray();
+//
+//            Iterator<String> keys = serviceMap.keys();
+//            while (keys.hasNext()) {
+//                String serviceName = keys.next(); // e.g. "cashdeposit"
+//                String serviceCode = serviceMap.getString(serviceName); // e.g. "SDT"
+//
+//                SpServiceSubscriptions subscription = crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+//
+//                JSONObject serviceResult = new JSONObject();
+//                serviceResult.put("serviceName", serviceName);
+//                serviceResult.put("serviceCode", serviceCode);
+//
+//                if (subscription != null && "1".equalsIgnoreCase(subscription.getStatus())) {
+//                    serviceResult.put("status", "subscribed");
+//                    serviceResult.put("entity", new JSONObject(new ObjectMapper().writeValueAsString(subscription)));
+//                } else {
+//                    serviceResult.put("status", "not_subscribed");
+//                }
+//
+//                results.put(serviceResult);
+//            }
+//
+//            response.put("code", "00");
+//            response.put("message", "Subscriptions fetched successfully");
+//            response.put("entity", results);
+//
+//            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+//                    .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+//
+//        }
+
+
 
     /**
      * Get customer data for local authentication endpoint
