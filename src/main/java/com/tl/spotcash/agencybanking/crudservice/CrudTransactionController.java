@@ -1324,22 +1324,22 @@ public class CrudTransactionController {
 
 
 
-public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeUserId) {
+public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeuserId) {
 
-    String query = "SELECT COUNT(*) AS COUNT_RESULT\n" +
-            "FROM SP_STORE_USER_SERVICE_SUBSCRIPTION\n" +
-            "WHERE CLIENT_ID = :clientId\n" +
-            "  AND STORE_USER_ID = :storeUserId\n" +
-            "  AND SERVICE_ID = (\n" +
-            "    SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode\n" +
-            "  )\n" +
-            "  AND STATUS = 1\n";
+    String query = "SELECT COUNT(*) AS COUNT_RESULT " +
+            "FROM SP_STORE_USER_SERVICE_SUBSCRIPTION " +
+            "WHERE CLIENT_ID = :clientId " +
+            "AND STORE_USER_ID = :storeuserId " +
+            "AND SERVICE_ID IN ( " +
+            "    SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode " +
+            ") " +
+            "AND STATUS = 1";
+
 
     Map<String, Object> params = new HashMap<>();
     params.put("clientId", clientId);
-    params.put("storeUserId", storeUserId);
+    params.put("storeuserId", storeuserId);
     params.put("serviceCode", serviceCode);
-
 
     List<Object> result = crudService.fetchWithNativeQuery(query, params, 0, 1);
     if (result.isEmpty()) return false;

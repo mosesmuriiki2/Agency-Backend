@@ -215,45 +215,26 @@ public class ApiRequestController {
                 boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
                 boolean skipStoreUserSubscriptionCheck = "AGBAL".equalsIgnoreCase(serviceCode);
 
-                if (!skipStoreUserSubscriptionCheck && agentServiceEnabled) {
-                    // Check if store user is subscribed to the same service
-                    boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
-                            serviceCode,
-                            Long.parseLong(clientID),
-                            Long.parseLong(storeUserId)
-                    );
-
-                    if (!storeUserSubscribed) {
-                        LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
-
-                       String errorMessage = "You are not subscribed to this service";
-
-                        // Build response object
-                        PosResponseMapper response = new PosResponseMapper();
-                        response.setResponseCode("01");
-
-                        // Header section
-                        Map<String, String> header = new HashMap<>();
-                        header.put("sc", "01"); // Status code
-                        header.put("sd", errorMessage); // Status description
-                        response.setHeader(header);
-
-                        // Body section
-                        Map<String, Object> responseData = new HashMap<>();
-                        responseData.put("message", errorMessage);
-                        response.setResponseData(responseData);
-
-                        // Encrypt and return
-                        String encryptedResponse = Crypt.encrypt(
-                                new ObjectMapper().writeValueAsString(response),
-                                secretKey
+                try {
+                    if (!skipStoreUserSubscriptionCheck && agentServiceEnabled) {
+                        // Check if store user is subscribed to the same service
+                        boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
+                                serviceCode,
+                                Long.parseLong(clientID),
+                                Long.parseLong(storeUserId)
                         );
 
-                        return ResponseEntity
-                                .status(HttpStatus.FORBIDDEN)
-                                .headers(responseHeaders)
-                                .body(encryptedResponse);
+                        if (!storeUserSubscribed) {
+                            LOGGER.warn("Store User [{}] is NOT subscribed to service [{}] – will continue execution as per config", storeUserId, serviceCode);
+                            // Gracefully skip – don’t return, just log and move on
+                        } else {
+                            LOGGER.info("Store User [{}] is subscribed to service [{}]", storeUserId, serviceCode);
+                        }
                     }
+                } catch (Exception ex) {
+                    LOGGER.error("Error checking store user subscription for user [{}] and service [{}]: {}",
+                            storeUserId, serviceCode, ex.getMessage(), ex);
+                    // Still proceed with transaction in case of failure
                 }
 
                 boolean chargeableService = crudTransactions.isServiceChargeable(serviceCode);
@@ -856,21 +837,23 @@ public class ApiRequestController {
                 secretKey);
         HashMap<String, String> requestMap = new ObjectMapper().readValue(decryptedPayload, HashMap.class);
         Map<String, Object> response = new HashMap<>();
-        response.put("message", "You are not subscribed to this service.");
-        response.put("code", "01");
+//        response.put("messagdee", "You are not subscribed to this service.");
+//        response.put("code", "01");
+        JSONArray results = new JSONArray();
         try {
             String serviceIdJson = requestMap.get("serviceID");
             clientId = String.valueOf(new BigInteger(requestMap.get("clientID")));
-            storeUserId = requestMap.get("ID");
+            String  storeuserId = requestMap.get("store_user_id");
 
             JSONObject serviceMap = new JSONObject(serviceIdJson);
             Iterator<String> keys = serviceMap.keys();
 
 
             boolean atLeastOneSubscribed = false;
-            JSONArray results = new JSONArray();
+
             List<String> subscribedServices = new ArrayList<>();
             List<String> unsubscribedServices = new ArrayList<>();
+
 
             while (keys.hasNext()) {
                 String serviceName = keys.next();
@@ -881,7 +864,7 @@ public class ApiRequestController {
 
                 boolean skipCheck = "AGBAL".equalsIgnoreCase(serviceCode);
 
-                SpServiceSubscriptions clientSubscription = crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeUserId);
+                SpServiceSubscriptions clientSubscription = crudTransactions.fetchServicesubscriptionData1(serviceCode, clientId, storeuserId);
 
                 boolean isSubscribed = clientSubscription != null && "1".equalsIgnoreCase(clientSubscription.getStatus());
                 serviceResult.put("subscribed", isSubscribed);
@@ -891,26 +874,23 @@ public class ApiRequestController {
                     subscribedServices.add(serviceName);
 
                     if (!skipCheck) {
-                        String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(agentId));
-                        LOGGER.info("Agent ID from DB for storeId {}: {}", storeUserId, agentIdFromDb);
+                        //String agentIdFromDb = crudTransactions.fetchAgentIdFromStoreId(new BigDecimal(agentId));
+                       // LOGGER.info("Agent ID from DB for storeId {}: {}", storeUserId, agentIdFromDb);
 
-                        boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentIdFromDb);
+                        boolean agentServiceEnabled = crudTransactions.isAgentServiceSubscriptionEnabled(agentId);
                         serviceResult.put("agentServiceEnabled", agentServiceEnabled);
 
                         boolean storeUserSubscribed = crudTransactions.isStoreUserSubscribedToService(
                                 serviceCode,
                                 Long.parseLong(clientId),
-                                Long.parseLong(storeUserId)
+                                Long.parseLong(storeuserId)
                         );
                         serviceResult.put("storeUserSubscribed", storeUserSubscribed);
-
-                        if (!agentServiceEnabled) {
-                            LOGGER.warn("Agent [{}] is NOT subscribed to service [{}]", agentIdFromDb, serviceCode);
-                        }
 
                         if (!storeUserSubscribed) {
                             LOGGER.warn("Store User [{}] is NOT subscribed to service [{}]", storeUserId, serviceCode);
                         }
+
                     } else {
                         serviceResult.put("agentServiceEnabled", true);
                         serviceResult.put("storeUserSubscribed", true);
@@ -932,9 +912,14 @@ public class ApiRequestController {
                     .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
         }
 
+        response.put("code", "00");
+        response.put("message", "Subscribed services fetched successfully.");
+        response.put("entity", results.toString());
+
         return ResponseEntity.status(HttpStatus.OK)
                 .headers(responseHeaders)
                 .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+
     }
 
 
