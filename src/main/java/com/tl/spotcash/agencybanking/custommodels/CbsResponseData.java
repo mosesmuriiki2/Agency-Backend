@@ -1,5 +1,8 @@
 package com.tl.spotcash.agencybanking.custommodels;
 
+import com.tl.spotcash.agencybanking.pojo.AgentBalanceResponseMessage;
+import springfox.documentation.service.ResponseMessage;
+
 /**
  *
  * @author babaliam
@@ -12,13 +15,20 @@ public class CbsResponseData {
 	private String amount;
 	private String agentPhoneNo;
 	private String accountNumber;
+	private String responseMessage;
+
+
+
 
 	private String trnx_charges;
 	private String status;
 	private String balance;
 	private String message;
 	private String response;
-	private String responseMessage;
+
+
+
+	private String returnValue;
 
 	public String getRequestId() {
 		return requestId;
@@ -46,6 +56,13 @@ public class CbsResponseData {
 
 	public String getTransactionType() {
 		return transactionType;
+	}
+	public String getReturnValue() {
+		return returnValue;
+	}
+
+	public void setReturnValue(String returnValue) {
+		this.returnValue = returnValue;
 	}
 
 	public void setTransactionType(String transactionType) {

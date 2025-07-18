@@ -27,10 +27,11 @@ public interface SpotcashCbsService {
     NewMember insertNewMember(HashMap<String, String> requestMap);
     
     AgentReportResponseMapper fetchAgentReport(String deviceId, String phoneNo, String date_from, String date_to, String clientId);
-
+    String POSTRequestWithSession(String URL, Object requestBody, String sessionId);
     ValidateAccountResponseMapper validateCustomerAccounts(String accountNumber, String cbs_client_id);
 
     FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id);
+    FetchImageResponseMapper fetchMemberImage(String idNumber, String cbs_client_id, String identifier);
 
     CbsResponseMapper lockCustomerAccount(String accountNumber, String idNumber, String clientId);
 

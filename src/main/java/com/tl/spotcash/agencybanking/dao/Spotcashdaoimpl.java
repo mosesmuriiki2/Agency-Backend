@@ -161,6 +161,10 @@ public class Spotcashdaoimpl {
     }
 
 
+
+
+
+
     public List<SpAgencyTariffDetails> fetchAgencyTariffDetails(String tariffId, BigDecimal amount, String tariffType) {
         List<SpAgencyTariffDetails> tariffDetails = new ArrayList<>();
         LOGGER.info("Incoming Tariff Type >>>>>>>>>" + tariffType);

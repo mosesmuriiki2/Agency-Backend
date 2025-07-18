@@ -276,14 +276,16 @@ public class MobileWebserviceStubsImpl {
 		return fetchImageResponse;
 	}
 
-	public FetchImageResponseMapper spotcash_validate_accounts_call(String accountNumberString) {
+	public FetchImageResponseMapper spotcash_validate_accounts_call(String accountNumberString, String identifier) {
 		logger.info("validate account with no {} ", accountNumberString);
 		MobileBanking service = new MobileBanking();
 		MobileBankingPort portType = service.getMobileBankingPort();
 		ValidateAccountResponseMapper validateResponse = new ValidateAccountResponseMapper();
 		FetchImageResponseMapper fetchImageResponse = new FetchImageResponseMapper();
+		identifier = !ObjectUtils.isEmpty(identifier) ? identifier : "idNumber";
 
 		Holder<String> accountNumber = new Holder<>(accountNumberString);
+		Holder<String> identifierHolder = new Holder<>(identifier);
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 		Holder<String> errorMessage = new Holder<>("");
@@ -308,6 +310,7 @@ public class MobileWebserviceStubsImpl {
 					ObjectMapper mapper = new ObjectMapper();
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("account_number", accountNumberString);
+					hashMap.put("identifier", identifier);
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetailsWithImageAMust", this.clientId);
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 					logger.info("Request to CBS for Validate Account details call "+request3);
@@ -321,7 +324,8 @@ public class MobileWebserviceStubsImpl {
 					portType.validateAccountDetailsWithImageAMust(accountNumber, responseCode, responseMessage, errorMessage);
 				}
 				break;
-			} catch (SOAPFaultException serverSOAPFaultException) {
+			}
+			catch (SOAPFaultException serverSOAPFaultException) {
 				logger.info("Exception Message -- "  + serverSOAPFaultException.getMessage());
 				if(serverSOAPFaultException.getMessage().contains("locked by another user")){
 					logger.info("Count is at " + count);
@@ -353,9 +357,11 @@ public class MobileWebserviceStubsImpl {
 				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
 
 				Member member = new Member();
+				String idNumber = validateResponse.getAccountDetails().getIDNo();
+
 				member.setMemberImage(validateResponse.getAccountDetails().getMemberImage());
-				member.setMemberNo(validateResponse.getAccountDetails().getMobileNo()); //TODO: Setting mobile number as member No.?
-				member.setNationalId(validateResponse.getAccountDetails().getIDNo());
+				member.setMemberNo(validateResponse.getAccountDetails().getCustomerId());
+				member.setNationalId(!ObjectUtils.isEmpty(idNumber) ? idNumber : validateResponse.getAccountDetails().getCustomerId());
 				member.setPhoneNo(validateResponse.getAccountDetails().getMobileNo());
 				member.setName(validateResponse.getAccountDetails().getOwnerName());
 				String memberImg = validateResponse.getAccountDetails().getMemberImage();
@@ -487,15 +493,15 @@ public class MobileWebserviceStubsImpl {
 				logger.info("Attempt number " + count + " for call to CBS for transaction of fetching accounts with msisdn: "+msisdn);
 				useXmlTemplates = crudTransactionController.fetchclient_type(BigDecimal.valueOf(this.clientId.longValue())).getUseXmlTemplate().compareTo(BigInteger.ONE) == 0;
 				if (useXmlTemplates) {
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetSavingsAccounts", this.clientId);
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("GetMemberAccounts", this.clientId);
 					ObjectMapper mapper = new ObjectMapper();
 					HashMap<String, String> hashMap = new HashMap<>();
 					hashMap.put("mobilePhoneNo", msisdn);
 
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
-					logger.info("Request to CBS for GetSavingsAccounts call "+request3);
-					String response3 = sharedFunctions.postToCbs("GetSavingsAccounts", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for GetSavingsAccounts call "+response3);
+					logger.info("Request to CBS for GetMemberAccounts call "+request3);
+					String response3 = sharedFunctions.postToCbs("GetMemberAccounts", request3, this.cbsUrl, this.userName, this.password);
+					logger.info("Response from CBS for GetMemberAccounts call "+response3);
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 				}

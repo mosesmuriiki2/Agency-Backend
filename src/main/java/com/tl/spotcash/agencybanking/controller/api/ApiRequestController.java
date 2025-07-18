@@ -954,7 +954,8 @@ public class ApiRequestController {
             }
             LOGGER.info("cbs_auth ::: " + cbsAuth);
             if (cbsAuth == 1) {//CBS Auth - Yes
-                Optional<FetchImageResponseMapper> optionalCbsMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(customer.get("value"), Integer.toString(clientId)));
+                //Optional<FetchImageResponseMapper> optionalCbsMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(customer.get("value"), Integer.toString(clientId)));
+                Optional<FetchImageResponseMapper> optionalCbsMemberDetails = Optional.ofNullable(cbsService.fetchMemberImage(customer.get("value"), Integer.toString(clientId), customer.get("identifier")));
 //                LOGGER.info(" ---------------- Ccbs_auth :::BS VERIFICATION Response:::: ---------------- " + optionalCbsMemberDetails.get());
 //                LOGGER.info(" ---------------- CBS VERIFICATION Response:::: ---------------- " + new ObjectMapper().writeValueAsString(optionalCbsMemberDetails.get()));
                 if (optionalCbsMemberDetails.isPresent()) {
