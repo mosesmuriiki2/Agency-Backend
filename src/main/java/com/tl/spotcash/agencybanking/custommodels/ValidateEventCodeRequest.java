@@ -6,6 +6,16 @@ public class ValidateEventCodeRequest {
     private String idNumber;
     private String eventId;
 
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+
+    private String phoneNumber;
     public String getStoreUserId() {
         return storeUserId;
     }

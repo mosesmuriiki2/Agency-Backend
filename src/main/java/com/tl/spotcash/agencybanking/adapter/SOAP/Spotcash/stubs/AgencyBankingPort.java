@@ -339,6 +339,24 @@ public interface AgencyBankingPort {
                     javax.xml.ws.Holder<java.lang.String> responseMessage
     );
 
+
+
+    @WebMethod(operationName = "validateMember", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:validateMember")
+    @RequestWrapper(localName = "validateMember", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMember")
+    @ResponseWrapper(localName = "validateMember_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMember")
+    public void validateMember(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "phoneNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> idNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventNumber,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "eventCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> eventCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseCode,
+            @WebParam(mode = WebParam.Mode.INOUT, name = "responseMessage", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> responseMessage
+    );
+
     @WebMethod(operationName = "RegisterMember", action = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:RegisterMember")
     @RequestWrapper(localName = "RegisterMember", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RegisterMember")
     @ResponseWrapper(localName = "RegisterMember_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.RegisterMember")

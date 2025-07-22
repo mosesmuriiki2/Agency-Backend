@@ -1849,8 +1849,10 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		ValidateEventsResponse cbsResponse = new ValidateEventsResponse();
 
 		Holder<String> idNumber = new Holder<>(request.getIdNumber());
-		Holder<String> eventId = new Holder<>(request.getEventId());
+		Holder<String> eventNo = new Holder<>(request.getEventId());
+
 		Holder<String> eventCode = new Holder<>(request.getEventCode());
+		Holder<String> phoneNumber = new Holder<>(request.getPhoneNumber());
 		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
 		Holder<String> devicePhoneNo = new Holder<>(storeUserMsisdn);
 		Holder<String> responseCode = new Holder<>("");
@@ -1876,13 +1878,13 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 
 				if (useXmlTemplates) {
 					HashMap<String, String> hashMap = new HashMap<>();
-					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateMemberRegistered", request.getClientId());
+					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("validateMember", request.getClientId());
 					SpVpnclientsConfigs bridgeConfigs = crudTransactionController.fetch_vpn_configs(request.getClientId());
 					String cbsRequest = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 
 					if ("0".equals(bridgeConfigs.getBridgeConfigs().toString())) {
 						logger.info("Sending request directly to CBS");
-						String response = sharedFunctions.postToCbs("ValidateMemberRegistered", cbsRequest, cbsUrl, userName, password);
+						String response = sharedFunctions.postToCbs("validateMember", cbsRequest, cbsUrl, userName, password);
 						logger.info("Response from CBS: {}", response);
 						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response, "responseMessage");
 						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response, "responseCode");
@@ -1908,7 +1910,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 						}
 					}
 				} else {
-					portType.validateMemberRegistered(idNumber, eventId, eventCode, responseCode, responseMessage);
+					portType.validateMember(phoneNumber, eventNo, eventCode, responseCode, responseMessage);
 				}
 				break;
 			} catch (ServerSOAPFaultException soapEx) {
@@ -1938,7 +1940,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 			if (ResponseCodes.SUCCESS.getResponseCode().equals(responseCode.value.trim()) ||
 					ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(responseCode.value.trim())) {
 
-				logger.info("Successful response from CBS");
+				logger.info("Successful code validation response from CBS");
 				cbsResponse.setResponseMessage(responseMessage.value);  // Plain string, no JSON parsing
 			} else {
 				logger.warn("CBS responded with error code {}", responseCode.value);

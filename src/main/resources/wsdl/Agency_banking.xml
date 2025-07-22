@@ -959,6 +959,12 @@
     <message name="validateMemberRegistered_Result">
         <part name="parameters" element="tns:validateMemberRegistered_Result"/>
     </message>
+    <message name="validateMember">
+        <part name="parameters" element="tns:validateMember"/>
+    </message>
+    <message name="validateMember_Result">
+        <part name="parameters" element="tns:validateMember_Result"/>
+    </message>
     <message name="GetTransactions">
         <part name="parameters" element="tns:GetTransactions"/>
     </message>
@@ -1105,6 +1111,10 @@
             <input name="validateMemberRegistered" message="tns:validateMemberRegistered"/>
             <output name="validateMemberRegistered_Result" message="tns:validateMemberRegistered_Result"/>
         </operation>
+        <operation name="validateMember">
+            <input name="validateMember" message="tns:validateMember"/>
+            <output name="validateMember_Result" message="tns:validateMember_Result"/>
+        </operation>
         <operation name="RegisterMember">
             <input name="RegisterMember" message="tns:RegisterMember"/>
             <output name="RegisterMember_Result" message="tns:RegisterMember_Result"/>
@@ -1159,6 +1169,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="validateMemberRegistered_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="validateMember">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:validateMember" style="document"/>
+            <input name="validateMember">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="validateMember_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>
