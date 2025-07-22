@@ -189,6 +189,9 @@ public class SpAgents implements Serializable {
     @Column(name = "AGENT_TRANSACTION_SMS")
     private BigInteger agentTransactionSms;
 
+    @Column(name = "OTP_LOGIN")
+    private BigInteger otpLogin;
+
     @Getter
     @Setter
     @Transient
@@ -654,5 +657,8 @@ public class SpAgents implements Serializable {
     public String toString() {
         return "spotcash.agencybanking.entity.SpAgents[ agentId=" + agentId + " ]";
     }
-    
+
+    public BigInteger getOtpLogin() { return otpLogin; }
+
+    public void setOtpLogin(BigInteger otpLogin) { this.otpLogin = otpLogin; }
 }

@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -385,4 +386,34 @@ public class TransactionService {
 
         return pinResult;
     }
+
+    public boolean isOtpOnLoginRequired(String agentId){
+        SpAgents agent = crudTransactions.fetchAgentWithId(agentId);
+        LOGGER.info("Checking OTP LOGIN for agent ID: {}", agentId);
+        return agent != null && !ObjectUtils.isEmpty(agent.getOtpLogin()) && BigInteger.ONE.equals(agent.getOtpLogin());
+    }
+
+    public Float getCurrentVersion(String agentId){
+        try {
+            Float currentVersion = null;
+            SpAgents agent = crudTransactions.fetchAgentWithId(agentId);
+            LOGGER.info("GETTING CURRENT APP VERSION for agent ID: {}", agentId);
+            if(agent != null && !ObjectUtils.isEmpty(agent.getVersionNew())){
+                String versionNewDetails =  agent.getVersionNew();
+                String[] str = versionNewDetails.split("[,\\,]");
+                String version = "";
+                for (int i = 0; i < str.length; i++) version = str[0];
+                currentVersion = Float.parseFloat(version);
+            }
+
+            return currentVersion;
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+            LOGGER.warn("FAILED TO GET CURRENT VERSION. ERROR: {} ", e.getMessage());
+            return null;
+        }
+    }
+
+
 }

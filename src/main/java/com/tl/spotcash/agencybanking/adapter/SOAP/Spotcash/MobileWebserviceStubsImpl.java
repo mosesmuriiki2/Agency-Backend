@@ -365,9 +365,11 @@ public class MobileWebserviceStubsImpl {
 				validateResponse.setAccountDetails(mapper.readValue(responseMessage.value, AccountDetails.class));
 
 				Member member = new Member();
+				String idNumber = validateResponse.getAccountDetails().getIDNo();
+
 				member.setMemberImage(validateResponse.getAccountDetails().getMemberImage());
-				member.setMemberNo(validateResponse.getAccountDetails().getMobileNo()); //TODO: Setting mobile number as member No.?
-				member.setNationalId(validateResponse.getAccountDetails().getIDNo());
+				member.setMemberNo(validateResponse.getAccountDetails().getCustomerId());
+				member.setNationalId(!ObjectUtils.isEmpty(idNumber) ? idNumber : validateResponse.getAccountDetails().getCustomerId());
 				member.setPhoneNo(validateResponse.getAccountDetails().getMobileNo());
 				member.setName(validateResponse.getAccountDetails().getOwnerName());
 				String memberImg = validateResponse.getAccountDetails().getMemberImage();
