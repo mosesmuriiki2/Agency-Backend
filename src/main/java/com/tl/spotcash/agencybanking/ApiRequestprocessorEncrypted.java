@@ -10,6 +10,7 @@ import com.tl.spotcash.agencybanking.custommodels.zposintegrator.ZposIntegratorR
 import com.tl.spotcash.agencybanking.custommodels.zposintegrator.ZposRequestData;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.exceptions.OzoneAuthenticationException;
+import com.tl.spotcash.agencybanking.service.ReserveFundsConfiguration;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.utils.AesEncryption;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
@@ -36,11 +37,13 @@ public class ApiRequestprocessorEncrypted implements CorebankingSystemInvoker, Z
     private final CrudTransactionController crudTransactions;
     private final Environment environment;
     private Boolean cbsAuth = false;
+    private ReserveFundsConfiguration reserveFundsConfiguration;
 
-    public ApiRequestprocessorEncrypted(CrudTransactionController crudTransactions, String requestData, Environment environment) {
+    public ApiRequestprocessorEncrypted(CrudTransactionController crudTransactions, String requestData, Environment environment,ReserveFundsConfiguration reserveFundsConfiguration) {
         this.requestData = requestData;
         this.crudTransactions = crudTransactions;
         this.environment = environment;
+        this.reserveFundsConfiguration = reserveFundsConfiguration;
     }
 
     /**
@@ -754,7 +757,7 @@ public class ApiRequestprocessorEncrypted implements CorebankingSystemInvoker, Z
     public CorebankingResponse invokecorebankingsystem(CrudTransactionController crudTransactions, CbsRequestData vpnConfigs) {
         LOGGER.info("CBSREQUESTADATA " + vpnConfigs);
         try {
-            return new CorebankingSystemInvokerImpl(crudTransactions).callCbs(vpnConfigs, environment);
+            return new CorebankingSystemInvokerImpl(crudTransactions,reserveFundsConfiguration).callCbs(vpnConfigs, environment);
         } catch (Exception ex) {
             LOGGER.error("Error invoking CBS - Exception " + ex.toString());
             ex.printStackTrace();

@@ -10,6 +10,10 @@ public class AdditionalMsgResponse {
     private String tokenUnits;
     private String kplcPostPayCustomerMessage;
     private String kplcPostPayReceipt;
+    private String clientName;
+    private String agentName;
+    private String agentPhone;
+    private String agentEmail;
 
     public String getMiniStatement() {
         return miniStatement;
@@ -57,5 +61,17 @@ public class AdditionalMsgResponse {
 
     public void setKplcPostPayReceipt(String kplcPostPayReceipt) {
         this.kplcPostPayReceipt = kplcPostPayReceipt;
+    }
+    public String getClientName() {
+        return clientName;
+    }
+    public void setClientName(String clientName) {
+        this.clientName = clientName;
+    }
+    public String getAgentName() {
+        return agentName;
+    }
+    public void setAgentName(String agentName) {
+        this.agentName = agentName;
     }
 }

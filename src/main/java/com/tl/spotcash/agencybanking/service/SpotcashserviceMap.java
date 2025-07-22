@@ -28,6 +28,8 @@ public class SpotcashserviceMap {
 	public final String NMD	= "63";
 	public final String KT ="70";
 	public final String KP ="71";
+	public final String MPF = "821";
+	public final String IAT = "822";
 
 //    CLIENT_DEPOSIT("57"),
 //    CLIENT_WITHDRAWAL("56"),
@@ -116,5 +118,13 @@ public class SpotcashserviceMap {
 	public String getKP() {
 		LOGGER.info("KPLC POST PAID PURCHASE ID: " +KP);
 		return KP;
+	}
+	public String getMPF(){
+		LOGGER.info("MPF MPESA FLOAT PURCHASE:"+MPF);
+		return MPF;
+	}
+	public String getIAT(){
+		LOGGER.info("IAT Inter  Account Transfer:"+IAT);
+		return IAT;
 	}
 }

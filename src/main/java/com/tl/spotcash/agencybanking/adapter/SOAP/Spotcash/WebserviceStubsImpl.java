@@ -35,6 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.http.*;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.RestTemplate;
 
 import javax.xml.ws.BindingProvider;
@@ -135,6 +136,10 @@ public class WebserviceStubsImpl {
 				BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
 				host
 		);
+		if (requestData.getDestinationAccount() != null) {
+			crAccount = new Holder<>(!ObjectUtils.isEmpty(requestData.getDestinationAccount()) ? requestData.getDestinationAccount(): "");
+			requestData.setOtherAccountNumber(requestData.getDestinationAccount());
+		}
 
 		logger.info("Posting to CBS with values: {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
 				requestId.value, phoneNo.value, transactionType.value, amount.value, trnx_charges.value,

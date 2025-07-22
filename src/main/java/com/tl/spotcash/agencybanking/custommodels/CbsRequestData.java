@@ -39,6 +39,11 @@ public class CbsRequestData {
     @Getter @Setter private String cr_account;
     @Getter @Setter private String depositorName;
     @Getter @Setter private String depositorIdNumber;
+    @Getter @Setter private String agentNo;
+    @Getter @Setter private String storeNo;
+    @Getter @Setter private String destinationAccount;
+    @Getter @Setter private String agent_transaction_sms;
+    @Getter @Setter private String otherAccountNumber;
 
 
     public void setAgent_store_code(String agent_store_code) {
@@ -216,6 +221,7 @@ public class CbsRequestData {
                 ", userId='" + userId + '\'' +
                 ", accountName='" + accountName + '\'' +
                 ", withdrawal_sms='" + withdrawal_sms + '\'' +
+                ", otherAccountNumber='"+otherAccountNumber+'\'' +
                 '}';
     }
 }

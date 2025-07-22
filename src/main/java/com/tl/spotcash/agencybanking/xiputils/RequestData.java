@@ -94,6 +94,14 @@ public class RequestData {
 
     @JsonProperty("depositorIdNumber")
     private String depositorIdNumber;
+    @JsonProperty("agentNo")
+    private String agentNo;
+    @JsonProperty("storeNo")
+    private String storeNo;
+    @JsonProperty("destinationAccount")
+    private String destinationAccount;
+    @JsonProperty("destinationAccountName")
+    private String destinationAccountName;
 
 
     public String getLatitude() {
@@ -323,5 +331,31 @@ public class RequestData {
     public String getDepositorIdNumber() { return depositorIdNumber; }
 
     public void setDepositorIdNumber(String depositorIdNumber) { this.depositorIdNumber = depositorIdNumber; }
+    public String getAgentNo(){
+        return agentNo;
+    }
+    public void setAgentNo(String agentNo){
+        this.agentNo = agentNo;
+
+    }
+    public String getStoreNo(){
+        return storeNo;
+    }
+    public void setStoreNo(String storeNo){
+        this.storeNo = storeNo;
+    }
+    public String getDestinationAccount() {
+        return destinationAccount;
+    }
+    public void setDestinationAccount(String destinationAccount) {
+        this.destinationAccount = destinationAccount;
+    }
+    public String getDestinationAccountName() {
+        return destinationAccountName;
+    }
+    public void setDestinationAccountName(){
+        this.destinationAccountName = destinationAccountName;
+    }
+
 
 }
