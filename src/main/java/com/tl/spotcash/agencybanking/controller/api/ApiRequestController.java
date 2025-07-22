@@ -3839,7 +3839,7 @@ public class ApiRequestController {
         String decryptedPayload = Crypt.decrypt(encryptedRequest.getData().replace("\n", ""), secretKey);
         ValidateEventCodeRequest request = new Gson().fromJson(decryptedPayload, ValidateEventCodeRequest.class);
 
-        LOGGER.info("Validate event code request :: {}", new Gson().toJson(request));
+//        LOGGER.info("Validate event code request :: {}", new Gson().toJson(request));
         ValidateEventsResponse response = new ValidateEventsResponse();
         response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
 
