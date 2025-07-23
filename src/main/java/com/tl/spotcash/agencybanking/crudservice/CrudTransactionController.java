@@ -265,9 +265,9 @@ public class CrudTransactionController {
     }
 
     //overloaded
-    public SpServiceSubscriptions fetchServicesubscriptionData1(String serviceCode, String client_id, String ID) {
+    public SpServiceSubscriptions fetchServicesubscriptionData1(String serviceCode, BigInteger client_id) {
         try {
-            return new Spotcashdaoimpl(environment, crudService).fetchServicesubscriptionData1(serviceCode, client_id,ID);
+            return new Spotcashdaoimpl(environment, crudService).fetchServicesubscriptionData1(serviceCode, client_id);
         } catch (Exception e) {
             LOGGER.error("THERE WAS AN ERROR FETCHING SERVICE SUBSCRIPTION DATA #" + e.getLocalizedMessage());
             return null;
@@ -1325,14 +1325,13 @@ public class CrudTransactionController {
 
 
 public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeuserId) {
+    if(serviceCode.equals("AGBAL")){ return true; }
 
     String query = "SELECT COUNT(*) AS COUNT_RESULT " +
             "FROM SP_STORE_USER_SERVICE_SUBSCRIPTION " +
             "WHERE CLIENT_ID = :clientId " +
             "AND STORE_USER_ID = :storeuserId " +
-            "AND SERVICE_ID IN ( " +
-            "    SELECT SERVICE_ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode " +
-            ") " +
+            "AND SERVICE_ID IN (SELECT ID FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode ) " +
             "AND STATUS = 1";
 
 
@@ -1357,7 +1356,7 @@ public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId,
 
 //    public boolean isAgentServiceSubscriptionEnabled(long l) {
 //    }
-public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb) {
+public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb, String serviceCode) {
     String query = "SELECT AGENT_SERVICE_SUBSCRIPTION FROM SP_AGENTS WHERE AGENT_ID = :agentIdFromDb AND AGENT_SERVICE_SUBSCRIPTION = 1";
 
     Map<String, Object> params = new HashMap<>();
@@ -1367,6 +1366,7 @@ public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb) {
 
     return !result.isEmpty(); // If any record returned, service subscription is enabled
 }
+
     public String fetchAgentIdFromStoreId(BigDecimal storeId) {
         String sql = "SELECT AGENT_ID FROM SP_AGENT_STORES WHERE AGENT_STORE_ID = :storeId";
         Map<String, Object> params = new HashMap<>();
