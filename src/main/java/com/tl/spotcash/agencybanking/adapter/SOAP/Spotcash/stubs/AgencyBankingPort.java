@@ -345,8 +345,10 @@ public interface AgencyBankingPort {
     @RequestWrapper(localName = "validateMember", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMember")
     @ResponseWrapper(localName = "validateMember_Result", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking", className = "schemas.dynamics.microsoft.codeunit.agencybanking.validateMember")
     public void validateMember(
+            @WebParam(mode = WebParam.Mode.INOUT, name = "agentphoneNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
+            javax.xml.ws.Holder<java.lang.String> agentPhoneNumber,
             @WebParam(mode = WebParam.Mode.INOUT, name = "phoneNumber", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
-            javax.xml.ws.Holder<java.lang.String> idNumber,
+            javax.xml.ws.Holder<java.lang.String> phoneNumber,
             @WebParam(mode = WebParam.Mode.INOUT, name = "eventNo", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")
             javax.xml.ws.Holder<java.lang.String> eventNumber,
             @WebParam(mode = WebParam.Mode.INOUT, name = "eventCode", targetNamespace = "urn:microsoft-dynamics-schemas/codeunit/AgencyBanking")

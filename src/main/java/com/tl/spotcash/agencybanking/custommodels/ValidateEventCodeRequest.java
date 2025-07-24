@@ -6,6 +6,17 @@ public class ValidateEventCodeRequest {
     private String idNumber;
     private String eventId;
 
+    private String agentPhoneNumber;
+
+    public String getAgentPhoneNumber() {
+        return agentPhoneNumber;
+    }
+
+    public void setAgentPhoneNumber(String agentPhoneNumber) {
+        this.agentPhoneNumber = agentPhoneNumber;
+    }
+
+
 
     public String getPhoneNumber() {
         return phoneNumber;

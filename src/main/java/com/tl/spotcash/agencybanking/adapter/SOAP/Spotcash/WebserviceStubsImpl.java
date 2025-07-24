@@ -1858,6 +1858,8 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
+		Holder<String> agentPhoneNumber = new Holder<>(request.getAgentPhoneNumber());
+
 		// Set SOAP endpoint
 		BindingProvider bindingProvider = (BindingProvider) portType;
 		bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
@@ -1910,7 +1912,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 						}
 					}
 				} else {
-					portType.validateMember(phoneNumber, eventNo, eventCode, responseCode, responseMessage);
+					portType.validateMember( agentPhoneNumber,phoneNumber, eventNo, eventCode, responseCode, responseMessage);
 				}
 				break;
 			} catch (ServerSOAPFaultException soapEx) {
