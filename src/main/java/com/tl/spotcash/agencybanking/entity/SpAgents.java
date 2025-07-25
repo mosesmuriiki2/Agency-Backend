@@ -186,6 +186,8 @@ public class SpAgents implements Serializable {
     private Integer customerPinRetries;
     @Column(name = "ACCOUNT_OVERDRAFT")
     private BigInteger accountOverdraft;
+    @Column(name = "AGENT_TRANSACTION_SMS")
+    private BigInteger agentTransactionSms;
 
     @Column(name = "OTP_LOGIN")
     private BigInteger otpLogin;
@@ -624,6 +626,12 @@ public class SpAgents implements Serializable {
     public void setCustomerPinRetries(Integer customerPinRetries) { this.customerPinRetries = customerPinRetries; }
     public BigInteger getAccountOverdraft() { return accountOverdraft; }
     public void setAccountOverdraft(BigInteger accountOverdraft) { this.accountOverdraft = accountOverdraft; }
+    public BigInteger getAgentTransactionSms() {
+        return agentTransactionSms;
+    }
+    public void setAgentTransactionSms(BigInteger agentTransactionSms) {
+        this.agentTransactionSms = agentTransactionSms;
+    }
 
     @Override
     public int hashCode() {

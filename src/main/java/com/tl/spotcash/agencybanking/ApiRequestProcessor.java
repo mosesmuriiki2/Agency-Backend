@@ -12,6 +12,7 @@ import com.tl.spotcash.agencybanking.custommodels.zposintegrator.ZposIntegratorR
 import com.tl.spotcash.agencybanking.custommodels.zposintegrator.ZposRequestData;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.exceptions.OzoneAuthenticationException;
+import com.tl.spotcash.agencybanking.service.ReserveFundsConfiguration;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.utils.SharedFunctions;
 import com.tl.spotcash.agencybanking.xiputils.CorebankingResponse;
@@ -45,12 +46,14 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 	private Environment environment;
 	private Boolean cbsAuth = false;
 	private HttpServletRequest request;
+	private ReserveFundsConfiguration reserveFundsConfiguration;
 
-	public ApiRequestProcessor(CrudTransactionController crudTransactions, String requestData, Environment environment, HttpServletRequest request) {
+	public ApiRequestProcessor(CrudTransactionController crudTransactions, String requestData, Environment environment, HttpServletRequest request,ReserveFundsConfiguration reserveFundsConfiguration) {
 		this.requestData = requestData;
 		this.crudTransactions = crudTransactions;
 		this.environment = environment;
 		this.request = request;
+		this.reserveFundsConfiguration = reserveFundsConfiguration;
 	}
 
 	/**
@@ -405,6 +408,18 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			tranTempObj.setAccountNumber(transactionDataObj.getAccountNumber());
 			CbsRequestData constructCbsRequestData = constructCbsRequestData(transactionDataObj, spAgent, agentStoreData, return_id, instransactionId, serviceCharge, requestData);
 			tranTempObj.setAgentPhoneNumber(constructCbsRequestData.getAgentPhoneNumber());
+			if (transactionDataObj.getSpotcash_service_id() != null && transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("821") || transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("798") || transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("822")) {
+				SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.valueOf(String.valueOf(transactionDataObj.getClient_id())),requestData.getHeader().getCustomerMsisdn());
+				String customerName = "";
+				if (spCustomers != null) {
+					customerName = spCustomers.getCustomerName();
+				}
+				tranTempObj.setCustomerName(customerName);
+//				if (transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("822")){
+//					//don't reserve funds
+//				}else reserveFundsConfiguration.executeSpResverseProc(tranTempObj);
+
+			}
 
 			LOGGER.info("ABOUT TO INSERT TRANS TEMP PAYMENT OBJECT #### ");
 			return_id = this.crudTransactions.insertTransTmpTable(tranTempObj);
@@ -463,7 +478,11 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 			cbsRequestObj.setAgentPhoneNumber(msisdn);
 			cbsRequestObj.setNewPrintDesign(spAgent.getNewPrintDesign().toString());
 			cbsRequestObj.setWithdrawal_sms(spAgent.getEnable_withdrawals_sms().toString());
+			cbsRequestObj.setAgent_transaction_sms(spAgent.getAgentTransactionSms().toString());
 			cbsRequestObj.setDepositorName(requestData.getRequestData().getDepositorName());
+			cbsRequestObj.setAgentNo(requestData.getRequestData().getAgentNo());
+			cbsRequestObj.setStoreNo(requestData.getRequestData().getStoreNo());
+			cbsRequestObj.setDestinationAccount(requestData.getRequestData().getDestinationAccount());
 			cbsRequestObj.setDepositorIdNumber(requestData.getRequestData().getDepositorIdNumber());
 
 			String serviceId = transactionDataObj.getSpotcash_service_id();
@@ -783,7 +802,7 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 	public CorebankingResponse invokecorebankingsystem(CrudTransactionController crudTransactions, CbsRequestData vpnConfigs) {
 		LOGGER.info("CBSREQUESTADATA " + vpnConfigs);
 		try {
-			return new CorebankingSystemInvokerImpl(crudTransactions).callCBS(vpnConfigs, environment);
+			return new CorebankingSystemInvokerImpl(crudTransactions,reserveFundsConfiguration).callCBS(vpnConfigs, environment);
 		}  catch (Exception ex) {
 			LOGGER.error("Error invoking CBS - Exception " + ex.toString());
 			ex.printStackTrace();

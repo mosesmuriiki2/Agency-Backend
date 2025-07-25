@@ -19,6 +19,8 @@ public enum SpotcashTransactionService {
 	KPLC_TOKENS("70"),
 	KPLC_POSPAID("71"),
 	EVENTS("798"),
+	MPESA_FLOAT_PURCHASE("821"),
+	INTER_ACCOUNT_TRANSFER("822"),
 	UNKNOWN("");
 
 	private String spotcashtransactionserviceid;

@@ -424,6 +424,16 @@ public class CrudTransactionController {
         }
         return customers;
     }
+    public SpCustomers fetchCustomerByClientIdAndMsisdn(Long clientId, String msisdn) {
+        SpCustomers customers = null;
+        try {
+            customers = new Spotcashdaoimpl(environment, crudService).fetchCustomerByClientIdAndMsisdn(clientId, msisdn);
+        } catch (Exception ex) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING CUSTOMER DATA # ERROR DETAIL >> " + ex.getLocalizedMessage());
+            ex.printStackTrace();
+        }
+        return customers;
+    }
 
     public SpCustomers fetchSubscribedCustomerByNationalId(String nationalId) {
         SpCustomers customers = null;
@@ -613,6 +623,16 @@ public class CrudTransactionController {
         SpTransResponseTable responseStatus = null;
         try {
             responseStatus = new Spotcashdaoimpl(environment, crudService).insertAgencyMsgs(msgsObj);
+            return responseStatus;
+        } catch (Exception e) {
+            LOGGER.error("There was an error persisting agency messages " + e.toString());
+            return null;
+        }
+    }
+    public SpMessages insertAgentMsgs(SpMessages msgsObj) {
+        SpMessages responseStatus = null;
+        try {
+            responseStatus = new Spotcashdaoimpl(environment, crudService).insertAgentMsgs(msgsObj);
             return responseStatus;
         } catch (Exception e) {
             LOGGER.error("There was an error persisting agency messages " + e.toString());

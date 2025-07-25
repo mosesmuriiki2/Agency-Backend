@@ -57,6 +57,8 @@ import java.net.URLConnection;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
@@ -248,6 +250,9 @@ public class SharedFunctions {
                 msg = msg.replace("<account_number>", cbsRequestData.getAccount_number() == null ? "" : cbsRequestData.getAccount_number());
                 msg = msg.replace("<amount>", (cbsRequestData.getServiceId().equalsIgnoreCase("700") || cbsRequestData.getServiceId().equalsIgnoreCase("701") || cbsRequestData.getServiceId().equalsIgnoreCase("702") || cbsRequestData.getServiceId().equalsIgnoreCase("703") || cbsRequestData.getServiceId().equalsIgnoreCase("704") || cbsRequestData.getServiceId().equalsIgnoreCase("739") || cbsRequestData.getServiceId().equalsIgnoreCase("751") || cbsRequestData.getServiceId().equalsIgnoreCase("752") || cbsRequestData.getServiceId().equalsIgnoreCase("753") || cbsRequestData.getServiceId().equalsIgnoreCase("754")) && !cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getAmount());
                 msg = msg.replace("<account_name>", cbsRequestData.getAccountName() == null ? "" : cbsRequestData.getAccountName());
+                msg = msg.replace("<destination_account>", cbsRequestData.getDestinationAccount() == null ? "" : cbsRequestData.getDestinationAccount());
+                msg = msg.replace("<client_name>", msgResponse.getClientName() == null ? "" : msgResponse.getClientName());
+                msg= msg.replace("agent_name", msgResponse.getAgentName() == null ? "" : msgResponse.getAgentName());
                 msg = msg.replace("<agent_store_code>", cbsRequestData.getAgent_store_code() == null ? "" : cbsRequestData.getAgent_store_code());
                 msg = msg.replace("<transaction_charge>", cbsRequestData.getTrnx_charges() == null ? "" : cbsRequestData.getTrnx_charges());
                 msg = msg.replace("<message>", cbsResponseData.getMessage() == null?"" : cbsResponseData.getMessage());
@@ -268,6 +273,10 @@ public class SharedFunctions {
                 msg = msg.replace("<token_receipt>", msgResponse.getGeneratedTokenReceipt() == null?"": msgResponse.getGeneratedTokenReceipt());
                 msg = msg.replace("<token_units>", msgResponse.getTokenUnits() == null?"": msgResponse.getTokenUnits());
                 msg = msg.replace("<kplc_postpaid_customer_message>",msgResponse.getKplcPostPayCustomerMessage() == null?"":msgResponse.getKplcPostPayCustomerMessage());
+                msg = msg.replace("<dest_account>", cbsRequestData.getStoreNo() == null ? "" : cbsRequestData.getStoreNo());
+                msg = msg.replace("<date_time>", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")));
+                msg = msg.replace("<ref_id>", (cbsRequestData.getAgentNo() == null || cbsRequestData.getAgentNo().isEmpty()) ?"":cbsRequestData.getAgentNo());
+                msg = msg.replace("<dest_account>", (cbsRequestData.getAgentNo() == null || cbsRequestData.getAgentNo().isEmpty()) ?"":cbsRequestData.getAgentNo());
                 msg = msg.replace("<kplc_postpaid_receipt>", msgResponse.getKplcPostPayReceipt() == null?"": msgResponse.getKplcPostPayReceipt());
 
                 return msg;
