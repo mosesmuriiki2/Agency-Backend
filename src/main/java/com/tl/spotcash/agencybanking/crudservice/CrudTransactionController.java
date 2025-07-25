@@ -1315,14 +1315,6 @@ public class CrudTransactionController {
         }
     }
 
-    public String fetchSystemConfigValue(String configKey) {
-        // Here we assume you're trying to check if AGENCY_SERVICES = 1
-        String sql = "SELECT AGENCY_SERVICES FROM SP_SERVICES WHERE AGENCY_SERVICES = 1";
-        List<String> results = jdbcTemplate.queryForList(sql, String.class);
-        return results.isEmpty() ? null : results.get(0);
-    }
-
-
 
 public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId, Long storeuserId) {
     if(serviceCode.equals("AGBAL")){ return true; }
@@ -1354,8 +1346,7 @@ public boolean isStoreUserSubscribedToService(String serviceCode, Long clientId,
 }
 
 
-//    public boolean isAgentServiceSubscriptionEnabled(long l) {
-//    }
+
 public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb, String serviceCode) {
     String query = "SELECT AGENT_SERVICE_SUBSCRIPTION FROM SP_AGENTS WHERE AGENT_ID = :agentIdFromDb AND AGENT_SERVICE_SUBSCRIPTION = 1";
 
@@ -1381,19 +1372,7 @@ public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb, String se
     }
 
 
-    public String fetchServiceCode(String serviceCode) {
-        String query = "SELECT SERVICE_CODE FROM SP_SERVICES WHERE SERVICE_CODE = :serviceCode";
 
-        Map<String, Object> params = new HashMap<>();
-        params.put("serviceCode", serviceCode);
-
-        List<Object> result = crudService.fetchWithNativeQuery(query, params, 0, 1); // one column, so List<Object>
-
-        if (!result.isEmpty()) {
-            return result.get(0) != null ? result.get(0).toString() : null;
-        }
-        return null;
-    }
 
 
 }
