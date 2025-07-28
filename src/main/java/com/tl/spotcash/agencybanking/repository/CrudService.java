@@ -4,6 +4,7 @@ import org.hibernate.HibernateException;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Component;
 
+import javax.persistence.Query;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
@@ -164,4 +165,7 @@ public interface CrudService {
     int executeNativeQuery(String queryString, Map<String, Object> params);
 
     SessionFactory getSessionFactory();
+
+
+   // List<Object> fetchWithNativeQuery(String query, Map<String, Object> params);
 }
