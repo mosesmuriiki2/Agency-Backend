@@ -1,3 +1,4 @@
+
 <definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:tns="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking" targetNamespace="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking">
     <types>
         <schema xmlns="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking">
@@ -373,6 +374,29 @@
                 </complexType>
             </element>
 
+
+
+            <element name="ValidateAccountDetails">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="ValidateAccountDetails_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="accountNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="errorMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+
             <element name="GetImage">
                 <complexType>
                     <sequence>
@@ -599,6 +623,18 @@
     <message name="BlockAccountNumber_Result">
         <part name="parameters" element="tns:BlockAccountNumber_Result"/>
     </message>
+    <message name="validateMemberRegistered">
+        <part name="parameters" element="tns:validateMemberRegistered"/>
+    </message>
+    <message name="validateMemberRegistered_Result">
+        <part name="parameters" element="tns:validateMemberRegistered_Result"/>
+    </message>
+    <message name="validateMember">
+        <part name="parameters" element="tns:validateMember"/>
+    </message>
+    <message name="validateMember_Result">
+        <part name="parameters" element="tns:validateMember_Result"/>
+    </message>
     <message name="GetTransactions">
         <part name="parameters" element="tns:GetTransactions"/>
     </message>
@@ -741,6 +777,14 @@
             <input name="FetchEvents" message="tns:FetchEvents"/>
             <output name="FetchEvents_Result" message="tns:FetchEvents_Result"/>
         </operation>
+        <operation name="validateMemberRegistered">
+            <input name="validateMemberRegistered" message="tns:validateMemberRegistered"/>
+            <output name="validateMemberRegistered_Result" message="tns:validateMemberRegistered_Result"/>
+        </operation>
+        <operation name="validateMember">
+            <input name="validateMember" message="tns:validateMember"/>
+            <output name="validateMember_Result" message="tns:validateMember_Result"/>
+        </operation>
         <operation name="RegisterMember">
             <input name="RegisterMember" message="tns:RegisterMember"/>
             <output name="RegisterMember_Result" message="tns:RegisterMember_Result"/>
@@ -786,6 +830,24 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="Spotcash_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="validateMemberRegistered">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:validateMemberRegistered" style="document"/>
+            <input name="validateMemberRegistered">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="validateMemberRegistered_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="validateMember">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:validateMember" style="document"/>
+            <input name="validateMember">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="validateMember_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>
