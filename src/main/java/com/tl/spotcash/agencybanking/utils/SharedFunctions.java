@@ -253,11 +253,12 @@ public class SharedFunctions {
                 msg = msg.replace("<destination_account>", cbsRequestData.getDestinationAccount() == null ? "" : cbsRequestData.getDestinationAccount());
                 msg = msg.replace("<client_name>", msgResponse.getClientName() == null ? "" : msgResponse.getClientName());
                 msg= msg.replace("agent_name", msgResponse.getAgentName() == null ? "" : msgResponse.getAgentName());
+                msg= msg.replace("<agent_name>", msgResponse.getAgentName() == null ? "" : msgResponse.getAgentName());
                 msg = msg.replace("<agent_store_code>", cbsRequestData.getAgent_store_code() == null ? "" : cbsRequestData.getAgent_store_code());
                 msg = msg.replace("<transaction_charge>", cbsRequestData.getTrnx_charges() == null ? "" : cbsRequestData.getTrnx_charges());
                 msg = msg.replace("<message>", cbsResponseData.getMessage() == null?"" : cbsResponseData.getMessage());
                 msg = msg.replace("<customer_type>", cbsRequestData.getCustomerType() == null?"" : cbsRequestData.getCustomerType());
-                msg = msg.replace("<balance>", cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getBalance());
+                msg = msg.replace("<balance>", cbsResponseData.getBalance().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getBalance());
                 msg = msg.replace("<service_id>", cbsRequestData.getServiceId() == null?"": cbsRequestData.getServiceId());
                 msg = msg.replace("<customer_phone_number>", cbsRequestData.getMsisdn() == null?"": cbsRequestData.getMsisdn());
                 msg = msg.replace("<agent_phone_number>", cbsRequestData.getAgentPhoneNumber() == null?"": cbsRequestData.getAgentPhoneNumber());

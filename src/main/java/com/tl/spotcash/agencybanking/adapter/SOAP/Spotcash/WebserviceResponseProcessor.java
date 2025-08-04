@@ -387,6 +387,10 @@ public class WebserviceResponseProcessor {
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
@@ -411,7 +415,7 @@ public class WebserviceResponseProcessor {
 										if (null != spClients) {
 											msgResponse.setClientName(spClients.getClientName());
 										}
-										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
@@ -471,12 +475,15 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
 										if (null != spClients) {
 											msgResponse.setClientName(spClients.getClientName());
 										}
-										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
@@ -568,12 +575,15 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
 										if (null != spClients) {
 											msgResponse.setClientName(spClients.getClientName());
 										}
-										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
@@ -729,7 +739,7 @@ public class WebserviceResponseProcessor {
 							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 								String sms_enabled = "1";
 								LOGGER.info("Withdrawal enabled: "+sms_enabled);
-                                String msg = "Dear Customer, you have withdrawn Ksh " + cbsrequestdata.getAmount() + " from account " + cbsrequestdata.getAccountName();
+								String msg ="Dear Customer, you have deposited  Ksh " + cbsrequestdata.getAmount() +" to your mpesa float " + " from account " +cbsrequestdata.getAccountName();
                                 msgObject.setMessage(msg);
                                 //Implement message templates
                                 if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
@@ -744,7 +754,10 @@ public class WebserviceResponseProcessor {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
 										SpTransTempTable spTransTempTable = crudTransactions.getTransaction(cbsrequestdata.getTransactionId());
-										cbsrequestdata.setCustomer_name(spTransTempTable.getCustomerName());
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										cbsrequestdata.setAgentNo(spTransTempTable.getRefId());
 
                                         msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
@@ -762,12 +775,15 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
 										if (null != spClients) {
 											msgResponse.setClientName(spClients.getClientName());
 										}
-										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
@@ -800,8 +816,7 @@ public class WebserviceResponseProcessor {
 								String sms_enabled = cbsrequestdata.getWithdrawal_sms();
 								LOGGER.info("Mpesa Float SMS enabled: "+sms_enabled);
 								if(sms_enabled.equals("1")) {
-									String msg ="Dear Customer, you have deposited  Ksh " + cbsrequestdata.getAmount() +" to your mpesa float " + " from account " +cbsrequestdata.getAccountName();
-									msgObject.setMessage(msg);
+									String msg = "Dear Customer, you have withdrawn Ksh " + cbsrequestdata.getAmount() + " from account " + cbsrequestdata.getAccountName();									msgObject.setMessage(msg);
 									//Implement message templates
 									if (clientsAppConfigurations.getUseMsgTemplate().equalsIgnoreCase("1")){
 										String messageType = "AB_" + service_id +"_"+ response_code;
@@ -810,7 +825,15 @@ public class WebserviceResponseProcessor {
 										if(null != messageTemplate){
 											//Additional Data that may be required for the message and is not part of the cbs request and response data
 											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+											if (null != spCustomers) {
+												cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+											}
+											SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+											if (null != spClients) {
+												msgResponse.setClientName(spClients.getClientName());
+											}
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
 											}
@@ -829,12 +852,15 @@ public class WebserviceResponseProcessor {
 										if(null != messageTemplate){
 											//Additional Data that may be required for the message and is not part of the cbs request and response data
 											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-											cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+											SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+											if (null != spCustomers) {
+												cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+											}
 											SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
 											if (null != spClients) {
 												msgResponse.setClientName(spClients.getClientName());
 											}
-											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
 											}
@@ -877,8 +903,10 @@ public class WebserviceResponseProcessor {
 									if(null != messageTemplate){
 										//Additional Data that may be required for the message and is not part of the cbs request and response data
 										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
-
+										SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										if (null != spCustomers) {
+											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										}
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
@@ -892,12 +920,15 @@ public class WebserviceResponseProcessor {
 										if(null != messageTemplate){
 											//Additional Data that may be required for the message and is not part of the cbs request and response data
 											AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-											cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+											SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+											if (null != spCustomers) {
+												cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+											}
 											SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
 											if (null != spClients) {
 												msgResponse.setClientName(spClients.getClientName());
 											}
-											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getMsisdn(), cbsrequestdata.getClientId());
+											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
 											}
@@ -930,39 +961,68 @@ public class WebserviceResponseProcessor {
 
 							break;
 						case CLIENT_DEPOSIT:
-							if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")){
-								//send agent message
-								String messageType = "AGENT_TRANSACTION_MSG";
+							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
+								String sms_enabled = "1";
+								 sms_enabled = cbsrequestdata.getWithdrawal_sms();
+								 if (sms_enabled.equalsIgnoreCase("1")) {
+									 LOGGER.info("Inter Account Transfer enabled: " + sms_enabled);
+									 String msg = "Dear Customer, you have deposited Ksh " + cbsrequestdata.getAmount() + " to account " + cbsrequestdata.getAccountName();
+									 msgObject.setMessage(msg);
+									 String messageType = "AB_" + service_id + "_" + response_code;
 
-								messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(),messageType);
-								if(null != messageTemplate){
-									//Additional Data that may be required for the message and is not part of the cbs request and response data
-									AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
-									SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
-									if (null != spClients) {
-										msgResponse.setClientName(spClients.getClientName());
-									}
-									SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
-									if (null != spStoreUsers) {
-										msgResponse.setAgentName(spStoreUsers.getContactName());
-									}
-									cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
+									 messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(), messageType);
+									 if (null != messageTemplate) {
+										 //Additional Data that may be required for the message and is not part of the cbs request and response data
+										 AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										 SpCustomers spCustomers = crudTransactions.fetchCustomerByClientIdAndMsisdn(Long.parseLong(cbsrequestdata.getClientId()), cbsrequestdata.getMsisdn());
+										 if (null != spCustomers) {
+											 cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
+										 }
+										 SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										 if (null != spClients) {
+											 msgResponse.setClientName(spClients.getClientName());
+										 }
+										 msg = sharedFunctions.messageTemplateFormatter(messageTemplate, cbsrequestdata, cbsResponse, msgResponse);
+										 if (null != msg) {
+											 msgObject.setMessage(msg);
+										 }
+									 }
+								 }
+								if (cbsrequestdata.getAgent_transaction_sms().equalsIgnoreCase("1")) {
+									//send agent message
+									String messageType1 = "AGENT_TRANSACTION_MSG";
 
-									String msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
-									if (null != msg) {
-										msgObjectAgent.setMessage(msg);
-										msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
-										msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
-										msgObjectAgent.setMessageType("TRANSACTION");
-										msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
-										msgObjectAgent.setStatus(BigInteger.ZERO);
-										msgObjectAgent.setSmsEmail("SMS");
-										msgObjectAgent.setDateTime(new Date());
-										msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
-										crudTransactions.insertAgentMsgs(msgObjectAgent);
+									messageTemplate = crudTransactions.fetchMessageTemplate(clientsAppConfigurations.getClientId(), messageType1);
+									if (null != messageTemplate) {
+										//Additional Data that may be required for the message and is not part of the cbs request and response data
+										AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+										SpClients spClients = crudTransactions.fetchclient_type(new BigDecimal(cbsrequestdata.getClientId()));
+										if (null != spClients) {
+											msgResponse.setClientName(spClients.getClientName());
+										}
+										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
+										if (null != spStoreUsers) {
+											msgResponse.setAgentName(spStoreUsers.getContactName());
+										}
+										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
 
+										String msg1 = sharedFunctions.messageTemplateFormatter(messageTemplate, cbsrequestdata, cbsResponse, msgResponse);
+										if (null != msg1) {
+											msgObjectAgent.setMessage(msg1);
+											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
+											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
+											msgObjectAgent.setMessageType("TRANSACTION");
+											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setStatus(BigInteger.ZERO);
+											msgObjectAgent.setSmsEmail("SMS");
+											msgObjectAgent.setDateTime(new Date());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											crudTransactions.insertAgentMsgs(msgObjectAgent);
+
+										}
 									}
 								}
+								msgObject.setTrxId(cbsrequestdata.getTransactionId());
 							}
 							break;
 					}
