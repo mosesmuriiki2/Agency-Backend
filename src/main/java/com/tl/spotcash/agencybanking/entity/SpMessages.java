@@ -44,6 +44,8 @@ public class SpMessages implements Serializable {
     // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
     @Id
     @Basic(optional = false)
+    @GeneratedValue(strategy = GenerationType.AUTO, generator = "SP_MESSAGES_SEQ")
+    @SequenceGenerator(name = "SP_MESSAGES_SEQ", sequenceName = "SP_MESSAGES_SEQ", allocationSize = 1)
     @NotNull
     @Column(name = "ID")
     private BigDecimal id;
