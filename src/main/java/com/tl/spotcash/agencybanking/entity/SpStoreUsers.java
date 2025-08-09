@@ -79,6 +79,8 @@ public class SpStoreUsers implements Serializable, UserDetails {
 
 	@Column(name = "DEACTIVATION_COUNT")
 	private int deactivationCount;
+	@Column(name = "MAIN_MSISDN")
+	private String mainMsisdn;
 
 	/*@Column(name = "ACCOUNT_NUMBER")
 	@Getter @Setter
@@ -225,6 +227,8 @@ public class SpStoreUsers implements Serializable, UserDetails {
 	public int getDeactivationCount() {return deactivationCount;}
 
 	public void setDeactivationCount(int deactivationCount) {this.deactivationCount = deactivationCount;}
+	public String getMainMsisdn() {return mainMsisdn;}
+	public void setMainMsisdn(String mainMsisdn) {this.mainMsisdn = mainMsisdn;}
 
 	@Override
 	public int hashCode() {

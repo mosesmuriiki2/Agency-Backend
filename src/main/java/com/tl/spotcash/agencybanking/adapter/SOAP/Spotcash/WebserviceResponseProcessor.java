@@ -177,6 +177,27 @@ public class WebserviceResponseProcessor {
 				//Call core banking endpoint and wait for results
 				LOGGER.info("REQUEST DATA BEFORE CALLING CBS<><><>");
 				LOGGER.info("cbsrequestdata {}",new ObjectMapper().writeValueAsString(cbsrequestdata));
+				SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithPhoneNumber(cbsrequestdata.getAgentPhoneNumber());
+				if(storeUserMsisdn != null){
+					String mainMsisdn = storeUserMsisdn.getMainMsisdn();
+					if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+						mainMsisdn = mainMsisdn.trim();
+
+						// If starts with 07, convert to 2547 format
+						if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+							mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+						}
+
+						// Validate format (must be digits and length 12, starting with 2547)
+						if (mainMsisdn.matches("^2547\\d{8}$")) {
+							cbsrequestdata.setAgent_msisdn(mainMsisdn);
+							transatempObj.setSourceMsisdn(mainMsisdn);
+						} else {
+							throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
+						}
+						LOGGER.info("MAIN MSISDN {}",mainMsisdn);
+					}
+				}
 				cbsResponse = stubsresults.spotcash_cbs_call(cbsrequestdata);
 				System.out.println("cbsResponse <><><> "+new ObjectMapper().writeValueAsString(cbsResponse));
 			}
