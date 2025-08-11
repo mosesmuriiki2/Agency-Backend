@@ -258,6 +258,9 @@ public class Spotcashdaoimpl {
             } else {
                 e.setCustBal(new BigDecimal("00"));
             }
+            if (null != updateData.getSourceMsisdn()) {
+                e.setSourceMsisdn(updateData.getSourceMsisdn());
+            }
             if (null != updateData.getIntermediateStatus()) {
                 e.setIntermediateStatus(updateData.getIntermediateStatus());
             }
