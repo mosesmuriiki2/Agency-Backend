@@ -2974,6 +2974,7 @@ public class ApiRequestController {
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
         String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+        String contactMsisdn = jwtUtil.getClaim(token, StoreUser.CONTACT_MSISDN.getValue());
 
         // checks if the agent is blacklisted
         if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
@@ -3043,6 +3044,29 @@ public class ApiRequestController {
         error.setNarration(errorNarration);
         CbsTransactionsResponseMapper transactionsResponseMapper;
         try {
+            if (contactMsisdn != null) {
+
+                SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithMsIdn(contactMsisdn);
+                if (storeUserMsisdn != null) {
+                    String mainMsisdn = storeUserMsisdn.getMainMsisdn();
+                    if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+                        mainMsisdn = mainMsisdn.trim();
+
+                        // If starts with 07, convert to 2547 format
+                        if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+                            mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                        }
+
+                        // Validate format (must be digits and length 12, starting with 2547)
+                        if (mainMsisdn.matches("^2547\\d{8}$")) {
+                            requestMap.put("agentPhone", mainMsisdn);
+                        } else {
+                            throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
+                        }
+                        LOGGER.info("MAIN MSISDN {}", mainMsisdn);
+                    }
+                }
+            }
             Optional<CbsTransactionsResponseMapper> optionalTransactions
                     = Optional.ofNullable(
                     cbsService.fetchTransactions(
@@ -3121,6 +3145,7 @@ public class ApiRequestController {
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
         String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+        String contactMsisdn = jwtUtil.getClaim(token, StoreUser.CONTACT_MSISDN.getValue());
 
         // checks if the agent is blacklisted
         if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
@@ -3163,6 +3188,29 @@ public class ApiRequestController {
         error.setSuccessStatus("01");
         error.setNarration("Customer registration Failed");
         try {
+            if (contactMsisdn != null) {
+
+                SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithMsIdn(contactMsisdn);
+                if (storeUserMsisdn != null) {
+                    String mainMsisdn = storeUserMsisdn.getMainMsisdn();
+                    if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+                        mainMsisdn = mainMsisdn.trim();
+
+                        // If starts with 07, convert to 2547 format
+                        if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+                            mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                        }
+
+                        // Validate format (must be digits and length 12, starting with 2547)
+                        if (mainMsisdn.matches("^2547\\d{8}$")) {
+                            requestMap.put("agentPhone", mainMsisdn);
+                        } else {
+                            throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
+                        }
+                        LOGGER.info("MAIN MSISDN {}", mainMsisdn);
+                    }
+                }
+            }
             NewMember member = cbsService.insertNewMember(requestMap);
             LOGGER.info("member :: {}", new ObjectMapper().writeValueAsString(member));
             if (member == null) {
