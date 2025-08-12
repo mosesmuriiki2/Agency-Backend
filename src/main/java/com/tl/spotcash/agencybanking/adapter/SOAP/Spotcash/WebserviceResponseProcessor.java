@@ -158,6 +158,28 @@ public class WebserviceResponseProcessor {
 				if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
 					LOGGER.info("Agent balance request initiated");
 					//BigDecimal balance = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
+					LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
+					SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithPhoneNumber(cbsrequestdata.getAgentPhoneNumber());
+					if(storeUserMsisdn != null){
+						String mainMsisdn = storeUserMsisdn.getMainMsisdn();
+						if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+							mainMsisdn = mainMsisdn.trim();
+
+							// If starts with 07, convert to 2547 format
+							if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+								mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+							}
+
+							// Validate format (must be digits and length 12, starting with 2547)
+							if (mainMsisdn.matches("^2547\\d{8}$")) {
+								cbsrequestdata.setAgentPhoneNumber(mainMsisdn);
+								transatempObj.setSourceMsisdn(mainMsisdn);
+							} else {
+								throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
+							}
+							LOGGER.info("MAIN MSISDN {}",mainMsisdn);
+						}
+					}
 					AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentIdAndBalance(cbsrequestdata.getAgentPhoneNumber());
 					corebankingresponse.setPOSresponsecode("0000");
 					corebankingresponse.setCorebankingResponseCode("00");
