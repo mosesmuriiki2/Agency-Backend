@@ -469,7 +469,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 											msgObjectAgent.setMessageType("TRANSACTION");
-											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
@@ -537,7 +537,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 											msgObjectAgent.setMessageType("TRANSACTION");
-											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
@@ -637,7 +637,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 											msgObjectAgent.setMessageType("TRANSACTION");
-											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
@@ -914,7 +914,7 @@ public class WebserviceResponseProcessor {
 												msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 												msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 												msgObjectAgent.setMessageType("TRANSACTION");
-												msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+												msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 												msgObjectAgent.setStatus(BigInteger.ZERO);
 												msgObjectAgent.setSmsEmail("SMS");
 												msgObjectAgent.setDateTime(new Date());
@@ -982,7 +982,7 @@ public class WebserviceResponseProcessor {
 												msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 												msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 												msgObjectAgent.setMessageType("TRANSACTION");
-												msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+												msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 												msgObjectAgent.setStatus(BigInteger.ZERO);
 												msgObjectAgent.setSmsEmail("SMS");
 												msgObjectAgent.setDateTime(new Date());
@@ -1055,7 +1055,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setClientId(new BigInteger(cbsrequestdata.getClientId()));
 											msgObjectAgent.setServiceId(new BigInteger(cbsrequestdata.getServiceId()));
 											msgObjectAgent.setMessageType("TRANSACTION");
-											msgObjectAgent.setMsisdn(cbsrequestdata.getMsisdn());
+											msgObjectAgent.setMsisdn(cbsrequestdata.getAgent_msisdn());
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
