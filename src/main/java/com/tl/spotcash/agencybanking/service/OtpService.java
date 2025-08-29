@@ -64,8 +64,16 @@ public class OtpService {
     }
 
     public int generateOTP(String key, String clientId) {
+
         int otp = generateOTP(key);
         keyClientMapCache.put(key, clientId);
+        return otp;
+    }
+    public int generateStaticOtp(String key, String msisdn, String clientId){
+       int otp =  crudTransactions.getStaticOtpForMsisdnIfWhitelisted(msisdn);
+        otpCache.put(key, otp);
+        keyClientMapCache.put(key, clientId);
+
         return otp;
     }
 
