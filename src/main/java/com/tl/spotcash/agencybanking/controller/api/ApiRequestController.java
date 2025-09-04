@@ -3067,7 +3067,8 @@ public class ApiRequestController {
                         }
 
                         // Validate format (must be digits and length 12, starting with 2547)
-                        if (mainMsisdn.matches("^2547\\d{8}$")) {
+                        if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                            // valid number
                             requestMap.put("agentPhone", mainMsisdn);
                         } else {
                             throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
@@ -3214,6 +3215,7 @@ public class ApiRequestController {
                         if (mainMsisdn.matches("^2547\\d{8}$")) {
                             requestMap.put("agentPhone", mainMsisdn);
                         } else {
+                            requestMap.put("agentPhone", mainMsisdn);
                             throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
                         }
                         LOGGER.info("MAIN MSISDN {}", mainMsisdn);
