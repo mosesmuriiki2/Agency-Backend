@@ -1604,6 +1604,8 @@ public class ApiRequestController {
 
         String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
         String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+
         if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
             // Transaction is outside working hours.
             LOGGER.error("Transaction Request is outside working hours!");
@@ -1647,6 +1649,8 @@ public class ApiRequestController {
         try {
             Optional<SpAgents> optionalAgent = Optional.ofNullable(crudTransactions.fetchAgentData(new BigInteger(client_id)));
             Optional<SpStoreUsers> optionalStoreUser = Optional.ofNullable(crudTransactions.fetchAgentStoreUserDataWithAgentStoreId(agentStoreId));
+            Optional<SpStoreUsers> optionalStoreUserOtp = Optional.ofNullable(crudTransactions.fetchStoreUserWithId(storeUserId));
+
             if (optionalAgent.isPresent()) {
                 SpAgents spAgent = optionalAgent.get();
                 if (spAgent.getSmsUrl() != null) {
@@ -1676,9 +1680,14 @@ public class ApiRequestController {
             } else {
                 // Generate the OTP
                 if (Integer.parseInt(cbs_auth) == 1) {//CBS Auth - Yes
-                    if (optionalStoreUser.isPresent()) {
-                        SpStoreUsers storeUser = optionalStoreUser.get();
-                        int otp = otpService.generateOTP(id, client_id);
+                    if (optionalStoreUserOtp.isPresent()) {
+                        SpStoreUsers storeUser = optionalStoreUserOtp.get();
+                        int otp = 0;
+                        otp = otpService.generateStaticOtp(id, storeUser.getContactMsisdn(), clientId);
+                        if (otp == 0) {
+                            otp = otpService.generateOTP(id, client_id);
+
+                        }
                         crudTransactions.createOtpLog(msisdn, id, client_id, String.valueOf(storeUser.getStoreUserId()), String.valueOf(otp));
                         if (SharedFunctions.validPhoneNumber(msisdn)) {
                             if (message != null && !message.isEmpty()) {
@@ -3058,7 +3067,8 @@ public class ApiRequestController {
                         }
 
                         // Validate format (must be digits and length 12, starting with 2547)
-                        if (mainMsisdn.matches("^2547\\d{8}$")) {
+                        if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                            // valid number
                             requestMap.put("agentPhone", mainMsisdn);
                         } else {
                             throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
@@ -3205,6 +3215,7 @@ public class ApiRequestController {
                         if (mainMsisdn.matches("^2547\\d{8}$")) {
                             requestMap.put("agentPhone", mainMsisdn);
                         } else {
+                            requestMap.put("agentPhone", mainMsisdn);
                             throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
                         }
                         LOGGER.info("MAIN MSISDN {}", mainMsisdn);

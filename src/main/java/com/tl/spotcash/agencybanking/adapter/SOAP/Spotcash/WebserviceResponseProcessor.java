@@ -163,6 +163,9 @@ public class WebserviceResponseProcessor {
 					if(storeUserMsisdn != null){
 						String mainMsisdn = storeUserMsisdn.getMainMsisdn();
 						if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+
+
+                            LOGGER.info("fetching balance with main msisdn", mainMsisdn);
 							mainMsisdn = mainMsisdn.trim();
 
 							// If starts with 07, convert to 2547 format
@@ -171,11 +174,13 @@ public class WebserviceResponseProcessor {
 							}
 
 							// Validate format (must be digits and length 12, starting with 2547)
-							if (mainMsisdn.matches("^2547\\d{8}$")) {
+                            if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                                // valid number
+
 								cbsrequestdata.setAgentPhoneNumber(mainMsisdn);
 								transatempObj.setSourceMsisdn(mainMsisdn);
 							} else {
-								throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
+								throw new IllegalArgumentException(" on cbs Invalid MSISDN: " + mainMsisdn);
 							}
 							LOGGER.info("MAIN MSISDN {}",mainMsisdn);
 						}
@@ -211,7 +216,8 @@ public class WebserviceResponseProcessor {
 						}
 
 						// Validate format (must be digits and length 12, starting with 2547)
-						if (mainMsisdn.matches("^2547\\d{8}$")) {
+                        if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                            // valid number
 							cbsrequestdata.setAgent_msisdn(mainMsisdn);
 							transatempObj.setSourceMsisdn(mainMsisdn);
 						} else {
@@ -473,7 +479,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
-											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
@@ -541,7 +547,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
-											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
@@ -641,7 +647,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
-											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 											crudTransactions.insertAgentMsgs(msgObjectAgent);
 										}
 									}
@@ -918,7 +924,7 @@ public class WebserviceResponseProcessor {
 												msgObjectAgent.setStatus(BigInteger.ZERO);
 												msgObjectAgent.setSmsEmail("SMS");
 												msgObjectAgent.setDateTime(new Date());
-												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 												crudTransactions.insertAgentMsgs(msgObjectAgent);
 											}
 										}
@@ -986,7 +992,7 @@ public class WebserviceResponseProcessor {
 												msgObjectAgent.setStatus(BigInteger.ZERO);
 												msgObjectAgent.setSmsEmail("SMS");
 												msgObjectAgent.setDateTime(new Date());
-												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+												msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 												crudTransactions.insertAgentMsgs(msgObjectAgent);
 
 											}
@@ -1059,7 +1065,7 @@ public class WebserviceResponseProcessor {
 											msgObjectAgent.setStatus(BigInteger.ZERO);
 											msgObjectAgent.setSmsEmail("SMS");
 											msgObjectAgent.setDateTime(new Date());
-											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId());
+											msgObjectAgent.setTrxId(cbsrequestdata.getTransactionId()+"AM");
 											crudTransactions.insertAgentMsgs(msgObjectAgent);
 
 										}

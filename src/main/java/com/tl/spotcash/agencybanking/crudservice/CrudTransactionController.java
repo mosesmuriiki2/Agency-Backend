@@ -6,6 +6,7 @@ import com.tl.spotcash.agencybanking.repository.CrudService;
 import com.tl.spotcash.agencybanking.service.ErrorMessageService;
 import com.tl.spotcash.agencybanking.service.SpotcashserviceMap;
 import com.tl.spotcash.agencybanking.xiputils.HttpProcessorRequest;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1369,6 +1370,33 @@ public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb, String se
             return agentId != null ? agentId.toString() : null;
         }
         return null;
+    }
+    public Integer getStaticOtpForMsisdnIfWhitelisted(String msisdn) {
+        try {
+            LOGGER.info("Checking if msisdn: {} is whitelisted for static OTP...", msisdn);
+            List<SpGlobalparams> spGlobalParamsList = crudService.fetchWithHibernateQuery("Select r from SpGlobalparams r where parameter='STATIC_OTP_WHITELIST' ", Collections.EMPTY_MAP);
+            if (!spGlobalParamsList.isEmpty()) {
+                SpGlobalparams spGlobalparam = spGlobalParamsList.get(0);
+                String whitelistedPhones = spGlobalparam.getValue();
+                if (StringUtils.isBlank(whitelistedPhones)) { // no data
+                    return 0;
+                }
+                Optional<String> whitelist = Arrays.stream(whitelistedPhones.split(","))
+                        .filter((whitelistEntry) -> whitelistEntry.contains(msisdn))
+                        .findFirst();
+                if (whitelist.isPresent()) {
+                    return Integer.parseInt(whitelist.get().split(">")[1]);
+                } else {
+                    return 0;
+                }
+            } else {
+                LOGGER.warn("Global Param Entry STATIC_OTP_WHITELIST not found!");
+                return 0;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0;
+        }
     }
 
 
