@@ -218,7 +218,7 @@ public class WebserviceResponseProcessor {
 						// Validate format (must be digits and length 12, starting with 2547)
                         if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
                             // valid number
-							cbsrequestdata.setAgent_msisdn(mainMsisdn);
+							cbsrequestdata.setAgentPhoneNumber(mainMsisdn);
 							transatempObj.setSourceMsisdn(mainMsisdn);
 						} else {
 							throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
@@ -863,7 +863,7 @@ public class WebserviceResponseProcessor {
 							LOGGER.info("Persisting messages for mpesa float purchase");
 							if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 								String sms_enabled = cbsrequestdata.getWithdrawal_sms();
-								LOGGER.info("Mpesa Float SMS enabled: "+sms_enabled);
+								LOGGER.info("Withdrawal SMS enabled: "+sms_enabled);
 								if(sms_enabled.equals("1")) {
 									String msg = "Dear Customer, you have withdrawn Ksh " + cbsrequestdata.getAmount() + " from account " + cbsrequestdata.getAccountName();									msgObject.setMessage(msg);
 									//Implement message templates
