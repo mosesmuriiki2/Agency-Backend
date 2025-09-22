@@ -247,8 +247,12 @@ public class SharedFunctions {
             if (messageTemplate.getStatus().toString().equals("1")) {
                 msg = msg.replace("<customer_name>", cbsRequestData.getCustomer_name() == null ? "" : cbsRequestData.getCustomer_name());
                 msg = msg.replace("<transaction_id>", cbsRequestData.getTransactionId() == null ? "" : cbsRequestData.getTransactionId());
-                msg = msg.replace("<account_number>", cbsRequestData.getAccount_number() == null ? "" : cbsRequestData.getAccount_number());
+                msg = msg.replace("<account_number>",
+                        cbsRequestData.getAccount_number() == null ? "" : maskAccount(cbsRequestData.getAccount_number()));
                 msg = msg.replace("<amount>", (cbsRequestData.getServiceId().equalsIgnoreCase("700") || cbsRequestData.getServiceId().equalsIgnoreCase("701") || cbsRequestData.getServiceId().equalsIgnoreCase("702") || cbsRequestData.getServiceId().equalsIgnoreCase("703") || cbsRequestData.getServiceId().equalsIgnoreCase("704") || cbsRequestData.getServiceId().equalsIgnoreCase("739") || cbsRequestData.getServiceId().equalsIgnoreCase("751") || cbsRequestData.getServiceId().equalsIgnoreCase("752") || cbsRequestData.getServiceId().equalsIgnoreCase("753") || cbsRequestData.getServiceId().equalsIgnoreCase("754")) && !cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getAmount());
+                msg = msg.replace("<depositor_name>", cbsRequestData.getDepositorName() == null ? "": cbsRequestData.getDepositorName());
+                msg = msg.replace("<account_name>", cbsRequestData.getAccountName() == null ? "": cbsRequestData.getAccountName());
+                msg = msg.replace("<narration>", cbsRequestData.getDescription() == null ? "": cbsRequestData.getDescription());
                 msg = msg.replace("<account_name>", cbsRequestData.getAccountName() == null ? "" : cbsRequestData.getAccountName());
                 msg = msg.replace("<destination_account>", cbsRequestData.getDestinationAccount() == null ? "" : cbsRequestData.getDestinationAccount());
                 msg = msg.replace("<client_name>", msgResponse.getClientName() == null ? "" : msgResponse.getClientName());
@@ -290,6 +294,24 @@ public class SharedFunctions {
             return null;
         }
     };
+    private String maskAccount(String accountNo) {
+        if (accountNo == null || accountNo.length() < 7) {
+            return accountNo; // too short to mask
+        }
+        int prefix = 4; // keep first 4
+        int suffix = 3; // keep last 3
+
+        String start = accountNo.substring(0, prefix);
+        String end = accountNo.substring(accountNo.length() - suffix);
+        StringBuilder masked = new StringBuilder();
+
+        for (int i = 0; i < accountNo.length() - (prefix + suffix); i++) {
+            masked.append("*");
+        }
+
+        return start + masked + end;
+    }
+
 
     public String messageTemplateFormatter(SpMsgTemplates messageTemplate, HashMap<String, String> payload){
         String msg = "";
