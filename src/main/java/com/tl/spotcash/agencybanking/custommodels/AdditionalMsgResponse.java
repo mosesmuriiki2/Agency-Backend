@@ -14,6 +14,7 @@ public class AdditionalMsgResponse {
     private String agentName;
     private String agentPhone;
     private String agentEmail;
+    private String StoreName;
 
     public String getMiniStatement() {
         return miniStatement;
@@ -73,5 +74,13 @@ public class AdditionalMsgResponse {
     }
     public void setAgentName(String agentName) {
         this.agentName = agentName;
+    }
+
+    public String getStoreName() {
+        return StoreName;
+    }
+
+    public void setStoreName(String storeName) {
+        StoreName = storeName;
     }
 }

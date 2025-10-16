@@ -1867,9 +1867,9 @@ public class Spotcashdaoimpl {
     }
 
     public SpStoreUsers fetchStoreUserWithPhoneNumber(String msisdn) {
-        LOGGER.info("Agent_Msisdn | " + msisdn);
+        LOGGER.info("Agent_Msisdn main | " + msisdn);
         List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
-                + "where contactMsisdn= '" + msisdn + "' and intrash='NO'", Collections.EMPTY_MAP);
+                + "where contactMsisdn= '" + msisdn.trim() + "' and intrash='NO'", Collections.EMPTY_MAP);
 
         return storeData.isEmpty() ? null : storeData.get(0);
     }
