@@ -283,6 +283,7 @@ public class SharedFunctions {
                 msg = msg.replace("<ref_id>", (cbsRequestData.getAgentNo() == null || cbsRequestData.getAgentNo().isEmpty()) ?"":cbsRequestData.getAgentNo());
                 msg = msg.replace("<dest_account>", (cbsRequestData.getAgentNo() == null || cbsRequestData.getAgentNo().isEmpty()) ?"":cbsRequestData.getAgentNo());
                 msg = msg.replace("<kplc_postpaid_receipt>", msgResponse.getKplcPostPayReceipt() == null?"": msgResponse.getKplcPostPayReceipt());
+                msg= msg.replace("<agent_Store>", msgResponse.getStoreName() == null ? "" : msgResponse.getStoreName());
 
                 return msg;
             }

@@ -159,7 +159,7 @@ public class WebserviceResponseProcessor {
 					LOGGER.info("Agent balance request initiated");
 					//BigDecimal balance = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
 					LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
-					SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithPhoneNumber(cbsrequestdata.getAgentPhoneNumber());
+					SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithPhoneNumber(cbsrequestdata.getAgentPhoneNumber().trim());
 					if(storeUserMsisdn != null){
 						String mainMsisdn = storeUserMsisdn.getMainMsisdn();
 						if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
@@ -183,8 +183,13 @@ public class WebserviceResponseProcessor {
 								throw new IllegalArgumentException(" on cbs Invalid MSISDN: " + mainMsisdn);
 							}
 							LOGGER.info("MAIN MSISDN {}",mainMsisdn);
-						}
-					}
+						}else {
+                            LOGGER.info("the store user doesn't have main msisdn set up or not a sub agent");
+
+                        }
+					}else{
+                        LOGGER.info("the store user doesn't have main msisdn set up or not a sub agent");
+                    }
 					AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentIdAndBalance(cbsrequestdata.getAgentPhoneNumber());
 					corebankingresponse.setPOSresponsecode("0000");
 					corebankingresponse.setCorebankingResponseCode("00");
@@ -467,6 +472,10 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
+                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                            if (spAgentStores != null){
+                                                msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                            }
 										}
 
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
@@ -535,7 +544,14 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
-										}
+                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                            if (spAgentStores != null){
+                                                msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                            }
+
+                                        }
+
+
 
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
@@ -635,6 +651,10 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
+                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                            if (spAgentStores != null){
+                                                msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                            }
 										}
 
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
@@ -835,6 +855,10 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
+                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                            if (spAgentStores != null){
+                                                msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                            }
 										}
 
 
@@ -912,6 +936,10 @@ public class WebserviceResponseProcessor {
 											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
+                                                SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                                if (spAgentStores != null){
+                                                    msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                                }
 											}
 
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
@@ -980,6 +1008,10 @@ public class WebserviceResponseProcessor {
 											SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
+                                                SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                                if (spAgentStores != null){
+                                                    msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                                }
 											}
 
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
@@ -1052,6 +1084,10 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
+                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+                                            if (spAgentStores != null){
+                                                msgResponse.setStoreName(spAgentStores.getAgentStoreName());
+                                            }
 										}
 										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
 
