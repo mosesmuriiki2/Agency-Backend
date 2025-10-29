@@ -247,8 +247,13 @@ public class SharedFunctions {
             if (messageTemplate.getStatus().toString().equals("1")) {
                 msg = msg.replace("<customer_name>", cbsRequestData.getCustomer_name() == null ? "" : cbsRequestData.getCustomer_name());
                 msg = msg.replace("<transaction_id>", cbsRequestData.getTransactionId() == null ? "" : cbsRequestData.getTransactionId());
-                msg = msg.replace("<account_number>",
-                        cbsRequestData.getAccount_number() == null ? "" : maskAccount(cbsRequestData.getAccount_number()));
+                if (msgResponse != null && "1".equals(msgResponse.getMaskAccountNo())) {
+                    msg = msg.replace("<account_number>",
+                            cbsRequestData.getAccount_number() == null ? "" : maskAccount(cbsRequestData.getAccount_number()));
+                } else {
+                    msg = msg.replace("<account_number>",
+                            cbsRequestData.getAccount_number() == null ? "" : cbsRequestData.getAccount_number());
+                }
                 msg = msg.replace("<amount>", (cbsRequestData.getServiceId().equalsIgnoreCase("700") || cbsRequestData.getServiceId().equalsIgnoreCase("701") || cbsRequestData.getServiceId().equalsIgnoreCase("702") || cbsRequestData.getServiceId().equalsIgnoreCase("703") || cbsRequestData.getServiceId().equalsIgnoreCase("704") || cbsRequestData.getServiceId().equalsIgnoreCase("739") || cbsRequestData.getServiceId().equalsIgnoreCase("751") || cbsRequestData.getServiceId().equalsIgnoreCase("752") || cbsRequestData.getServiceId().equalsIgnoreCase("753") || cbsRequestData.getServiceId().equalsIgnoreCase("754")) && !cbsResponseData.getResponseMessage().equalsIgnoreCase("")?cbsResponseData.getResponseMessage(): cbsResponseData.getAmount());
                 msg = msg.replace("<depositor_name>", cbsRequestData.getDepositorName() == null ? "": cbsRequestData.getDepositorName());
                 msg = msg.replace("<account_name>", cbsRequestData.getAccountName() == null ? "": cbsRequestData.getAccountName());
