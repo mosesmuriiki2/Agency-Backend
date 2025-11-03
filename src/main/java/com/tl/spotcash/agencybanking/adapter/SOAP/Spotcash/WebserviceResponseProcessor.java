@@ -367,7 +367,20 @@ public class WebserviceResponseProcessor {
 				SpTransResponseTable msgObjectAgent1 = new SpTransResponseTable();
 
 				SpMessages msgObjectAgent = new SpMessages();
-
+				String maskAccountNo = "0";
+				SpStoreUsers spStoreUserMaskCheck = crudTransactions.fetchStoreUser(
+						cbsrequestdata.getAgent_msisdn(),
+						cbsrequestdata.getClientId()
+				);
+				if (spStoreUserMaskCheck != null) {
+					SpAgentStores spAgentStore = crudTransactions.fetchAgentWithStoreId(spStoreUserMaskCheck.getAgentStoreId());
+					if (spAgentStore != null) {
+						SpAgents spAgent = crudTransactions.fetchAgentWithId(String.valueOf(spAgentStore.getAgentId()));
+						if (spAgent != null && spAgent.getMaskAccountNo() != null) {
+							maskAccountNo = spAgent.getMaskAccountNo().toString();
+						}
+					}
+				}
 				if (ResponseCodes.SUCCESSFULL_TRANSACTION.getResponsecode().equals(cbsResponse.getResponse())) {
 					LOGGER.info("Persisting messages for mini statement, client balance or non member deposits");
 					switch (service_id) {
@@ -450,6 +463,7 @@ public class WebserviceResponseProcessor {
 										}
 
 										msgResponse.setMiniStatement(sbstmt.toString());
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
@@ -472,12 +486,19 @@ public class WebserviceResponseProcessor {
 										SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUser(cbsrequestdata.getAgent_msisdn(), cbsrequestdata.getClientId());
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
-                                            SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+											SpAgentStores spAgentStore = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
+											if (spAgentStore != null) {
+												SpAgents spAgent = crudTransactions.fetchAgentWithId(String.valueOf(spAgentStore.getAgentId()));
+												if (spAgent != null && spAgent.getMaskAccountNo() != null) {
+													msgResponse.setMaskAccountNo(spAgent.getMaskAccountNo().toString());
+												}
+											}
+											SpAgentStores spAgentStores = crudTransactions.fetchAgentWithStoreId(spStoreUsers.getAgentStoreId());
                                             if (spAgentStores != null){
                                                 msgResponse.setStoreName(spAgentStores.getAgentStoreName());
                                             }
 										}
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObjectAgent.setMessage(msg);
@@ -519,6 +540,7 @@ public class WebserviceResponseProcessor {
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
@@ -551,8 +573,7 @@ public class WebserviceResponseProcessor {
 
                                         }
 
-
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObjectAgent.setMessage(msg);
@@ -626,6 +647,7 @@ public class WebserviceResponseProcessor {
 										if (null != spStoreUsers) {
 											msgResponse.setAgentName(spStoreUsers.getContactName());
 										}
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
@@ -656,7 +678,7 @@ public class WebserviceResponseProcessor {
                                                 msgResponse.setStoreName(spAgentStores.getAgentStoreName());
                                             }
 										}
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObjectAgent.setMessage(msg);
@@ -725,7 +747,7 @@ public class WebserviceResponseProcessor {
 											msgResponse.setGeneratedTokenReceipt(generatedTokenReceipt);
 											msgResponse.setTokenUnits(tokenUnits);
 											msgResponse.setGeneratedToken(generatedToken);
-
+											msgResponse.setMaskAccountNo(maskAccountNo);
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObject.setMessage(msg);
@@ -784,7 +806,7 @@ public class WebserviceResponseProcessor {
 
 											msgResponse.setKplcPostPayCustomerMessage(customerMessage);
 											msgResponse.setKplcPostPayReceipt(Receipt);
-
+											msgResponse.setMaskAccountNo(maskAccountNo);
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObject.setMessage(msg);
@@ -828,7 +850,7 @@ public class WebserviceResponseProcessor {
 											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
 										}
 										cbsrequestdata.setAgentNo(spTransTempTable.getRefId());
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
                                         msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
                                         if (null != msg) {
                                             msgObject.setMessage(msg);
@@ -861,7 +883,7 @@ public class WebserviceResponseProcessor {
                                             }
 										}
 
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObjectAgent1.setMessage(msg);
@@ -910,7 +932,7 @@ public class WebserviceResponseProcessor {
 											if (null != spStoreUsers) {
 												msgResponse.setAgentName(spStoreUsers.getContactName());
 											}
-
+											msgResponse.setMaskAccountNo(maskAccountNo);
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObject.setMessage(msg);
@@ -941,7 +963,7 @@ public class WebserviceResponseProcessor {
                                                     msgResponse.setStoreName(spAgentStores.getAgentStoreName());
                                                 }
 											}
-
+											msgResponse.setMaskAccountNo(maskAccountNo);
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObjectAgent.setMessage(msg);
@@ -984,6 +1006,7 @@ public class WebserviceResponseProcessor {
 										if (null != spCustomers) {
 											cbsrequestdata.setCustomer_name(spCustomers.getCustomerName());
 										}
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 										if (null != msg) {
 											msgObject.setMessage(msg);
@@ -1013,7 +1036,7 @@ public class WebserviceResponseProcessor {
                                                     msgResponse.setStoreName(spAgentStores.getAgentStoreName());
                                                 }
 											}
-
+											msgResponse.setMaskAccountNo(maskAccountNo);
 											msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 											if (null != msg) {
 												msgObjectAgent.setMessage(msg);
@@ -1063,6 +1086,7 @@ public class WebserviceResponseProcessor {
 										 if (null != spClients) {
 											 msgResponse.setClientName(spClients.getClientName());
 										 }
+										 msgResponse.setMaskAccountNo(maskAccountNo);
 										 msg = sharedFunctions.messageTemplateFormatter(messageTemplate, cbsrequestdata, cbsResponse, msgResponse);
 										 if (null != msg) {
 											 msgObject.setMessage(msg);
@@ -1090,7 +1114,7 @@ public class WebserviceResponseProcessor {
                                             }
 										}
 										cbsrequestdata.setCustomer_name(transatempObj.getCustomerName());
-
+										msgResponse.setMaskAccountNo(maskAccountNo);
 										String msg1 = sharedFunctions.messageTemplateFormatter(messageTemplate, cbsrequestdata, cbsResponse, msgResponse);
 										if (null != msg1) {
 											msgObjectAgent.setMessage(msg1);
@@ -1130,6 +1154,7 @@ public class WebserviceResponseProcessor {
 						if(null != messageTemplate){
 							//Additional Data that may be required for the message and is not part of the cbs request and response data
 							AdditionalMsgResponse msgResponse = new AdditionalMsgResponse();
+							msgResponse.setMaskAccountNo(maskAccountNo);
 							msg = sharedFunctions.messageTemplateFormatter(messageTemplate,cbsrequestdata, cbsResponse,msgResponse);
 							if (null != msg) {
 								msgObject.setMessage(msg);

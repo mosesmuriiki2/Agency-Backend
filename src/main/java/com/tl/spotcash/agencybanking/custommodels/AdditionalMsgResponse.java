@@ -15,6 +15,7 @@ public class AdditionalMsgResponse {
     private String agentPhone;
     private String agentEmail;
     private String StoreName;
+    private String maskAccountNo;
 
     public String getMiniStatement() {
         return miniStatement;
@@ -82,5 +83,12 @@ public class AdditionalMsgResponse {
 
     public void setStoreName(String storeName) {
         StoreName = storeName;
+    }
+    public String getMaskAccountNo() {
+        return maskAccountNo;
+    }
+
+    public void setMaskAccountNo(String maskAccountNo) {
+        this.maskAccountNo = maskAccountNo;
     }
 }
