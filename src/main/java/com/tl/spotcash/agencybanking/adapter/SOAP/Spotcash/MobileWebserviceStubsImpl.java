@@ -645,7 +645,7 @@ public class MobileWebserviceStubsImpl {
 	}
 
 	public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
-			String phoneNumber, /*String accountNumber,*/ String startDate, String endDate, String startTime, String endTime) {
+			String phoneNumber, /*String accountNumber,*/ String startDate, String endDate, String startTime, String endTime, String mainMsisdn) {
 		CbsTransactionsResponseMapper cbsresponse = new CbsTransactionsResponseMapper();
 
 		try {
@@ -663,6 +663,7 @@ public class MobileWebserviceStubsImpl {
 			cbsRequestData.setAmount("0");
 			cbsRequestData.setTrnx_charges("0");
 			cbsRequestData.setCustomerType("");
+            cbsRequestData.setAgentPhoneNumber(mainMsisdn);
 
 			CbsResponseData res =  spotcash_cbs_call(cbsRequestData);
 			if ((ResponseCodes.SUCCESS.getResponseCode().equals(res.getResponse())

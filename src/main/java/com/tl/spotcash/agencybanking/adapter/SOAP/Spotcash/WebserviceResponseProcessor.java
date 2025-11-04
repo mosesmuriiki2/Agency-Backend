@@ -100,7 +100,36 @@ public class WebserviceResponseProcessor {
 					//Balance Agent ID and responseMessage
 					if (SpotcashTransactionService.AGENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())) {
 						LOGGER.info("Agent balance request initiated to Mobile Banking Webservice");
+                        if(storeUser != null){
+                            String mainMsisdn = storeUser.getMainMsisdn();
+                            if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
 
+
+                                LOGGER.info("fetching balance with main msisdn", mainMsisdn);
+                                mainMsisdn = mainMsisdn.trim();
+
+                                // If starts with 07, convert to 2547 format
+                                if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+                                    mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                                }
+
+                                // Validate format (must be digits and length 12, starting with 2547)
+                                if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                                    // valid number
+
+                                    cbsrequestdata.setAgentPhoneNumber(mainMsisdn);
+                                    transatempObj.setSourceMsisdn(mainMsisdn);
+                                } else {
+                                    throw new IllegalArgumentException(" on cbs Invalid MSISDN: " + mainMsisdn);
+                                }
+                                LOGGER.info("MAIN MSISDN {}",mainMsisdn);
+                            }else {
+                                LOGGER.info("the store user doesn't have main msisdn set up or not a sub agent");
+
+                            }
+                        }else{
+                            LOGGER.info("the store user doesn't have main msisdn set up or not a sub agent");
+                        }
 						AgentIdAndBalanceResponseMapper agentResponseMapper = stubsresults.getAgentBalance(cbsrequestdata.getAgentPhoneNumber());
 						corebankingresponse.setPOSresponsecode("0000");
 						corebankingresponse.setCorebankingResponseCode("00");
@@ -134,7 +163,35 @@ public class WebserviceResponseProcessor {
 							|| SpotcashTransactionService.CLIENT_BALANCE.getServiceId().equals(cbsrequestdata.getServiceId())
 							|| SpotcashTransactionService.NM_DEPOSIT.getServiceId().equals(cbsrequestdata.getServiceId())){
 						//Phone number of the agent should always be passed
-						mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+                        String mainMsisdn = storeUser.getMainMsisdn();
+                        if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+
+
+                            LOGGER.info("fetching balance with main msisdn", mainMsisdn);
+                            mainMsisdn = mainMsisdn.trim();
+
+                            // If starts with 07, convert to 2547 format
+                            if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+                                mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                            }
+
+                            // Validate format (must be digits and length 12, starting with 2547)
+                            if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
+                                // valid number
+
+
+                            } else {
+                                throw new IllegalArgumentException(" on cbs Invalid MSISDN: " + mainMsisdn);
+                            }
+                            LOGGER.info("MAIN MSISDN {}",mainMsisdn);
+                            mobileCbsRequestData.setMsisdn(mainMsisdn);
+
+                        }else {
+                            LOGGER.info("the store user doesn't have main msisdn set up or not a sub agent");
+                            mobileCbsRequestData.setMsisdn(cbsrequestdata.getAgentPhoneNumber());
+
+                        }
+
 					}
 					mobileCbsRequestData.setFKey(cbsrequestdata.getTransactionId());
 
@@ -418,7 +475,6 @@ public class WebserviceResponseProcessor {
 											count = 0;
 										}
 									}
-									sbstmt.append(sb);
 									corebankingresponse.setCorebankingResponseMessage(sbstmt.toString());
 								}
 								corebankingresponse.setIsPrintable(Boolean.TRUE);
