@@ -121,6 +121,10 @@ public class SpAgents implements Serializable {
     private String versionNew;
     @Column(name = "PRINT_ACCOUNT_NAME")
     private BigInteger printAccountname;
+    @Column(name = "PRINT_1_ACCOUNT_NAME")
+    private BigInteger print1AccountName;
+    @Column(name = "MASK_ACCOUNT_NO")
+    private BigInteger maskAccountNo;
     @Column(name = "WITHDRAWAL_SMS")
     private BigInteger enable_withdrawals_sms;
     @Column(name = "MEM_REG_REQ_ID_IMAGE")
@@ -191,7 +195,6 @@ public class SpAgents implements Serializable {
 
     @Column(name = "OTP_LOGIN")
     private BigInteger otpLogin;
-
     @Getter
     @Setter
     @Transient
@@ -445,6 +448,13 @@ public class SpAgents implements Serializable {
     public void setprintAccountNo(BigInteger printAccountNo) {
         this.printAccountNo = printAccountNo;
     }
+    public BigInteger getMaskAccountNo() {
+        return maskAccountNo;
+    }
+
+    public void setMaskAccountNo(BigInteger maskAccountNo) {
+        this.maskAccountNo = maskAccountNo;
+    }
 
     public BigInteger getLockAccount() {
         return lockAccount;
@@ -520,6 +530,12 @@ public class SpAgents implements Serializable {
     public BigInteger getPrintAccountname() { return printAccountname; }
 
     public void setPrintAccountname(BigInteger printAccountname) { this.printAccountname = printAccountname; }
+    public BigInteger getPrint1AccountName() {
+        return print1AccountName;
+    }
+    public void setPrint1AccountName(BigInteger print1AccountName) {
+        this.print1AccountName = print1AccountName;
+    }
 
     public BigInteger getEnable_withdrawals_sms() { return enable_withdrawals_sms; }
 
