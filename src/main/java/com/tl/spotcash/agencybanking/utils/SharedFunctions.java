@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.custommodels.AdditionalMsgResponse;
 import com.tl.spotcash.agencybanking.custommodels.CbsRequestData;
 import com.tl.spotcash.agencybanking.custommodels.CbsResponseData;
+import com.tl.spotcash.agencybanking.custommodels.SpotcashTransactionService;
 import com.tl.spotcash.agencybanking.entity.SpMsgTemplates;
 import com.tl.spotcash.agencybanking.entity.SpXmlTemplates;
 import org.slf4j.Logger;
@@ -274,7 +275,44 @@ public class SharedFunctions {
                 msg = msg.replace("<description>", cbsRequestData.getDescription() == null?"": cbsRequestData.getDescription());
                 msg = msg.replace("<depositor_name>", cbsRequestData.getDepositorName() == null?"": cbsRequestData.getDepositorName());
                 msg = msg.replace("<service_charge>", cbsRequestData.getService_charge() == null?"": cbsRequestData.getService_charge());
-                msg = msg.replace("<transaction_type>", cbsResponseData.getTransactionType() == null?"": cbsResponseData.getTransactionType());
+                SpotcashTransactionService service = SpotcashTransactionService.getvalueof(cbsRequestData.getServiceId());
+                String transactionType = "";
+
+                if (cbsResponseData.getTransactionType() != null && service != null) {
+                    transactionType = service.name();
+                    if (transactionType.equalsIgnoreCase("CLIENT_BALANCE")){
+                        transactionType = "Customer Balance";
+                    } else if (transactionType.equalsIgnoreCase("CLIENT_DEPOSIT")) {
+                        transactionType = "Deposit";
+
+                    } else if (transactionType.equalsIgnoreCase("EXTERNAL_DEPOSIT")) {
+                        transactionType = "Deposit";
+
+                    } else if (transactionType.equalsIgnoreCase("CLIENT_WITHDRAWAL")) {
+                        transactionType = "Withdrawal";
+
+                    } else if (transactionType.equalsIgnoreCase("CLIENT_MINISTATEMENT")) {
+                        transactionType = "Mini-Statement";
+
+                    } else if (transactionType.equalsIgnoreCase("AGENT_BALANCE")) {
+                        transactionType = "Balance";
+
+                    } else if (transactionType.equalsIgnoreCase("MPESA_FLOAT_PURCHASE")) {
+                        transactionType = "Float Purchase";
+
+                    } else if (transactionType.equalsIgnoreCase("INTER_ACCOUNT_TRANSFER")) {
+                        transactionType = "Inter Account Transfer";
+
+                    } else if (transactionType.equalsIgnoreCase("NM_DEPOSIT")) {
+                        transactionType = "Non Member Deposit";
+
+                    } else if (transactionType.equalsIgnoreCase("EVENTS")) {
+                        transactionType = "Events";
+
+                    }
+                }
+
+                msg = msg.replace("<transaction_type>", transactionType);
                 msg = msg.replace("<status>", cbsResponseData.getStatus() == null? "": cbsResponseData.getStatus());
                 msg = msg.replace("cbs_message", cbsResponseData.getMessage() == null? "": cbsResponseData.getMessage());
                 msg = msg.replace("<cbs_response_message>", cbsResponseData.getResponseMessage() == null?"": cbsResponseData.getResponseMessage());
