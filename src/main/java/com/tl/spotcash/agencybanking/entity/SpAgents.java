@@ -125,6 +125,8 @@ public class SpAgents implements Serializable {
     private BigInteger print1AccountName;
     @Column(name = "MASK_ACCOUNT_NO")
     private BigInteger maskAccountNo;
+    @Column(name = "MASK_PHONE_NO")
+    private BigInteger maskPhoneNo;
     @Column(name = "WITHDRAWAL_SMS")
     private BigInteger enable_withdrawals_sms;
     @Column(name = "MEM_REG_REQ_ID_IMAGE")
@@ -167,7 +169,8 @@ public class SpAgents implements Serializable {
 
     @Column(name = "OTP_RETRIES")
     private int otpRetries;
-
+    @Column(name = "PRINT_RECEIPT_LOGO")
+    private BigInteger printReceiptLogo;
     @Column(name = "DEVICE_CAPTURE")
     private BigInteger deviceCapture;
 
@@ -432,7 +435,13 @@ public class SpAgents implements Serializable {
     public void setAccountVerification(BigInteger accountVerification) {
         this.accountVerification = accountVerification;
     }
+    public BigInteger getPrintReceiptLogo() {
+        return printReceiptLogo;
+    }
 
+    public void setPrintReceiptLogo(BigInteger printReceiptLogo) {
+        this.printReceiptLogo = printReceiptLogo;
+    }
     public BigInteger getMemberImage() {
         return memberImage;
     }
@@ -522,7 +531,13 @@ public class SpAgents implements Serializable {
     public String getVersionNew() {
         return versionNew;
     }
+    public BigInteger getMaskPhoneNo() {
+        return maskPhoneNo;
+    }
 
+    public void setMaskPhoneNo(BigInteger maskPhoneNo) {
+        this.maskPhoneNo = maskPhoneNo;
+    }
     public void setVersionNew(String versionNew) {
         this.versionNew = versionNew;
     }
