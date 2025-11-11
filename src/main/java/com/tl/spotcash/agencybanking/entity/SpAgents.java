@@ -169,7 +169,8 @@ public class SpAgents implements Serializable {
 
     @Column(name = "OTP_RETRIES")
     private int otpRetries;
-
+    @Column(name = "PRINT_RECEIPT_LOGO")
+    private BigInteger printReceiptLogo;
     @Column(name = "DEVICE_CAPTURE")
     private BigInteger deviceCapture;
 
@@ -434,7 +435,13 @@ public class SpAgents implements Serializable {
     public void setAccountVerification(BigInteger accountVerification) {
         this.accountVerification = accountVerification;
     }
+    public BigInteger getPrintReceiptLogo() {
+        return printReceiptLogo;
+    }
 
+    public void setPrintReceiptLogo(BigInteger printReceiptLogo) {
+        this.printReceiptLogo = printReceiptLogo;
+    }
     public BigInteger getMemberImage() {
         return memberImage;
     }
