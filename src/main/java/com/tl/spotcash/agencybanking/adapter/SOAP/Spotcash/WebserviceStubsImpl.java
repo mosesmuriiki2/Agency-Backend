@@ -1629,8 +1629,8 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		GetEventsCbsResponse cbsResponse = new GetEventsCbsResponse();
 
 		//CBS Request
-		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
-		Holder<String> devicePhoneNo = new Holder<>(storeUserMsisdn);
+		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn("254723765746");
+		Holder<String> devicePhoneNo = new Holder<>("254723765746");
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
@@ -1977,7 +1977,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		Holder<String> idNumber = new Holder<>(request.getIdNumber());
 		Holder<String> eventId = new Holder<>(request.getEventId());
 		Holder<String> authenticationMode = new Holder<>(request.getAuthenticationMode());
-		Holder<String> agentDevicePhone = new Holder<>(storeUserMsisdn);
+		Holder<String> agentDevicePhone = new Holder<>("254723765746");
 		Holder<String> regComment = new Holder<>(request.getRegComment());
 		Holder<String> disbursementMethod = new Holder<>("");
 		String disbursement = request.getDisbursementMethod();
