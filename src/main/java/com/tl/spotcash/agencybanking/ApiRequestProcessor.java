@@ -415,11 +415,12 @@ public class ApiRequestProcessor implements CorebankingSystemInvoker, ZposIntegr
 					customerName = spCustomers.getCustomerName();
 				}
 				tranTempObj.setCustomerName(customerName);
-//				if (transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("822")){
-//					//don't reserve funds
-//				}else reserveFundsConfiguration.executeSpResverseProc(tranTempObj);
+				if (transactionDataObj.getSpotcash_service_id().equalsIgnoreCase("822")){
+					//don't reserve funds
+				}else reserveFundsConfiguration.executeSpResverseProc(tranTempObj);
 
 			}
+            reserveFundsConfiguration.executeSpResverseProc(tranTempObj);
 
 			LOGGER.info("ABOUT TO INSERT TRANS TEMP PAYMENT OBJECT #### ");
 			return_id = this.crudTransactions.insertTransTmpTable(tranTempObj);
