@@ -4,7 +4,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>com.tl.spotcash.agency_banking_switch</groupId>
 	<artifactId>agency_banking_smartphone_switch</artifactId>
-	<version>1.0.39</version>
+	<version>1.0.40</version>
 	<packaging>jar</packaging>
 	<name>Agency Banking</name>
 	<description>Agency Banking Smartphone Switch</description>
