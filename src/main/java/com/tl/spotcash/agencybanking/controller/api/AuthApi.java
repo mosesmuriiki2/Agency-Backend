@@ -495,7 +495,9 @@ public class AuthApi {
                 if (transactionService.checkAgentAllowsDeviceCapture(agentId)) {
                     requireOTP = transactionService.checkUniqueDeviceId(storeId, decodedUniqueID);
                 }
-                else requireOTP = transactionService.isOtpOnLoginRequired(agentId);
+
+                boolean agentLoginOTP = transactionService.isOtpRequiredEveryLogin(agentId);
+                response.setAgentLoginOTP(agentLoginOTP);
 
                 String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
                 if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {

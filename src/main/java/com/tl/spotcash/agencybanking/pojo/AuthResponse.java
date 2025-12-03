@@ -8,6 +8,7 @@ public class AuthResponse {
 
     private String errorNarration;
     private boolean requireOTP;
+    private boolean agentLoginOTP;
     private boolean otpResponse;
 
     private SpAgentStores agentStores;
@@ -48,6 +49,13 @@ public class AuthResponse {
     public String getSuccessStatus() {return successStatus;}
 
     public void setSuccessStatus(String successStatus) {this.successStatus = successStatus;}
+    public boolean isAgentLoginOTP() {
+        return agentLoginOTP;
+    }
+
+    public void setAgentLoginOTP(boolean agentLoginOTP) {
+        this.agentLoginOTP = agentLoginOTP;
+    }
 
     public String getErrorNarration() {return errorNarration;}
 
