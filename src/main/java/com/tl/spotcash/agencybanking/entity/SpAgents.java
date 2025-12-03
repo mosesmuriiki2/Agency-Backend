@@ -198,6 +198,9 @@ public class SpAgents implements Serializable {
 
     @Column(name = "OTP_LOGIN")
     private BigInteger otpLogin;
+
+    @Column(name = "AGENT_LOGIN_OTP")
+    private BigInteger agentLoginOtp;
     @Getter
     @Setter
     @Transient
@@ -472,7 +475,13 @@ public class SpAgents implements Serializable {
     public void setLockAccount(BigInteger lockAccount) {
         this.lockAccount = lockAccount;
     }
+    public BigInteger getAgentLoginOtp() {
+        return agentLoginOtp;
+    }
 
+    public void setAgentLoginOtp(BigInteger agentLoginOtp) {
+        this.agentLoginOtp = agentLoginOtp;
+    }
     public BigInteger getLockCount() {
         return lockCount;
     }

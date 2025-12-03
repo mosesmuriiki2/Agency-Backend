@@ -392,6 +392,10 @@ public class TransactionService {
         LOGGER.info("Checking OTP LOGIN for agent ID: {}", agentId);
         return agent != null && !ObjectUtils.isEmpty(agent.getOtpLogin()) && BigInteger.ONE.equals(agent.getOtpLogin());
     }
+    public boolean isOtpRequiredEveryLogin(String agentId) {
+        SpAgents agent = crudTransactions.fetchAgentWithId(agentId);
+        return agent != null && BigInteger.ONE.equals(agent.getAgentLoginOtp());
+    }
 
     public Float getCurrentVersion(String agentId){
         try {

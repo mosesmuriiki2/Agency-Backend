@@ -497,6 +497,9 @@ public class AuthApi {
                 }
                 else requireOTP = transactionService.isOtpOnLoginRequired(agentId);
 
+                boolean agentLoginOTP = transactionService.isOtpRequiredEveryLogin(agentId);
+                response.setAgentLoginOTP(agentLoginOTP);
+
                 String workingHours = workingHoursService.fetchAgentWorkingHours(new BigInteger(storeId));
                 if ((!workingHoursService.checkRequestIsWithinWorkingHours(new BigInteger(storeId), workingHours))) {
                     String errorNarration = errorMessageService.getErrorMessage(
