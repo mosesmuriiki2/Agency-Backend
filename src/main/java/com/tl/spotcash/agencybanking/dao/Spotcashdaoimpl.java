@@ -947,6 +947,13 @@ public class Spotcashdaoimpl {
 
         return spAgents.isEmpty() ? null : spAgents.get(0);
     }
+    public SpStoreUsers fetchStoreUserId(BigInteger storeId) {
+        LOGGER.info("Store Id | " + storeId);
+        List<SpStoreUsers> storeData = databaseCrudService.fetchWithHibernateQuery("Select r from SpStoreUsers r "
+                + "where storeUserId= '" + storeId + "' and intrash='NO'", Collections.EMPTY_MAP);
+
+        return storeData.isEmpty() ? null : storeData.get(0);
+    }
 
 
     public List<SpAgentAuthentication> fetchAuthData(BigInteger agentId) {

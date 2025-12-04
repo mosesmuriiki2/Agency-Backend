@@ -3909,7 +3909,99 @@ public class ApiRequestController {
                     .body(Crypt.encrypt(new Gson().toJson(response), secretKey));
         }
     }
+    @RequestMapping(value = "/eventCheckout", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> eventCheckout(@RequestBody String payload, HttpServletRequest httpServletRequest,
+                                           HttpServletResponse resp) throws Exception {
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
 
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        if (!ObjectUtils.isEmpty(deviceId)) {
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
+        }
+
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
+            LOGGER.error("JWT token is invalid; requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated. Please login again.");
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
+            LOGGER.error("Action Request is outside working hours!");
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, the action cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String decryptedPayload = Crypt.decrypt(encryptedRequest.getData().replace("\n", ""), tokenKey.getDataKey());
+        EventCheckoutRequest request = new Gson().fromJson(decryptedPayload, EventCheckoutRequest.class);
+
+        LOGGER.info("EVENT CHECKOUT REQUEST :: {}", new Gson().toJson(request));
+
+        EventCheckoutResponse response = new EventCheckoutResponse();
+        response.setResponseCode(ApiResponseCodes.SUCCESS.getCode());
+
+        try {
+            if (!ObjectUtils.isEmpty(request.getRequestID()) &&
+                    !ObjectUtils.isEmpty(request.getIdNumber()) &&
+                    !ObjectUtils.isEmpty(request.getAgentDevicePhone()) &&
+                    !ObjectUtils.isEmpty(request.getEventId())) {
+
+                SpStoreUsers spStoreUsers = crudTransactions.fetchStoreUserId(new BigInteger(request.getStoreUserId()));
+                if (spStoreUsers != null) {
+                    request.setAgentDevicePhone(spStoreUsers.getContactMsisdn());
+                }
+
+                EventCheckoutResponse cbsResponse = cbsService.eventCheckout(request, token);
+                if ("00".equalsIgnoreCase(cbsResponse.getResponseCode())) {
+                    response.setResponseMessage(cbsResponse.getResponseMessage());
+                    LOGGER.info("Checkout successful for requestID: {}", request.getRequestID());
+                } else {
+                    String errMsg = !ObjectUtils.isEmpty(cbsResponse.getErrorMessage())
+                            ? cbsResponse.getErrorMessage() : "Event checkout failed";
+                    response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                    response.setErrorMessage(errMsg);
+                    LOGGER.warn("Checkout failed for requestID {}. Error: {}", request.getRequestID(), errMsg);
+                }
+
+            } else {
+                response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+                response.setErrorMessage("Bad Request: missing required fields");
+                String encryptedRes = Crypt.encrypt(new Gson().toJson(response), secretKey);
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(responseHeaders).body(encryptedRes);
+            }
+
+            String encryptedResponse = Crypt.encrypt(new Gson().toJson(response), secretKey);
+            return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders).body(encryptedResponse);
+
+        } catch (Exception e) {
+            LOGGER.error("FAILED TO CHECKOUT MEMBER. REQUEST({}). ERROR :: {}", new Gson().toJson(request), e.getMessage(), e);
+            response.setResponseCode(ApiResponseCodes.ERROR.getCode());
+            response.setErrorMessage("Event checkout failed.");
+            String encryptedRes = Crypt.encrypt(new Gson().toJson(response), secretKey);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).headers(responseHeaders).body(encryptedRes);
+        }
+    }
 
     @RequestMapping(value = "/validateEventCode", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> validateEventCode(@RequestBody String payload,

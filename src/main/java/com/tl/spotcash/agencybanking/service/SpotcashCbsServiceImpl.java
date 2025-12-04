@@ -1,6 +1,7 @@
 package com.tl.spotcash.agencybanking.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tl.spotcash.agencybanking.ApiResponseCodes;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.MobileWebserviceStubsImpl;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.WebserviceStubsImpl;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
@@ -12,10 +13,7 @@ import com.tl.spotcash.agencybanking.custommodels.agent.AgentReportResponseMappe
 import com.tl.spotcash.agencybanking.custommodels.cbsIntegrator.*;
 import com.tl.spotcash.agencybanking.custommodels.event.*;
 import com.tl.spotcash.agencybanking.custommodels.member.GetMemberRequest;
-import com.tl.spotcash.agencybanking.entity.SpAgentStores;
-import com.tl.spotcash.agencybanking.entity.SpStoreUsers;
-import com.tl.spotcash.agencybanking.entity.SpTransTempTable;
-import com.tl.spotcash.agencybanking.entity.SpVpnclientsConfigs;
+import com.tl.spotcash.agencybanking.entity.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -403,6 +401,67 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			LOG.error("An error occurred during accounts retrieval for CBS_client_ID " + cbs_client_id + " | error thrown \n" + ex);
 		}
 		return nmaccountsResponseMapper;
+	}
+	@Override
+	public EventCheckoutResponse eventCheckout(EventCheckoutRequest request, String token) {
+		EventCheckoutResponse eventCheckoutResponse = new EventCheckoutResponse();
+		try {
+			// Use clientId directly from the request (frontend-provided)
+			BigInteger clientId = new BigInteger(request.getClientId());
+			LOG.info("Using clientId {} directly from request", clientId);
+
+			// Fetch CBS client configuration
+			SpVpnclientsConfigs cbsClientConfigData = crudTransactions.fetch_vpn_configs(clientId);
+
+			if (cbsClientConfigData != null && cbsClientConfigData.getApiParams() != null) {
+				// Deserialize CBS authentication parameters
+				SOACbsAuthParams authParams = new ObjectMapper()
+						.readValue(cbsClientConfigData.getApiParams(), SOACbsAuthParams.class);
+
+				// Initialize web service stub with CBS credentials and host
+				WebserviceStubsImpl stubsresults = new WebserviceStubsImpl(
+						authParams.getCbsUser(),
+						authParams.getCbsPassword(),
+						cbsClientConfigData.getHostUrl(),
+						environment,
+						crudTransactions,
+						cbsClientConfigData.getHostUrl(),
+						clientId
+				);
+
+				// Get the tokenKey from your JWT validation logic
+				SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+				if (tokenKey == null || !token.equals(tokenKey.getJwtToken())) {
+					// Handle invalid token
+					throw new RuntimeException("Invalid JWT token");
+				}
+
+				// Extract the secretKey for encryption/decryption
+				String secretKey = tokenKey.getDataKey();
+
+				// Authenticate to CBS
+				stubsresults.authenticate_to_corebanking();
+
+				// Call CBS to process event checkout with the secretKey
+				eventCheckoutResponse = stubsresults.eventCheckout(request, secretKey);
+
+			} else {
+				LOG.warn("CBS client configuration not found for clientId {}", clientId);
+				eventCheckoutResponse = new EventCheckoutResponse();
+				eventCheckoutResponse.setResponseCode(ApiResponseCodes.ERROR.getCode());
+				eventCheckoutResponse.setErrorMessage("CBS client configuration not found.");
+			}
+
+		} catch (Exception ex) {
+			LOG.error("An error occurred during event checkout", ex);
+			if (eventCheckoutResponse == null) {
+				eventCheckoutResponse = new EventCheckoutResponse();
+			}
+			eventCheckoutResponse.setResponseCode(ApiResponseCodes.ERROR.getCode());
+			eventCheckoutResponse.setErrorMessage("Event checkout failed.");
+		}
+
+		return eventCheckoutResponse;
 	}
 
 	@Override

@@ -506,6 +506,26 @@
                     </sequence>
                 </complexType>
             </element>
+            <element name="EventCheckout">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="requestID" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="idNumber" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="agentDevicePhone" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="eventId" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
+            <element name="EventCheckout_Result">
+                <complexType>
+                    <sequence>
+                        <element minOccurs="1" maxOccurs="1" name="responseCode" type="string"/>
+                        <element minOccurs="1" maxOccurs="1" name="responseMessage" type="string"/>
+                    </sequence>
+                </complexType>
+            </element>
             <element name="FetchMemberByMpesa">
                 <complexType>
                     <sequence>
@@ -701,6 +721,12 @@
     <message name="ViewDetails_Result">
         <part name="parameters" element="tns:ViewDetails_Result"/>
     </message>
+    <message name="EventCheckout">
+        <part name="parameters" element="tns:EventCheckout"/>
+    </message>
+    <message name="EventCheckout_Result">
+        <part name="parameters" element="tns:EventCheckout_Result"/>
+    </message>
     <message name="FetchMemberByMpesa">
         <part name="parameters" element="tns:FetchMemberByMpesa"/>
     </message>
@@ -808,6 +834,10 @@
         <operation name="ViewDetails">
             <input name="ViewDetails" message="tns:ViewDetails"/>
             <output name="ViewDetails_Result" message="tns:ViewDetails_Result"/>
+        </operation>
+        <operation name="EventCheckout">
+            <input name="EventCheckout" message="tns:EventCheckout"/>
+            <output name="EventCheckout_Result" message="tns:EventCheckout_Result"/>
         </operation>
         <operation name="FetchMemberByMpesa">
             <input name="FetchMemberByMpesa" message="tns:FetchMemberByMpesa"/>
@@ -1019,6 +1049,15 @@
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </input>
             <output name="ViewDetails_Result">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </output>
+        </operation>
+        <operation name="EventCheckout">
+            <operation xmlns="http://schemas.xmlsoap.org/wsdl/soap/" soapAction="urn:microsoft-dynamics-schemas/codeunit/AgencyBanking:EventCheckout" style="document"/>
+            <input name="EventCheckout">
+                <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
+            </input>
+            <output name="EventCheckout_Result">
                 <body xmlns="http://schemas.xmlsoap.org/wsdl/soap/" use="literal"/>
             </output>
         </operation>

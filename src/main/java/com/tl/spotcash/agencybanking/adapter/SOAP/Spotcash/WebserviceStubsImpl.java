@@ -11,6 +11,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonSyntaxException;
 import com.sun.xml.ws.fault.ServerSOAPFaultException;
+import com.tl.spotcash.agencybanking.ApiResponseCodes;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBanking;
 import com.tl.spotcash.agencybanking.adapter.SOAP.Spotcash.stubs.AgencyBankingPort;
 import com.tl.spotcash.agencybanking.crudservice.CrudTransactionController;
@@ -1977,7 +1978,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		Holder<String> idNumber = new Holder<>(request.getIdNumber());
 		Holder<String> eventId = new Holder<>(request.getEventId());
 		Holder<String> authenticationMode = new Holder<>(request.getAuthenticationMode());
-		Holder<String> agentDevicePhone = new Holder<>("254723765746");
+		Holder<String> agentDevicePhone = new Holder<>(storeUserMsisdn);
 		Holder<String> regComment = new Holder<>(request.getRegComment());
 		Holder<String> disbursementMethod = new Holder<>("");
 		String disbursement = request.getDisbursementMethod();
@@ -2088,6 +2089,95 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 			cbsResponse.setResponseMessage("Failed to Register member to an event.");
 			logger.warn("Exception thrown {} ", e);
 		}
+		return cbsResponse;
+	}
+	public EventCheckoutResponse eventCheckout(EventCheckoutRequest request, String secretKey) {
+		logger.info("Processing event checkout for member {} at event {}", request.getIdNumber(), request.getEventId());
+		AgencyBanking service = new AgencyBanking();
+		AgencyBankingPort portType = service.getAgencyBankingPort();
+		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
+
+		EventCheckoutResponse cbsResponse = new EventCheckoutResponse();
+
+		try {
+			String decryptedIdNumber = request.getIdNumber();
+			String decryptedEventId = request.getEventId();
+			String decryptedRequestID = request.getRequestID();
+
+			// Prepare SOAP holders
+			Holder<String> requestID = new Holder<>(decryptedRequestID);
+			Holder<String> idNumberHolder = new Holder<>(decryptedIdNumber);
+			Holder<String> agentDevicePhoneHolder = new Holder<>(storeUserMsisdn);
+			Holder<String> eventIdHolder = new Holder<>(decryptedEventId);
+			Holder<String> responseCode = new Holder<>("");
+			Holder<String> responseMessage = new Holder<>("");
+
+			//  Initialize SOAP service
+
+			BindingProvider bindingProvider = (BindingProvider) portType;
+			bindingProvider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, host);
+			logger.info("SOAP service initialized with endpoint: {}", host);
+
+			//  Retry logic
+			int count = 1;
+			int retryCount = Integer.parseInt(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableCount"));
+			long sleepTime = Long.parseLong(environment.getRequiredProperty("datasource.spotcash.retryCbsTrxLockedTableSleepTime"));
+
+			while (count <= retryCount) {
+				try {
+					logger.info("Attempt {} to call CBS for EventCheckout", count);
+					portType.eventCheckout(requestID, idNumberHolder, agentDevicePhoneHolder, eventIdHolder, responseCode, responseMessage);
+					logger.info("Raw CBS response: {}", responseMessage.value);
+					break;
+				} catch (ServerSOAPFaultException soapEx) {
+					if (soapEx.getMessage().contains("locked by another user")) {
+						logger.info("CBS table locked, retry attempt {}", count);
+						count++;
+						try {
+							Thread.sleep(sleepTime);
+						} catch (InterruptedException ie) {
+							logger.warn("Sleep interrupted during retry: {}", ie.getMessage(), ie);
+							Thread.currentThread().interrupt();
+						}
+					} else {
+						logger.error("SOAP fault during CBS call: {}", soapEx.getMessage(), soapEx);
+						cbsResponse.setResponseCode(ApiResponseCodes.ERROR.getCode());
+						cbsResponse.setErrorMessage("SOAP fault during CBS call");
+						return cbsResponse;
+					}
+				} catch (Exception ex) {
+					logger.error("Unexpected exception during CBS call: {}", ex.getMessage(), ex);
+					cbsResponse.setResponseCode(ApiResponseCodes.ERROR.getCode());
+					cbsResponse.setErrorMessage("Failed during CBS call");
+					return cbsResponse;
+				}
+			}
+
+			//  Process CBS response and encrypt before returning
+			cbsResponse.setResponseCode(responseCode.value);
+			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) ||
+					responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
+
+				cbsResponse.setResponseMessage(responseMessage.value);
+				logger.info("EventCheckout successful for member {} at event {}", decryptedIdNumber, decryptedEventId);
+
+			} else {
+				cbsResponse.setErrorMessage(responseMessage.value);
+				logger.warn("EventCheckout failed for member {} at event {}. Error: {}", decryptedIdNumber, decryptedEventId, responseMessage.value);
+			}
+
+		} catch (Exception e) {
+			try {
+				cbsResponse.setErrorMessage("Failed to process EventCheckout from CBS");
+			} catch (Exception ce) {
+				logger.error("Failed to encrypt error message: {}", ce.getMessage(), ce);
+				cbsResponse.setErrorMessage("Critical error during EventCheckout");
+			}
+			cbsResponse.setResponseCode(ApiResponseCodes.ERROR.getCode());
+			logger.error("Exception during EventCheckout: {}", e.getMessage(), e);
+		}
+
+		logger.info("EventCheckoutResponse returned: {}", new Gson().toJson(cbsResponse));
 		return cbsResponse;
 	}
 
