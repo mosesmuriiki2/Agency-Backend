@@ -6,8 +6,8 @@ public class EventCheckoutRequest {
     private String idNumber;
     private String agentDevicePhone;
     private String eventId;
-    private String clientId;      // <-- add this
-    private String storeUserId;   // <-- add this
+    private String clientId;
+    private String storeUserId;
 
     public EventCheckoutRequest() {
     }
