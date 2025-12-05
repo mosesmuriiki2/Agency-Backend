@@ -4956,7 +4956,7 @@ public class ApiRequestController {
             //map.put("sourceMsisdn",tranTempObj.getSourceMsisdn()==null?"":tranTempObj.getSourceMsisdn());
             map.put("accountNumber",tranTempObj.getAccountNumber()==null?"":tranTempObj.getAccountNumber());
             //map.put("toAccount",tranTempObj.getToAccount()==null?"":tranTempObj.getToAccount());
-            HashMap<String,String> reservationResponse =reserveFundsConfigurations.executeSpResverseProc(tranTempObj);
+            //HashMap<String,String> reservationResponse =reserveFundsConfigurations.executeSpResverseProc(tranTempObj);
 
             LOGGER.info("ABOUT TO INSERT TRANS TEMP PAYMENT OBJECT #### ");
             return_id = this.crudTransactions.insertTransTmpTable(tranTempObj);
