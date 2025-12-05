@@ -1630,8 +1630,9 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 		GetEventsCbsResponse cbsResponse = new GetEventsCbsResponse();
 
 		//CBS Request
-		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn("254723765746");
-		Holder<String> devicePhoneNo = new Holder<>("254723765746");
+		String storeUserMsisdn = crudTransactionController.fetchStoreUserMsisdn(request.getStoreUserId());
+
+		Holder<String> devicePhoneNo = new Holder<>(storeUserMsisdn);
 		Holder<String> responseCode = new Holder<>("");
 		Holder<String> responseMessage = new Holder<>("");
 
