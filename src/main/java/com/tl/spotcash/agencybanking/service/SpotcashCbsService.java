@@ -45,6 +45,7 @@ public interface SpotcashCbsService {
 
     GetEventsCbsResponse getEvents(GetEventsRequest request);
 
+    EventCheckoutResponse eventCheckout(EventCheckoutRequest request, String token);
 
     ValidateEventsResponse validateEventCode(ValidateEventCodeRequest request);
 

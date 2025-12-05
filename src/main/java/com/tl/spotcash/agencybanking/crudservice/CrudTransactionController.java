@@ -727,6 +727,14 @@ public class CrudTransactionController {
             throw new UsernameNotFoundException("STORE USER WITH STORE_USER_ID :: "+ storeUserId + " NOT FOUND!");
         }
     }
+    public SpStoreUsers fetchStoreUserId(BigInteger storeId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).fetchStoreUserId(storeId);
+        } catch (Exception e) {
+            LOGGER.error("THERE WAS AN ERROR FETCHING AGENT STORE USER DATA #" + e.getLocalizedMessage());
+            return null;
+        }
+    }
 
     public ArrayList<Map<String, Object>> updateAgentStorePin(String msisdn, String pin) {
         try {
