@@ -19,4 +19,6 @@ public class Member {
     private String timeRegistered;
     private String authenticationMode;
     private String message;
+    private List<Signatory> signatories;
+
 }

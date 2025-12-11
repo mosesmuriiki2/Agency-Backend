@@ -150,7 +150,7 @@ public class AuthApi {
                     configurationResponseMapper.setAuthenticationList(agentAuthenticationList);
                 }
                 LOGGER.info("Device configs successfully fetched.");
-                LOGGER.info(new Gson().toJson(configurationResponseMapper));
+                //LOGGER.info(new Gson().toJson(configurationResponseMapper));
 
                 return new ResponseEntity<>(Crypt.encrypt(
                         new ObjectMapper().writeValueAsString(configurationResponseMapper),
