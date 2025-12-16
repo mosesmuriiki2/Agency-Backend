@@ -118,11 +118,11 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 						}
 
 					} else {
-						LOG.info("Store user has no main MSISDN set or is not a sub-agent");
+						LOG.info("Store user has no main MSISDN set or is not a sub-agent" +phoneNumber);
 					}
 
 				} else {
-					LOG.info("Store user not found or is not a sub-agent");
+					LOG.info("Store user not found" +phoneNumber);
 				}
 
 				if(cbsClientConfigData.getUseMobileBanking() == 1){
