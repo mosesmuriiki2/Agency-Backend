@@ -111,7 +111,10 @@ public class WebserviceResponseProcessor {
                                 // If starts with 07, convert to 2547 format
                                 if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
                                     mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
-                                }
+                                } else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+									// 01XXXXXXXX → 2541XXXXXXXX
+									mainMsisdn = "254" + mainMsisdn.substring(1);
+								}
 
                                 // Validate format (must be digits and length 12, starting with 2547)
                                 if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
@@ -173,7 +176,10 @@ public class WebserviceResponseProcessor {
                             // If starts with 07, convert to 2547 format
                             if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
                                 mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
-                            }
+                            } else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+								// 01XXXXXXXX → 2541XXXXXXXX
+								mainMsisdn = "254" + mainMsisdn.substring(1);
+							}
 
                             // Validate format (must be digits and length 12, starting with 2547)
                             if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
@@ -228,6 +234,9 @@ public class WebserviceResponseProcessor {
 							// If starts with 07, convert to 2547 format
 							if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
 								mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+							} else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+								// 01XXXXXXXX → 2541XXXXXXXX
+								mainMsisdn = "254" + mainMsisdn.substring(1);
 							}
 
 							// Validate format (must be digits and length 12, starting with 2547)
@@ -275,6 +284,9 @@ public class WebserviceResponseProcessor {
 						// If starts with 07, convert to 2547 format
 						if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
 							mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+						} else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+							// 01XXXXXXXX → 2541XXXXXXXX
+							mainMsisdn = "254" + mainMsisdn.substring(1);
 						}
 
 						// Validate format (must be digits and length 12, starting with 2547)
