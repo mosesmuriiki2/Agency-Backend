@@ -3059,22 +3059,27 @@ public class ApiRequestController {
                 SpStoreUsers storeUserMsisdn = crudTransactions.fetchStoreUserWithMsIdn(contactMsisdn);
                 if (storeUserMsisdn != null) {
                     String mainMsisdn = storeUserMsisdn.getMainMsisdn();
+
                     if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
                         mainMsisdn = mainMsisdn.trim();
 
-                        // If starts with 07, convert to 2547 format
+                        // Normalize Kenyan MSISDNs
                         if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
-                            mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                            // 07XXXXXXXX → 2547XXXXXXXX
+                            mainMsisdn = "254" + mainMsisdn.substring(1);
+
+                        } else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+                            // 01XXXXXXXX → 2541XXXXXXXX
+                            mainMsisdn = "254" + mainMsisdn.substring(1);
                         }
 
-                        // Validate format (must be digits and length 12, starting with 2547)
-                        if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
-                            // valid number
+                        // Final validation: 254XXXXXXXXX (12 digits total)
+                        if (mainMsisdn.matches("^254\\d{9}$")) {
                             requestMap.put("agentPhone", mainMsisdn);
+                            LOGGER.info("MAIN MSISDN {}", mainMsisdn);
                         } else {
                             throw new IllegalArgumentException("Invalid MSISDN: " + mainMsisdn);
                         }
-                        LOGGER.info("MAIN MSISDN {}", mainMsisdn);
                     }
                 }
             }
@@ -3210,6 +3215,9 @@ public class ApiRequestController {
                         // If starts with 07, convert to 2547 format
                         if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
                             mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
+                        } else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+                            // 01XXXXXXXX → 2541XXXXXXXX
+                            mainMsisdn = "254" + mainMsisdn.substring(1);
                         }
 
                         // Validate format (must be digits and length 12, starting with 2547)

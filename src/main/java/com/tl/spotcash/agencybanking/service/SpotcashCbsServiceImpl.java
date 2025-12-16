@@ -91,34 +91,38 @@ public class SpotcashCbsServiceImpl implements SpotcashCbsService {
 			if (null != cbsClientConfigData) {
 				String mainMsisdn = null;
 				SpStoreUsers storeUser = crudTransactions.fetchStoreUser(phoneNumber, cbs_client_id);
-				if(storeUser != null /*&& !ObjectUtils.isEmpty(storeUser.getAccountNumber())*/) {
+				if (storeUser != null) {
+
 					mainMsisdn = storeUser.getMainMsisdn();
 
-					if (storeUser != null) {
-						if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
+					if (mainMsisdn != null && !mainMsisdn.trim().isEmpty()) {
 
+						mainMsisdn = mainMsisdn.trim();
 
-							mainMsisdn = mainMsisdn.trim();
+						// Normalize Kenyan MSISDNs
+						if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
+							// 07XXXXXXXX → 2547XXXXXXXX
+							mainMsisdn = "254" + mainMsisdn.substring(1);
 
-							// If starts with 07, convert to 2547 format
-							if (mainMsisdn.startsWith("07") && mainMsisdn.length() == 10) {
-								mainMsisdn = "254" + mainMsisdn.substring(1); // remove leading 0
-							}
-
-							// Validate format (must be digits and length 12, starting with 2547)
-							if (mainMsisdn.matches("^2547\\d{8}$") || mainMsisdn.matches("^254\\d{9}$")) {
-								// valid number
-								phoneNumber = mainMsisdn;
-							} else {
-								throw new IllegalArgumentException(" on cbs Invalid MSISDN: " + mainMsisdn);
-							}
-						} else {
-							LOG.info("the store user doesn't have main msisdn set up or not a sub agent");
-
+						} else if (mainMsisdn.startsWith("01") && mainMsisdn.length() == 10) {
+							// 01XXXXXXXX → 2541XXXXXXXX
+							mainMsisdn = "254" + mainMsisdn.substring(1);
 						}
+
+						// Final validation: must be 254XXXXXXXXX (12 digits)
+						if (mainMsisdn.matches("^254\\d{9}$")) {
+							phoneNumber = mainMsisdn;
+							LOG.info("MAIN MSISDN {}", mainMsisdn);
+						} else {
+							throw new IllegalArgumentException("On CBS invalid MSISDN: " + mainMsisdn);
+						}
+
 					} else {
-						LOG.info("the store user doesn't have main msisdn set up or not a sub agent");
+						LOG.info("Store user has no main MSISDN set or is not a sub-agent");
 					}
+
+				} else {
+					LOG.info("Store user not found or is not a sub-agent");
 				}
 
 				if(cbsClientConfigData.getUseMobileBanking() == 1){
