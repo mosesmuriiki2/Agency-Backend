@@ -1127,10 +1127,10 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 
 				JsonNode restRoot = mapper.readTree(restResponse);
 
-// Get just the transactions array
+				// Get just the transactions array
 
 
-// Build custom response JSON manually
+				// Build custom response JSON manually
 				ObjectNode customJson = mapper.createObjectNode();
 
 
