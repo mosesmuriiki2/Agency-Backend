@@ -474,11 +474,26 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 			String code = StringUtils.trimToEmpty(responseCode.value);
 			String message = StringUtils.trimToEmpty(responseMessage.value);
 			String error = StringUtils.trimToEmpty(errorMessage.value);
+			// Log sanitized version
+			try {
+				ObjectMapper mapper = new ObjectMapper();
+				JsonNode jsonNode = mapper.readTree(message);
+
+				if (jsonNode.has("member")) {
+					ObjectNode memberNode = (ObjectNode) jsonNode.get("member");
+					if (memberNode.has("MemberImage")) {
+						memberNode.put("MemberImage", "[IMAGE_DATA_OMITTED]");
+					}
+				}
+
+				logger.info("CBS Response Message: {}", mapper.writeValueAsString(jsonNode));
+			} catch (Exception e) {
+				logger.info("Response Message: [Could not parse for logging]");
+			}
 
 			cbsresponse.setResponseCode(code);
 			logger.info("CBS Response Code: {}", code);
 			logger.info("CBS Error Message: {}", error);
-			logger.info("CBS Response Message: {}", message);
 
 			if (ResponseCodes.SUCCESS.getResponseCode().equals(code) || ResponseCodes.STANDARD_SUCCESS.getResponseCode().equals(code)) {
 				logger.info("Fetch accounts success");
@@ -934,8 +949,24 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 			fetchImageResponse.setResponseCode(code);
 			fetchImageResponse.setResponseMessage(message);
 
+			// Log sanitized version
+			try {
+				ObjectMapper mapper = new ObjectMapper();
+				JsonNode jsonNode = mapper.readTree(message);
+
+				if (jsonNode.has("member")) {
+					ObjectNode memberNode = (ObjectNode) jsonNode.get("member");
+					if (memberNode.has("MemberImage")) {
+						memberNode.put("MemberImage", "[IMAGE_DATA_OMITTED]");
+					}
+				}
+
+				logger.info("Response Message: {}", mapper.writeValueAsString(jsonNode));
+			} catch (Exception e) {
+				logger.info("Response Message: [Could not parse for logging]");
+			}
+
 			logger.info("Response Code: {}", code);
-			logger.info("Response Message: {}", message);
 			logger.info("Error Message: {}", error);
 
 			if (ResponseCodes.SUCCESS.getResponseCode().equals(code)
@@ -1178,7 +1209,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 	try {
 		String rawData = StringUtils.trimToEmpty(transactionDataHolder.value);
 		if (!rawData.isEmpty()) {
-			logger.info("Parsing transaction data");
+			logger.info("Parsing transaction data" + transactionDataHolder.value);
 
 			String cleanedJson = rawData.replace("\\", "")
 					.replace("?", "")

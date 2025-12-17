@@ -1,7 +1,9 @@
 package com.tl.spotcash.agencybanking.controller.api;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.tl.spotcash.agencybanking.ApiRequestProcessor;
 import com.tl.spotcash.agencybanking.ApiResponseCodes;
@@ -2801,13 +2803,40 @@ public class ApiRequestController {
             } else {
                 return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
                         .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(error), secretKey));
-                /*return new ResponseEntity<>(Crypt.encrypt
-                        (new ObjectMapper().writeValueAsString(error), secretKey), HttpStatus.OK);*/
             }
 
             LOGGER.info(" ---------------- CBS RESPONSE RECEIVED ---------------- ");
-            LOGGER.info("accountsResponseMapper " + accountsResponseMapper);
-            LOGGER.info("accountsResponseMapper " + new ObjectMapper().writeValueAsString(accountsResponseMapper));
+
+            // === SAFE LOGGING BLOCK (must never affect flow) ===
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+
+                // Serialize to JSON (clone effect – does NOT touch original object)
+                String jsonString = mapper.writeValueAsString(accountsResponseMapper);
+                JsonNode rootNode = mapper.readTree(jsonString);
+
+                // Sanitize sensitive member data
+                JsonNode accountsNode = rootNode.path("accounts");
+                if (accountsNode.isObject()) {
+                    ObjectNode accountsObj = (ObjectNode) accountsNode;
+                    if (accountsObj.has("member")) {
+                        accountsObj.put("member", "[MEMBER_DATA_OMITTED]");
+                    }
+                }
+
+                LOGGER.info(
+                        "accountsResponseMapper (sanitized for logs): {}",
+                        mapper.writeValueAsString(rootNode)
+                );
+
+            } catch (Exception e) {
+                // ❗ DO NOT STOP FLOW — logging must be best-effort only
+                LOGGER.warn(
+                        "Failed to serialize accountsResponseMapper for logging. Proceeding without sanitized log."
+                );
+                LOGGER.debug("Logging serialization error", e);
+            }
+            // === END SAFE LOGGING BLOCK ===
 
             if (!accountsResponseMapper.getResponseCode().trim().matches(
                     ResponseCodes.SUCCESS.getResponseCode())
