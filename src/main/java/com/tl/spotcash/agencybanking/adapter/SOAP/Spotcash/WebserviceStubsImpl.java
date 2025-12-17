@@ -737,7 +737,25 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 					logger.info("Request to CBS for Validate Account details call "+request3);
 					String response3 = sharedFunctions.postToCbs("ValidateAccountDetails", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for ValidateAccountDetails call "+response3);
+					try {
+						// Remove MemberImage base64 data from logs only
+						String sanitizedResponse = response3.replaceAll(
+								"(\"MemberImage\"\\s*:\\s*\")[^\"]{100,}",
+								"$1[IMAGE_DATA_OMITTED]"
+						);
+
+						logger.info(
+								"Response from CBS for ValidateAccountDetailsWithImageAMust call {}",
+								sanitizedResponse
+						);
+
+					} catch (Exception e) {
+						// Logging failure must NOT break processing
+						logger.warn(
+								"Failed to sanitize/log CBS response for ValidateAccountDetailsWithImageAMust. Continuing."
+						);
+						logger.debug("Sanitization error", e);
+					}
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 
@@ -807,9 +825,24 @@ public AgentIdAndBalanceResponseMapper getAgentIdAndBalance(String agentPhoneNum
 
 			validateResponse.setResponseCode(code);
 			validateResponse.setResponseMessage(message);
+			// Log sanitized version
+			try {
+				ObjectMapper mapper = new ObjectMapper();
+				JsonNode jsonNode = mapper.readTree(message);
+
+				if (jsonNode.has("member")) {
+					ObjectNode memberNode = (ObjectNode) jsonNode.get("member");
+					if (memberNode.has("MemberImage")) {
+						memberNode.put("MemberImage", "[IMAGE_DATA_OMITTED]");
+					}
+				}
+
+				logger.info("Validation CBS Response Message: {}", mapper.writeValueAsString(jsonNode));
+			} catch (Exception e) {
+				logger.info("Response Message: [Could not parse for logging]");
+			}
 
 			logger.info("Validation response code: {}", code);
-			logger.info("Validation response message: {}", message);
 			logger.info("Validation error message: {}", error);
 
 			if (ResponseCodes.SUCCESS.getResponseCode().equals(code)
@@ -1590,7 +1623,26 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")){
 						logger.info("Request to CBS for GetImage call " +request);
 						String response1 = sharedFunctions.postToCbs("FetchMemberImage", cbsRequest, this.cbsUrl, this.userName, this.password);
-						logger.info("Response from Cbs for GetMemberImage call "+response1);
+						try {
+							String safeResponse = response1 != null ? response1 : "[NULL RESPONSE]";
+
+							// Remove MemberImage base64 data from logs
+							String sanitizedResponse = safeResponse.replaceAll(
+									"(\"MemberImage\"\\s*:\\s*\")[^\"]{100,}",
+									"$1[IMAGE_DATA_OMITTED]"
+							);
+
+							logger.info(
+									"Response from CBS for GetMemberImage call {}",
+									sanitizedResponse
+							);
+
+						} catch (Exception e) {
+							logger.warn(
+									"Failed to sanitize/log CBS response for GetMemberImage. Continuing."
+							);
+							logger.debug("Sanitization/logging error", e);
+						}
 						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
 						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
 					}
@@ -1689,7 +1741,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 					if(bridgeConfigs.getBridgeConfigs().toString().equalsIgnoreCase("0")){
 						logger.info("Request to CBS for FetchEvents call " +request);
 						String response1 = sharedFunctions.postToCbs("FetchEvents", cbsRequest, this.cbsUrl, this.userName, this.password);
-						logger.info("Response from Cbs for GetMemberImage call "+response1);
+						//logger.info("Response from Cbs for GetMemberImage call "+response1);
 						responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseMessage");
 						responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response1, "responseCode");
 					}
@@ -1736,7 +1788,7 @@ public CbsTransactionsResponseMapper spotcash_cbs_transactions_call(
 			logger.info("attempting to fetch events from CBS");
 			cbsResponse.setResponseCode(responseCode.value);
 			logger.info("fetch events response {} ", responseCode.value.trim());
-			logger.info("fetch events response message {} ", responseMessage.value.trim());
+			//logger.info("fetch events response message {} ", responseMessage.value.trim());
 			if (responseCode.value.trim().matches(ResponseCodes.SUCCESS.getResponseCode()) || responseCode.value.trim().matches(ResponseCodes.STANDARD_SUCCESS.getResponseCode())) {
 				logger.info("Success fetching member Details.......");
 				logger.info("This is the Json data qazscw " + new Gson().fromJson(responseMessage.value, EventsCbsResponse.class) );
