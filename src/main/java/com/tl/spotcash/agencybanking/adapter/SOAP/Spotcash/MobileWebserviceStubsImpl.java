@@ -322,8 +322,34 @@ public class MobileWebserviceStubsImpl {
 					SpXmlTemplates spXmlTemplates = crudTransactionController.fetchXmlTemplate("ValidateAccountDetailsWithImageAMust", this.clientId);
 					String request3 = sharedFunctions.xmlRequestFormatter(spXmlTemplates.getRequestXml(), hashMap);
 					logger.info("Request to CBS for Validate Account details call "+request3);
-					String response3 = sharedFunctions.postToCbs("ValidateAccountDetailsWithImageAMust", request3, this.cbsUrl, this.userName, this.password);
-					logger.info("Response from CBS for ValidateAccountDetailsWithImageAMust call "+response3);
+					String response3 = sharedFunctions.postToCbs(
+							"ValidateAccountDetailsWithImageAMust",
+							request3,
+							this.cbsUrl,
+							this.userName,
+							this.password
+					);
+
+					try {
+						// Remove MemberImage base64 data from logs only
+						String sanitizedResponse = response3.replaceAll(
+								"(\"MemberImage\"\\s*:\\s*\")[^\"]{100,}",
+								"$1[IMAGE_DATA_OMITTED]"
+						);
+
+						logger.info(
+								"Response from CBS for ValidateAccountDetailsWithImageAMust call {}",
+								sanitizedResponse
+						);
+
+					} catch (Exception e) {
+						// Logging failure must NOT break processing
+						logger.warn(
+								"Failed to sanitize/log CBS response for ValidateAccountDetailsWithImageAMust. Continuing."
+						);
+						logger.debug("Sanitization error", e);
+					}
+
 					responseMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseMessage");
 					responseCode.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "responseCode");
 					errorMessage.value = sharedFunctions.responseFormatter(spXmlTemplates, response3, "errorMessage");
