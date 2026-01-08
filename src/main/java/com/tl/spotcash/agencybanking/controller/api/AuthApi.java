@@ -12,6 +12,7 @@ import com.tl.spotcash.agencybanking.custommodels.ConfigurationResponseMapper;
 import com.tl.spotcash.agencybanking.custommodels.IMSIResponseBody;
 import com.tl.spotcash.agencybanking.entity.*;
 import com.tl.spotcash.agencybanking.enums.ResponseCodes;
+import com.tl.spotcash.agencybanking.enums.StoreUser;
 import com.tl.spotcash.agencybanking.pojo.AuthRequest;
 import com.tl.spotcash.agencybanking.pojo.AuthResponse;
 import com.tl.spotcash.agencybanking.pojo.EncryptedData;
@@ -863,7 +864,21 @@ public class AuthApi {
 
                 if (jwtUtil.validateAccessToken(refreshToken)) { // Validate the Token.
 
-                    UserDetails userDetails = jwtFilter.getUserDetails(refreshToken, "");
+                    String encryptionKey = environment.getRequiredProperty("app.secretKey");
+                    String deviceId = jwtUtil.getClaim(refreshToken, StoreUser.DEVICE_ID.getValue());
+                    String clientId = jwtUtil.getClaim(refreshToken, StoreUser.CLIENT_ID.getValue());
+
+                    if(!ObjectUtils.isEmpty(deviceId) && !ObjectUtils.isEmpty(clientId)){
+                        //Fetch the encryption key from DB
+                        SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
+                                deviceId, clientId);
+                        if(spAgencyEncryptionKey != null){
+                            encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+                        }
+                        else{ return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED); }
+                    }
+
+                    UserDetails userDetails = jwtFilter.getUserDetails(refreshToken, encryptionKey);
 
                     UsernamePasswordAuthenticationToken
                             authentication = new UsernamePasswordAuthenticationToken(userDetails, null, null);
@@ -887,7 +902,13 @@ public class AuthApi {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                     String sec = jwtUtil.generateRandomKey(16);//transactionService.generateRandomString();
                     // Create a new access Token
-                    String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec, "" , false);
+
+
+                    String accessToken = jwtUtil.generateAccessToken(storeUser, agentId, sec, encryptionKey , true);
+                    String refreshToken1 = jwtUtil.generateRefreshToken(storeUser, agentId);
+
+                    LOGGER.info("Access Token used is : ",accessToken);
+
                     response.setSuccessStatus(ResponseCodes.SUCCESS.getCode());
 
                     LOGGER.info("Random String++++++++++++++:   " + sec);
@@ -900,6 +921,8 @@ public class AuthApi {
 
                     HttpHeaders headers = new HttpHeaders();
                     headers.add("WatchDog", "Bearer " + accessToken);
+                    headers.add("Refresh-Token", "Bearer " + refreshToken1);
+
 
                     return ResponseEntity.ok().headers(headers).body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), environment.getRequiredProperty("app.secretKey")));
                 } else {
