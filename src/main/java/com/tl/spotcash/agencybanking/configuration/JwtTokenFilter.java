@@ -43,6 +43,9 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     private final CrudTransactionController crudTransactions;
     private final Environment environment;
     private final TransactionService transactionService;
+
+    @Value("${app.jwt.secret}")
+    private String SECRET_KEY;
     private static final Logger LOGGER = LoggerFactory.getLogger(JwtTokenFilter.class);
 
     public JwtTokenFilter(JwtTokenUtil jwtUtil, CrudTransactionController crudTransactions,
@@ -52,6 +55,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         this.environment = environment;
         this.transactionService = transactionService;
     }
+
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
@@ -182,6 +186,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
     public UserDetails getUserDetails(String token, String encryptionKey) {
         //String[] jwtSubject = jwtUtil.getSubject(token).split(",");
+        String encryptionKey1 = SECRET_KEY;
 
         String jwtSubject = jwtUtil.getSubject(token);
         String storeUserId = Crypt.decrypt(jwtSubject.replace("\n",""), encryptionKey);
