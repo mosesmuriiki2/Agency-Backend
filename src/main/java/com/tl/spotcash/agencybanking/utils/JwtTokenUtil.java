@@ -97,9 +97,11 @@ public class JwtTokenUtil {
             SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(
                     agentStore.getDeviceId(), storeUser.getClientId().toString());
 
-            String encryptionKey = spAgencyEncryptionKey != null
-                    ? spAgencyEncryptionKey.getEncryptionKey()
-                    : SECRET_KEY;
+            String encryptionKey = SECRET_KEY;
+
+            if (spAgencyEncryptionKey != null){
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            }
 
             HashMap<String, Object> claims = new HashMap<>();
             String storeUserId = Crypt.encrypt(String.valueOf(storeUser.getStoreUserId()), encryptionKey);
