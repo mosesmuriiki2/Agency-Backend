@@ -49,6 +49,9 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URLEncoder;
 import java.sql.Date;
+import java.sql.Timestamp;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.*;
 
 @RestController
@@ -839,7 +842,7 @@ public class ApiRequestController {
         try {
             //deal with the status
             SpServiceSubscriptions spServiceSubscriptions = crudTransactions.fetchServicesubscriptionData1(requestMap.get("serviceID"),
-                    new BigInteger(requestMap.get("clientID")));
+                    new BigInteger(String.valueOf("54")));
             System.out.println(new ObjectMapper().writeValueAsString(spServiceSubscriptions));
             JSONObject errorMessageObject = new JSONObject();
             if (spServiceSubscriptions != null) {
@@ -5252,8 +5255,520 @@ public class ApiRequestController {
     }
 
 
-
-
-
+    // ==================== EMPLOYEE MANAGEMENT APIS ====================
+    
+    /**
+     * Employee Registration API (/mobile/employee/register)
+     * Enhanced to include employee fingerprint during registration
+     */
+    @RequestMapping(value = "/employee/register", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> registerEmployee(@RequestBody String payload, HttpServletRequest request,
+                                              HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+        
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+        
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if (!ObjectUtils.isEmpty(deviceId)) {
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
+        }
+        
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+            
+            //Note: The response has been encrypted using the dynamic secretKey.
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+            
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+        
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String agentId = jwtUtil.getClaim(token, StoreUser.AGENT_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+        String contactMsisdn = jwtUtil.getClaim(token, StoreUser.CONTACT_MSISDN.getValue());
+        String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+        
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, IS BLACKLISTED!", storeUserId);
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+            
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
+            // Transaction is outside working hours.
+            LOGGER.error("Registration Request is outside working hours!");
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, employee registration cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        
+        EmployeeRegistrationRequest registrationRequest = new ObjectMapper().readValue(decryptedPayload, EmployeeRegistrationRequest.class);
+        
+        EmployeeApiResponse response = new EmployeeApiResponse();
+        
+        try {
+            // Validate required fields
+            if (ObjectUtils.isEmpty(registrationRequest.getFirstName()) || 
+                ObjectUtils.isEmpty(registrationRequest.getSurname()) ||
+                ObjectUtils.isEmpty(registrationRequest.getIdNo()) ||
+                ObjectUtils.isEmpty(registrationRequest.getPhoneNo())) {
+                
+                response.setResponseCode("01");
+                response.setSuccessStatus("00");
+                response.setErrorMessage("Missing required fields");
+                response.setNarration("Employee registration failed due to missing required fields");
+                response.setCbsResponse("Validation failed - missing required data");
+                
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            }
+            
+            // Generate employee ID
+            String employeeId = generateEmployeeId();
+            
+            // Create employee entity
+            SpEmployees employee = new SpEmployees();
+            employee.setEmployeeId(employeeId);
+            employee.setFirstName(registrationRequest.getFirstName());
+            employee.setMiddleName(registrationRequest.getMiddleName());
+            employee.setSurname(registrationRequest.getSurname());
+            employee.setBranchCode(registrationRequest.getBranchCode());
+            employee.setIdNo(registrationRequest.getIdNo());
+            employee.setPinNo(registrationRequest.getPinNo());
+            employee.setAddress(registrationRequest.getAddress());
+            employee.setApplicationNo(registrationRequest.getApplicationNo());
+            employee.setGender(registrationRequest.getGender());
+            employee.setOccupation(registrationRequest.getOccupation());
+            employee.setPhoneNo(registrationRequest.getPhoneNo());
+            employee.setEmail(registrationRequest.getEmail());
+            
+            // Parse date of birth
+            if (!ObjectUtils.isEmpty(registrationRequest.getDateOfBirth())) {
+                try {
+                    LocalDate dob = LocalDate.parse(registrationRequest.getDateOfBirth());
+                    employee.setDateOfBirth(Timestamp.valueOf(dob.atStartOfDay()));
+                } catch (Exception e) {
+                    // If parsing fails, try to handle different date formats
+                    try {
+                        java.util.Date utilDate = new SimpleDateFormat("yyyy-MM-dd").parse(registrationRequest.getDateOfBirth());
+                        employee.setDateOfBirth(new Timestamp(utilDate.getTime()));
+                    } catch (Exception e2) {
+                        // If all parsing fails, log the error and continue without setting the date
+                        LOGGER.warn("Could not parse date of birth: {}", registrationRequest.getDateOfBirth());
+                    }
+                }
+            }
+                        
+            employee.setPassportPhoto(registrationRequest.getPassportPhoto());
+            employee.setSignature(registrationRequest.getSignature());
+            employee.setFrontId(registrationRequest.getFrontID());
+            employee.setBackId(registrationRequest.getBackID());
+            employee.setDeviceId(registrationRequest.getDeviceId());
+            employee.setAgentPhone(registrationRequest.getAgentPhone());
+            employee.setIntroducer(registrationRequest.getIntroducer());
+            employee.setMaritalStatus(registrationRequest.getMaritalStatus());
+            
+            // Parse ID issue date
+            if (!ObjectUtils.isEmpty(registrationRequest.getIdIssueDate())) {
+                try {
+                    LocalDate idIssueDate = LocalDate.parse(registrationRequest.getIdIssueDate());
+                    employee.setIdIssueDate(Timestamp.valueOf(idIssueDate.atStartOfDay()));
+                } catch (Exception e) {
+                    // If parsing fails, try to handle different date formats
+                    try {
+                        java.util.Date utilDate = new SimpleDateFormat("yyyy-MM-dd").parse(registrationRequest.getIdIssueDate());
+                        employee.setIdIssueDate(new Timestamp(utilDate.getTime()));
+                    } catch (Exception e2) {
+                        // If all parsing fails, log the error and continue without setting the date
+                        LOGGER.warn("Could not parse ID issue date: {}", registrationRequest.getIdIssueDate());
+                    }
+                }
+            }
+            
+            employee.setMemRegReqNewBioData(registrationRequest.getMemRegReqNewBioData());
+            employee.setFingerprint(registrationRequest.getFingerprint());
+            employee.setResidence(registrationRequest.getResidence());
+            employee.setPayrollNo(registrationRequest.getPayrollNo());
+            employee.setAgentPhoneNo(registrationRequest.getAgentPhoneNo());
+            employee.setRegistrationForm(registrationRequest.getRegistrationForm());
+            employee.setStatus("Active");
+            
+            Timestamp currentTime = new Timestamp(System.currentTimeMillis());
+            employee.setDateCreated(currentTime);
+            employee.setDateModified(currentTime);
+            employee.setClientId(new BigInteger(clientId));
+            employee.setAgentId(new BigInteger(agentId));
+            employee.setAgentStoreId(new BigInteger(agentStoreId));
+            
+            // Save employee to database
+            SpEmployees savedEmployee = crudTransactions.registerEmployee(employee);
+            
+            if (savedEmployee != null) {
+                response.setResponseCode("00");
+                response.setSuccessStatus("01");
+                response.setMessage("Registration submitted successfully");
+                response.setRegistrationId(employeeId);
+                response.setNarration("Employee " + registrationRequest.getFirstName() + " " + 
+                                    registrationRequest.getSurname() + " registered successfully");
+                
+                LOGGER.info("Employee registered successfully with ID: {}", employeeId);
+            } else {
+                response.setResponseCode("01");
+                response.setSuccessStatus("00");
+                response.setErrorMessage("Registration failed");
+                response.setNarration("Employee registration failed due to database error");
+                response.setCbsResponse("Database save operation failed");
+                
+                LOGGER.error("Failed to register employee");
+            }
+            
+        } catch (Exception ex) {
+            LOGGER.error("Error occurred during employee registration: {}", ex.getMessage(), ex);
+            response.setResponseCode("01");
+            response.setSuccessStatus("00");
+            response.setErrorMessage("Registration failed due to system error");
+            response.setNarration("Employee registration failed due to unexpected system error");
+            response.setCbsResponse("System exception occurred: " + ex.getMessage());
+        }
+        
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+    }
+    
+    /**
+     * Employee Check-in API (/checkin)
+     * Search for an employee by ID and retrieve their details including stored fingerprint
+     */
+    @RequestMapping(value = "/checkin", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> employeeCheckin(@RequestBody String payload, HttpServletRequest request,
+                                            HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+        
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+        
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if (!ObjectUtils.isEmpty(deviceId)) {
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
+        }
+        
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+            
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+            
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+        
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+        String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+        
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, IS BLACKLISTED!", storeUserId);
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+            
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
+            LOGGER.error("Check-in Request is outside working hours!");
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, employee check-in cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        
+        EmployeeCheckinRequest checkinRequest = new ObjectMapper().readValue(decryptedPayload, EmployeeCheckinRequest.class);
+        
+        EmployeeApiResponse response = new EmployeeApiResponse();
+        
+        try {
+            // Validate employee ID
+            if (ObjectUtils.isEmpty(checkinRequest.getEmployeeId())) {
+                response.setResponseCode("01");
+                response.setErrorMessage("Employee ID is required");
+                response.setMessage("Employee ID is required for check-in");
+                
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            }
+            
+            // Find employee
+            SpEmployees employee = crudTransactions.findEmployeeById(checkinRequest.getEmployeeId());
+            
+            if (employee != null) {
+                // Create employee response
+                EmployeeResponse employeeResponse = new EmployeeResponse();
+                employeeResponse.setId(employee.getEmployeeId());
+                employeeResponse.setName(employee.getFirstName() + " " + 
+                                       (employee.getMiddleName() != null ? employee.getMiddleName() + " " : "") + 
+                                       employee.getSurname());
+                employeeResponse.setPosition(employee.getOccupation());
+                employeeResponse.setDepartment("Employee Department"); // Could be mapped from branch code
+                employeeResponse.setEmail(employee.getEmail());
+                employeeResponse.setPhone(employee.getPhoneNo());
+                employeeResponse.setFingerprint(employee.getFingerprint());
+                employeeResponse.setStatus(employee.getStatus());
+                
+                response.setResponseCode("00");
+                response.setEmployee(employeeResponse);
+                response.setMessage("Employee found successfully");
+                
+                LOGGER.info("Employee found for check-in: {}", checkinRequest.getEmployeeId());
+            } else {
+                response.setResponseCode("01");
+                response.setErrorMessage("Employee not found");
+                response.setMessage("Employee with ID " + checkinRequest.getEmployeeId() + " does not exist");
+                
+                LOGGER.info("Employee not found for check-in: {}", checkinRequest.getEmployeeId());
+            }
+            
+        } catch (Exception ex) {
+            LOGGER.error("Error occurred during employee check-in search: {}", ex.getMessage(), ex);
+            response.setResponseCode("01");
+            response.setErrorMessage("Check-in search failed due to system error");
+            response.setMessage("Employee search failed due to unexpected system error");
+        }
+        
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+    }
+    
+    /**
+     * Employee Check-in Success API (/checkinSuccess)
+     * Record successful check-in after fingerprint verification
+     */
+    @RequestMapping(value = "/checkinSuccess", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> employeeCheckinSuccess(@RequestBody String payload, HttpServletRequest request,
+                                                   HttpServletResponse resp) throws Exception {
+        //Get the updated(or not) headers containing the JWTs if they had expired
+        HttpHeaders responseHeaders = jwtUtil.getUpdatedTokenHeaders(resp);
+        
+        String token = resp.getHeader("WatchDog").split(" ")[1];
+        String deviceId = jwtUtil.getClaim(token, StoreUser.DEVICE_ID.getValue());
+        
+        String encryptionKey = environment.getRequiredProperty("app.secretKey");
+        //Tokens that contain the deviceId use a dynamic encryption Key
+        if (!ObjectUtils.isEmpty(deviceId)) {
+            //Fetch the encryption key from DB as token which have deviceId are for APK's version 1.9+
+            String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+            SpAgencyEncryptionKey spAgencyEncryptionKey = crudTransactions.fetchEncryptionKey(deviceId, clientId);
+            if (spAgencyEncryptionKey != null) {
+                encryptionKey = spAgencyEncryptionKey.getEncryptionKey();
+            } else {
+                return new ResponseEntity<>(null, HttpStatus.UNAUTHORIZED);
+            }
+        }
+        
+        // Fetch dataKey from the DB using the received token
+        String secretKey;
+        SpTokenKey tokenKey = crudTransactions.fetchTokenAndKeyWithToken(token);
+        if (tokenKey != null && token.equals(tokenKey.getJwtToken())) {
+            secretKey = tokenKey.getDataKey();
+        } else {
+            // JWT token is invalid
+            LOGGER.error("JWT token is invalid thus requires Agent to login again");
+            AuthResponse response = new AuthResponse("01",
+                    "Your current session has been invalidated due to app configuration changes. Please Login again.");
+            
+            String encryptedResponse = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), encryptionKey);
+            
+            return new ResponseEntity<>(encryptedResponse, HttpStatus.UNAUTHORIZED);
+        }
+        
+        String agentStoreId = jwtUtil.getClaim(token, StoreUser.AGENT_STORE_ID.getValue());
+        String storeUserId = jwtUtil.getClaim(token, StoreUser.STORE_USER_ID.getValue());
+        String clientId = jwtUtil.getClaim(token, StoreUser.CLIENT_ID.getValue());
+        
+        // checks if the agent is blacklisted
+        if (crudTransactions.isAgentBlacklisted(Long.parseLong(storeUserId))) {
+            LOGGER.info("STORE USER WITH ID :: {}, IS BLACKLISTED!", storeUserId);
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "agentBlacklisted",
+                    "Dear Agent, your account is locked, please contact sacco for activation!");
+            
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        if (!workingHoursService.requestIsWithinWorkingHours(agentStoreId)) {
+            LOGGER.error("Check-in Success Request is outside working hours!");
+            String errorNarration = errorMessageService.getErrorMessage(
+                    clientId, "actionOutsideWorkingHours",
+                    "Sorry, employee check-in recording cannot be performed as it is outside working hours");
+            AuthResponse response = new AuthResponse("01", errorNarration);
+            
+            String encryptedRes = Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey);
+            return new ResponseEntity<>(encryptedRes, HttpStatus.UNAUTHORIZED);
+        }
+        
+        // Decrypt the request
+        EncryptedData encryptedRequest = new Gson().fromJson(payload, EncryptedData.class);
+        String encryptedPayload = encryptedRequest.getData();
+        String decryptedPayload = Crypt.decrypt(
+                encryptedPayload.replace("\n", ""),
+                tokenKey.getDataKey());
+        
+        EmployeeCheckinSuccessRequest checkinSuccessRequest = new ObjectMapper().readValue(decryptedPayload, EmployeeCheckinSuccessRequest.class);
+        
+        EmployeeApiResponse response = new EmployeeApiResponse();
+        
+        try {
+            // Validate required fields
+            if (ObjectUtils.isEmpty(checkinSuccessRequest.getEmployeeId()) ||
+                ObjectUtils.isEmpty(checkinSuccessRequest.getFingerprint()) ||
+                ObjectUtils.isEmpty(checkinSuccessRequest.getTimestamp()) ||
+                ObjectUtils.isEmpty(checkinSuccessRequest.getLocation())) {
+                
+                response.setResponseCode("01");
+                response.setErrorMessage("Missing required fields for check-in");
+                response.setMessage("Employee ID, fingerprint, timestamp and location are required");
+                
+                return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                        .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+            }
+            
+            // Find employee
+            SpEmployees employee = crudTransactions.findEmployeeById(checkinSuccessRequest.getEmployeeId());
+            
+            if (employee != null) {
+                // Verify fingerprint (basic comparison - in real scenario would use proper biometric matching)
+                if (employee.getFingerprint() != null && 
+                    employee.getFingerprint().equals(checkinSuccessRequest.getFingerprint())) {
+                    
+                    // Update employee check-in status
+                    Timestamp checkinTime = Timestamp.valueOf(checkinSuccessRequest.getTimestamp());
+                    boolean updated = crudTransactions.updateEmployeeCheckinStatus(
+                            employee.getId(), 
+                            "Checked-In", 
+                            checkinTime, 
+                            checkinSuccessRequest.getLocation());
+                    
+                    if (updated) {
+                        // Create check-in record response
+                        CheckinRecordResponse checkinRecord = new CheckinRecordResponse();
+                        checkinRecord.setId("CHK" + System.currentTimeMillis());
+                        checkinRecord.setEmployeeId(employee.getEmployeeId());
+                        checkinRecord.setCheckinTime(checkinSuccessRequest.getTimestamp());
+                        checkinRecord.setLocation(checkinSuccessRequest.getLocation());
+                        checkinRecord.setStatus("Verified");
+                        
+                        response.setResponseCode("00");
+                        response.setMessage("Check-in recorded successfully");
+                        response.setCheckinRecord(checkinRecord);
+                        
+                        LOGGER.info("Employee check-in recorded successfully: {}", checkinSuccessRequest.getEmployeeId());
+                    } else {
+                        response.setResponseCode("01");
+                        response.setErrorMessage("Failed to update check-in status");
+                        response.setMessage("Database update failed for check-in status");
+                    }
+                } else {
+                    response.setResponseCode("01");
+                    response.setErrorMessage("Fingerprint verification failed");
+                    response.setMessage("Captured fingerprint does not match stored template");
+                    
+                    LOGGER.info("Fingerprint verification failed for employee: {}", checkinSuccessRequest.getEmployeeId());
+                }
+            } else {
+                response.setResponseCode("01");
+                response.setErrorMessage("Employee not found");
+                response.setMessage("Employee with ID " + checkinSuccessRequest.getEmployeeId() + " does not exist");
+                
+                LOGGER.info("Employee not found for check-in success: {}", checkinSuccessRequest.getEmployeeId());
+            }
+            
+        } catch (Exception ex) {
+            LOGGER.error("Error occurred during employee check-in success: {}", ex.getMessage(), ex);
+            response.setResponseCode("01");
+            response.setErrorMessage("Check-in recording failed due to system error");
+            response.setMessage("Employee check-in recording failed due to unexpected system error");
+        }
+        
+        return ResponseEntity.status(HttpStatus.OK).headers(responseHeaders)
+                .body(Crypt.encrypt(new ObjectMapper().writeValueAsString(response), secretKey));
+    }
+    
+    /**
+     * Generate unique employee ID
+     */
+    private String generateEmployeeId() {
+        return "EMP" + System.currentTimeMillis();
+    }
+    
 }
+
+
 

@@ -2054,5 +2054,86 @@ public class Spotcashdaoimpl {
         return spTransTempTables.isEmpty() ? null : spTransTempTables.get(0);
     }
 
+    // Employee Management DAO Methods
+    
+    /**
+     * Register a new employee
+     */
+    public SpEmployees registerEmployee(SpEmployees employee) {
+        try {
+            Object entityId = databaseCrudService.save(employee);
+            return employee;
+        } catch (Exception e) {
+            LOGGER.error("Error registering employee: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Find employee by employee ID
+     */
+    public SpEmployees findEmployeeById(String employeeId) {
+        try {
+            List<SpEmployees> employees = databaseCrudService.fetchWithHibernateQuery(
+                "SELECT e FROM SpEmployees e WHERE e.idNo = :employeeId",
+                Collections.singletonMap("employeeId", employeeId));
+            return employees.isEmpty() ? null : employees.get(0);
+        } catch (Exception e) {
+            LOGGER.error("Error finding employee by ID: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Find employee by ID (database ID)
+     */
+    public SpEmployees findEmployeeByDbId(BigDecimal id) {
+        try {
+            List<SpEmployees> employees = databaseCrudService.fetchWithHibernateQuery(
+                "SELECT e FROM SpEmployees e WHERE e.id = :id", 
+                Collections.singletonMap("id", id));
+            return employees.isEmpty() ? null : employees.get(0);
+        } catch (Exception e) {
+            LOGGER.error("Error finding employee by DB ID: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Update employee check-in status
+     */
+    public boolean updateEmployeeCheckinStatus(BigDecimal employeeId, String status, Timestamp checkinTime, String location) {
+        try {
+            Map<String, Object> params = new HashMap<>();
+            params.put("status", status);
+            params.put("checkinTime", checkinTime);
+            params.put("location", location);
+            params.put("id", employeeId);
+            
+            databaseCrudService.executeNativeQuery(
+                "UPDATE SP_EMPLOYEES SET STATUS = :status, DATE_MODIFIED = SYSTIMESTAMP, " +
+                "CHECKIN_TIME = :checkinTime, CHECKIN_LOCATION = :location WHERE ID = :id", 
+                params);
+            return true;
+        } catch (Exception e) {
+            LOGGER.error("Error updating employee check-in status: {}", e.getMessage(), e);
+            return false;
+        }
+    }
+    
+    /**
+     * Get all employees by agent store
+     */
+    public List<SpEmployees> getEmployeesByAgentStore(BigInteger agentStoreId) {
+        try {
+            List<SpEmployees> employees = databaseCrudService.fetchWithHibernateQuery(
+                "SELECT e FROM SpEmployees e WHERE e.agentStoreId = :agentStoreId ORDER BY e.dateCreated DESC", 
+                Collections.singletonMap("agentStoreId", agentStoreId));
+            return employees;
+        } catch (Exception e) {
+            LOGGER.error("Error getting employees by agent store: {}", e.getMessage(), e);
+            return new ArrayList<>();
+        }
+    }
 
 }

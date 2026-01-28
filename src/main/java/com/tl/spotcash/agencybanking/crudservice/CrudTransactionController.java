@@ -1407,8 +1407,66 @@ public boolean isAgentServiceSubscriptionEnabled(String agentIdFromDb, String se
         }
     }
 
-
-
-
+    // ==================== EMPLOYEE MANAGEMENT METHODS ====================
+    
+    /**
+     * Register a new employee
+     */
+    public SpEmployees registerEmployee(SpEmployees employee) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).registerEmployee(employee);
+        } catch (Exception e) {
+            LOGGER.error("Error registering employee: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Find employee by employee ID
+     */
+    public SpEmployees findEmployeeById(String employeeId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).findEmployeeById(employeeId);
+        } catch (Exception e) {
+            LOGGER.error("Error finding employee by ID: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Find employee by database ID
+     */
+    public SpEmployees findEmployeeByDbId(BigDecimal id) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).findEmployeeByDbId(id);
+        } catch (Exception e) {
+            LOGGER.error("Error finding employee by DB ID: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * Update employee check-in status
+     */
+    public boolean updateEmployeeCheckinStatus(BigDecimal employeeId, String status, Timestamp checkinTime, String location) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).updateEmployeeCheckinStatus(employeeId, status, checkinTime, location);
+        } catch (Exception e) {
+            LOGGER.error("Error updating employee check-in status: {}", e.getMessage(), e);
+            return false;
+        }
+    }
+    
+    /**
+     * Get all employees by agent store
+     */
+    public List<SpEmployees> getEmployeesByAgentStore(BigInteger agentStoreId) {
+        try {
+            return new Spotcashdaoimpl(environment, crudService).getEmployeesByAgentStore(agentStoreId);
+        } catch (Exception e) {
+            LOGGER.error("Error getting employees by agent store: {}", e.getMessage(), e);
+            return new ArrayList<>();
+        }
+    }
 
 }
